@@ -1,0 +1,157 @@
+doctor_id,full_name,license_number,contact_phone,contact_email,specialty,is_available,clinic_id
+1,Pan Rongli,MD743241,0233741952,rongli.pan.md1@example.com,Internal Medicine,t,1
+2,Chiu Meiyou,MD455132,0239359937,meiyou.chiu.md2@example.com,Geriatric Medicine,t,1
+3,Kuo Haochen,MD952333,0223711373,haochen.kuo.md3@example.com,Internal Medicine,t,1
+4,Wu Youjia,MD289534,0253166531,youjia.wu.md4@example.com,Internal Medicine,t,1
+5,Huang Enjia,MD538565,0237828027,enjia.huang.md5@example.com,Nephrology,t,1
+6,Chen Chengrong,MD634396,0244576295,chengrong.chen.md6@example.com,Family Medicine,t,2
+7,Chen Linjie,MD762967,0244688879,linjie.chen.md7@example.com,Family Medicine,t,2
+8,Kuo Yazi,MD849108,0268858736,yazi.kuo.md8@example.com,Endocrinology,t,3
+9,Lin Yuxiang,MD373569,0274944469,yuxiang.lin.md9@example.com,Endocrinology,t,3
+10,Shih Xianghua,MD532590,0255656300,xianghua.shih.md10@example.com,Family Medicine,t,3
+11,Lee Meiwen,MD891381,0287523852,meiwen.lee.md11@example.com,Family Medicine,t,4
+12,Lai Ande,MD950542,0229810310,ande.lai.md12@example.com,Family Medicine,t,4
+13,Tsai Fenqi,MD103753,0224079104,fenqi.tsai.md13@example.com,Internal Medicine,t,4
+14,Hsu Enguan,MD615334,0233597169,enguan.hsu.md14@example.com,Cardiology,t,4
+15,Chu Xiujun,MD876675,0259284855,xiujun.chu.md15@example.com,Geriatric Medicine,t,4
+16,Lu Yinghua,MD492496,036060422,yinghua.lu.md16@example.com,Pediatrics,t,5
+17,Wu Kaide,MD517487,035165722,kaide.wu.md17@example.com,Rehabilitation Medicine,t,5
+18,Yeh Liling,MD974998,038467392,liling.yeh.md18@example.com,Family Medicine,t,5
+19,Chen Zhewei,MD327999,038717063,zhewei.chen.md19@example.com,Family Medicine,t,6
+20,Liao Anxin,MD399640,036855274,anxin.liao.md20@example.com,Family Medicine,t,6
+21,Wu Xuanli,MD748131,033818131,xuanli.wu.md21@example.com,Family Medicine,t,6
+22,Kuo Chenpin,MD887962,034404336,chenpin.kuo.md22@example.com,Family Medicine,t,6
+23,Chen Huaan,MD697343,038669845,huaan.chen.md23@example.com,Cardiology,t,7
+24,Hsieh Yating,MD823504,033010493,yating.hsieh.md24@example.com,Internal Medicine,t,7
+25,Chung Jiating,MD645025,033466571,jiating.chung.md25@example.com,Geriatric Medicine,t,7
+26,Chien Yingqing,MD253046,035829242,yingqing.chien.md26@example.com,Internal Medicine,f,7
+27,Kao Zheyong,MD118527,035927175,zheyong.kao.md27@example.com,Internal Medicine,t,8
+28,Huang Jiayi,MD350398,033770245,jiayi.huang.md28@example.com,Pediatrics,t,8
+29,Lu Yubo,MD611419,035557255,yubo.lu.md29@example.com,Pulmonology,t,8
+30,Chang Xuanhan,MD359960,036868456,xuanhan.chang.md30@example.com,Pediatrics,t,8
+31,Lin Enxiao,MD158891,037030524,enxiao.lin.md31@example.com,Family Medicine,t,8
+32,Liu Huaying,MD963152,036727172,huaying.liu.md32@example.com,Family Medicine,t,9
+33,Chuang Yuhao,MD833823,033498985,yuhao.chuang.md33@example.com,Pulmonology,t,9
+34,Huang Hanting,MD883594,037582510,hanting.huang.md34@example.com,Geriatric Medicine,t,9
+35,Lee Bohua,MD544335,037772572,bohua.lee.md35@example.com,Family Medicine,t,9
+36,Chen Jiacheng,MD106276,038450690,jiacheng.chen.md36@example.com,Internal Medicine,t,9
+37,Lee Chengyu,MD506637,038073740,chengyu.lee.md37@example.com,Internal Medicine,t,10
+38,Lo Yiting,MD902198,038375402,yiting.lo.md38@example.com,Internal Medicine,t,10
+39,Lo Yuyi,MD921259,035991487,yuyi.lo.md39@example.com,Pediatrics,t,10
+40,Chung Rongxin,MD930060,035531048,rongxin.chung.md40@example.com,Internal Medicine,t,10
+41,Huang Xinzhen,MD645791,037501729,xinzhen.huang.md41@example.com,Family Medicine,t,10
+42,Chen Zhenfeng,MD853192,0273910690,zhenfeng.chen.md42@example.com,Pulmonology,t,11
+43,Liao Xuanfeng,MD704523,0276786182,xuanfeng.liao.md43@example.com,Endocrinology,f,11
+44,Hsu Xiuhui,MD460564,0265990078,xiuhui.hsu.md44@example.com,Family Medicine,t,11
+45,Chen Meixiao,MD363135,0289712066,meixiao.chen.md45@example.com,Family Medicine,t,11
+46,Tsai Meiting,MD537426,0254130085,meiting.tsai.md46@example.com,Family Medicine,t,12
+47,Lee Peishu,MD455267,0283633345,peishu.lee.md47@example.com,Pediatrics,t,12
+48,Chiang Zibo,MD954868,0232564104,zibo.chiang.md48@example.com,Internal Medicine,t,12
+49,Hsu Youde,MD977289,0224373880,youde.hsu.md49@example.com,Family Medicine,t,12
+50,Chen Qimei,MD732890,0244376902,qimei.chen.md50@example.com,Pediatrics,t,12
+51,Lin Zhengpin,MD545641,0282070076,zhengpin.lin.md51@example.com,Family Medicine,t,13
+52,Tsai Jiarong,MD201002,0220943909,jiarong.tsai.md52@example.com,Family Medicine,t,13
+53,Hsu Xinting,MD789403,0244347729,xinting.hsu.md53@example.com,Neurology,t,13
+54,Chen Chengchen,MD825864,0256949133,chengchen.chen.md54@example.com,Geriatric Medicine,t,13
+55,Chen Tingjia,MD142235,0284594207,tingjia.chen.md55@example.com,Family Medicine,t,13
+56,Huang Wenan,MD596696,0221174463,wenan.huang.md56@example.com,Pediatrics,t,14
+57,Huang Hongzhe,MD136337,0272275063,hongzhe.huang.md57@example.com,Family Medicine,f,14
+58,Chiang Xiaomei,MD833328,0271309171,xiaomei.chiang.md58@example.com,Endocrinology,t,14
+59,Lin Zijia,MD290959,0230253771,zijia.lin.md59@example.com,Family Medicine,t,14
+60,Chang Tingting,MD419480,0248102778,tingting.chang.md60@example.com,Internal Medicine,t,14
+61,Huang Yongcheng,MD848431,0262908883,yongcheng.huang.md61@example.com,Family Medicine,t,15
+62,Su Bojian,MD617542,0239900297,bojian.su.md62@example.com,Internal Medicine,t,15
+63,Wang Jiede,MD839983,0225823459,jiede.wang.md63@example.com,Family Medicine,t,15
+64,Chen Fenxiao,MD701344,0225104604,fenxiao.chen.md64@example.com,Family Medicine,t,15
+65,Tsai Qinghui,MD350665,0220996161,qinghui.tsai.md65@example.com,Internal Medicine,t,15
+66,Tseng Fenmei,MD778216,0251445669,fenmei.tseng.md66@example.com,Endocrinology,t,16
+67,Yeh Haowen,MD649987,0266770197,haowen.yeh.md67@example.com,Endocrinology,t,16
+68,Wang Qingya,MD347798,0254241542,qingya.wang.md68@example.com,Pediatrics,t,16
+69,Chu Haojia,MD177549,037564889,haojia.chu.md69@example.com,Geriatric Medicine,t,17
+70,Lin Hanjun,MD273220,032705657,hanjun.lin.md70@example.com,Geriatric Medicine,t,17
+71,Lee Xinan,MD770571,035819508,xinan.lee.md71@example.com,Family Medicine,t,17
+72,Lo Huaxuan,MD392512,034586844,huaxuan.lo.md72@example.com,Internal Medicine,t,17
+73,Chiang Yayou,MD676383,034203367,yayou.chiang.md73@example.com,Family Medicine,t,17
+74,Liu Xuanyi,MD228374,034044813,xuanyi.liu.md74@example.com,Family Medicine,t,18
+75,Wang Lixin,MD258655,038388066,lixin.wang.md75@example.com,Rehabilitation Medicine,t,18
+76,Chen Yingxiu,MD922776,0234945107,yingxiu.chen.md76@example.com,Cardiology,t,19
+77,Chang Xinlin,MD441677,0275884241,xinlin.chang.md77@example.com,Pulmonology,t,19
+78,Chang Enjun,MD458818,0286570631,enjun.chang.md78@example.com,Family Medicine,t,20
+79,Pan Ziyu,MD235189,0240549249,ziyu.pan.md79@example.com,Family Medicine,t,20
+80,Wu Zhengbo,MD608140,0257533480,zhengbo.wu.md80@example.com,Endocrinology,t,20
+81,Wu Zhebo,MD499131,0263323438,zhebo.wu.md81@example.com,Family Medicine,t,21
+82,Ho Xinrong,MD540062,0264566337,xinrong.ho.md82@example.com,Pediatrics,t,21
+83,Lu Wenying,MD890293,0276041415,wenying.lu.md83@example.com,Family Medicine,t,21
+84,Chien Meijia,MD762024,0234509897,meijia.chien.md84@example.com,Endocrinology,t,22
+85,Chen Xinjia,MD937065,0289176460,xinjia.chen.md85@example.com,Emergency Medicine,t,22
+86,Wu Zihua,MD346006,0258686505,zihua.wu.md86@example.com,Pulmonology,t,22
+87,Cheng Hongyu,MD702377,0223448289,hongyu.cheng.md87@example.com,Emergency Medicine,t,22
+88,Kao Xiangjun,MD245418,0255091220,xiangjun.kao.md88@example.com,Pediatrics,t,23
+89,Tsai Wenchen,MD890909,0275682294,wenchen.tsai.md89@example.com,Internal Medicine,t,23
+90,Chen Kaiyu,MD520990,0236793218,kaiyu.chen.md90@example.com,Rehabilitation Medicine,t,23
+91,Yeh Guohua,MD284191,0234590654,guohua.yeh.md91@example.com,Family Medicine,t,23
+92,Chen Yuhong,MD835492,0249908965,yuhong.chen.md92@example.com,Family Medicine,t,24
+93,Peng Qingzhen,MD644153,0220086463,qingzhen.peng.md93@example.com,Geriatric Medicine,t,24
+94,Chen Xinhan,MD953084,0255483115,xinhan.chen.md94@example.com,Cardiology,t,24
+95,Lo Anyi,MD248485,034197507,anyi.lo.md95@example.com,Family Medicine,t,25
+96,Chuang Jiahui,MD501146,038785414,jiahui.chuang.md96@example.com,Pediatrics,t,25
+97,Chang Jiejian,MD162437,0241859223,jiejian.chang.md97@example.com,Family Medicine,t,26
+98,Chen Chengkai,MD435468,0287879045,chengkai.chen.md98@example.com,Family Medicine,t,26
+99,Wu Kaizi,MD452739,0243198242,kaizi.wu.md99@example.com,Internal Medicine,t,26
+100,Lin Zijia,MD995960,0261722585,zijia.lin.md100@example.com,Pediatrics,t,26
+101,Chang Xuanxin,MD539001,0240376396,xuanxin.chang.md101@example.com,Internal Medicine,t,26
+102,Lee Xinhan,MD628142,0262699724,xinhan.lee.md102@example.com,Geriatric Medicine,t,27
+103,Kuo Debo,MD624673,0276684819,debo.kuo.md103@example.com,Endocrinology,t,27
+104,Huang Chenzi,MD545554,0267470361,chenzi.huang.md104@example.com,Pulmonology,t,27
+105,Lin Yuwen,MD329355,0267174347,yuwen.lin.md105@example.com,Emergency Medicine,t,27
+106,Chang Lixin,MD280386,0233411221,lixin.chang.md106@example.com,Internal Medicine,t,27
+107,Tseng Jiafen,MD900247,035780994,jiafen.tseng.md107@example.com,Endocrinology,t,28
+108,Chen Chenwen,MD788648,037441405,chenwen.chen.md108@example.com,Pediatrics,t,28
+109,Wu Tingpin,MD963539,033058157,tingpin.wu.md109@example.com,Family Medicine,t,28
+110,Lu Xianglin,MD446430,037744388,xianglin.lu.md110@example.com,Neurology,t,28
+111,Chen Chengjia,MD893911,0253951175,chengjia.chen.md111@example.com,Nephrology,t,29
+112,Lin Fengli,MD521352,0282275008,fengli.lin.md112@example.com,Family Medicine,t,29
+113,Yeh Shuan,MD522333,0286918499,shuan.yeh.md113@example.com,Cardiology,t,29
+114,Wu Yachen,MD844484,0222515350,yachen.wu.md114@example.com,Endocrinology,t,29
+115,Chen Peiya,MD263465,0257663815,peiya.chen.md115@example.com,Pediatrics,t,30
+116,Hu Jianlin,MD939186,0265604486,jianlin.hu.md116@example.com,Internal Medicine,t,30
+117,Chen Qian,MD195417,0285415495,qian.chen.md117@example.com,Internal Medicine,t,30
+118,Yang Linting,MD141248,0259879059,linting.yang.md118@example.com,Internal Medicine,t,30
+119,Chen Jianlin,MD793769,038850858,jianlin.chen.md119@example.com,Geriatric Medicine,t,31
+120,Kao Jiaming,MD653820,034268272,jiaming.kao.md120@example.com,Cardiology,t,31
+121,Lu Fenjun,MD555441,032278769,fenjun.lu.md121@example.com,Family Medicine,t,31
+122,Lin Xiaoya,MD848912,038878370,xiaoya.lin.md122@example.com,Family Medicine,t,32
+123,Lee Wenen,MD308993,034699846,wenen.lee.md123@example.com,Family Medicine,t,32
+124,Wu Qingjia,MD911064,034657128,qingjia.wu.md124@example.com,Nephrology,t,33
+125,Yu Meipei,MD633165,033840902,meipei.yu.md125@example.com,Internal Medicine,t,33
+126,Wu Weikai,MD396386,037379930,weikai.wu.md126@example.com,Family Medicine,t,33
+127,Chang Zhengkai,MD705697,036006140,zhengkai.chang.md127@example.com,Rehabilitation Medicine,t,33
+128,Wu Shuling,MD378618,037570671,shuling.wu.md128@example.com,Family Medicine,t,33
+129,Lin Youzhe,MD359609,0260501646,youzhe.lin.md129@example.com,Internal Medicine,t,34
+130,Huang Junying,MD707700,0249369920,junying.huang.md130@example.com,Neurology,t,34
+131,Hsieh Youde,MD461401,0264407441,youde.hsieh.md131@example.com,Internal Medicine,t,34
+132,Chou Mingcheng,MD126602,0224385495,mingcheng.chou.md132@example.com,Emergency Medicine,t,34
+133,Chung Weiyou,MD662833,0234073664,weiyou.chung.md133@example.com,Pediatrics,t,35
+134,Chou Enjia,MD524874,0278712861,enjia.chou.md134@example.com,Family Medicine,t,35
+135,Hung Yiting,MD567045,0260361562,yiting.hung.md135@example.com,Rehabilitation Medicine,t,35
+136,Huang Peimei,MD783706,0235222489,peimei.huang.md136@example.com,Geriatric Medicine,t,35
+137,Hsu Enxin,MD558187,0229001870,enxin.hsu.md137@example.com,Internal Medicine,t,35
+138,Chang Tingpin,MD710268,0277275356,tingpin.chang.md138@example.com,Cardiology,t,36
+139,Chen Boxin,MD800459,0277995581,boxin.chen.md139@example.com,Family Medicine,t,36
+140,Chou Shuqi,MD349280,0244418845,shuqi.chou.md140@example.com,Family Medicine,t,36
+141,Chan Tinghan,MD250871,0275160808,tinghan.chan.md141@example.com,Family Medicine,t,36
+142,Chang Ronghua,MD662652,0271589521,ronghua.chang.md142@example.com,Family Medicine,t,37
+143,Huang Enqing,MD967863,0237424943,enqing.huang.md143@example.com,Internal Medicine,t,37
+144,Lin Zian,MD491124,0258042712,zian.lin.md144@example.com,Neurology,t,37
+145,Hsiao Zijia,MD336295,0233339113,zijia.hsiao.md145@example.com,Family Medicine,t,38
+146,Su Yubo,MD886676,0276741594,yubo.su.md146@example.com,Rehabilitation Medicine,t,38
+147,Kuo Chenting,MD119297,0245171123,chenting.kuo.md147@example.com,Family Medicine,t,38
+148,Chen Huilin,MD328418,0265874147,huilin.chen.md148@example.com,Neurology,t,38
+149,Cheng Lixiao,MD453389,0222435500,lixiao.cheng.md149@example.com,Pediatrics,t,38
+150,Liu Yushu,MD608040,0250560065,yushu.liu.md150@example.com,Internal Medicine,t,39
+151,Huang Wenxin,MD131431,0271298891,wenxin.huang.md151@example.com,Family Medicine,t,39
+152,Chang Wenjia,MD963362,033478491,wenjia.chang.md152@example.com,Pulmonology,t,40
+153,Chen Yonghui,MD747263,033677148,yonghui.chen.md153@example.com,Rehabilitation Medicine,t,40
+154,Huang Weiting,MD846344,036245433,weiting.huang.md154@example.com,Rehabilitation Medicine,t,40
+155,Lin Youwen,MD688615,038174491,youwen.lin.md155@example.com,Geriatric Medicine,t,40
+156,Chen Huiwen,MD926236,036833262,huiwen.chen.md156@example.com,Internal Medicine,t,40

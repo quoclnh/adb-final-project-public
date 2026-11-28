@@ -1,0 +1,1100 @@
+medical_record_id,consent_type,agreed_by,agreed_at
+1,diagnosis,Chen Jianchen,2019-01-15 14:02:00
+2,diagnosis,Yeh Pinjia (spouse),2019-01-16 13:32:00
+2,recording,Yeh Pinjia (spouse),2019-01-16 13:32:00
+3,diagnosis,Tsai Xincheng,2019-01-20 11:04:00
+3,recording,Tsai Xincheng,2019-01-20 11:04:00
+5,diagnosis,Lee Peiqi,2019-02-05 09:33:00
+5,recording,Lee Peiqi,2019-02-05 09:33:00
+8,diagnosis,Su Xiaofeng,2019-02-15 09:33:00
+8,recording,Su Xiaofeng,2019-02-15 09:33:00
+10,diagnosis,Chen Peishu,2019-03-12 14:33:00
+10,recording,Chen Peishu,2019-03-12 14:33:00
+11,diagnosis,Lin Qiyi,2019-03-12 16:02:00
+11,recording,Lin Qiyi,2019-03-12 16:02:00
+12,diagnosis,Tsai Fenqi (father),2019-03-14 11:33:00
+13,diagnosis,Huang Zheguo (guardian),2019-03-22 10:32:00
+15,diagnosis,Wang Yongyou,2019-03-31 10:33:00
+17,diagnosis,Hsieh Jiabo,2019-04-04 10:34:00
+17,recording,Hsieh Jiabo,2019-04-04 10:34:00
+19,diagnosis,Lai Rongguo,2019-04-13 16:04:00
+19,recording,Lai Rongguo,2019-04-13 16:04:00
+20,diagnosis,Hsiao Bolin (guardian),2019-04-17 12:34:00
+20,recording,Hsiao Bolin (guardian),2019-04-17 12:34:00
+21,diagnosis,Chen Chenmei,2019-04-17 13:32:00
+21,recording,Chen Chenmei,2019-04-17 13:32:00
+22,diagnosis,Cheng Qihan (mother),2019-04-18 15:32:00
+22,recording,Cheng Qihan (mother),2019-04-18 15:32:00
+23,diagnosis,Hung Xinshu,2019-04-23 10:02:00
+23,recording,Hung Xinshu,2019-04-23 10:02:00
+24,diagnosis,Chen Xiangming (guardian),2019-05-02 10:32:00
+24,recording,Chen Xiangming (guardian),2019-05-02 10:32:00
+25,diagnosis,Tsai Xinyi,2019-05-11 10:02:00
+25,recording,Tsai Xinyi,2019-05-11 10:02:00
+26,diagnosis,Yeh Huiming,2019-05-11 11:32:00
+26,recording,Yeh Huiming,2019-05-11 11:32:00
+28,diagnosis,Yang Chenhao,2019-05-26 10:32:00
+29,diagnosis,Yu Jiezhe (guardian),2019-05-27 12:03:00
+29,recording,Yu Jiezhe (guardian),2019-05-27 12:03:00
+30,diagnosis,Chu Pincheng,2019-05-28 14:33:00
+31,diagnosis,Lin Yapei,2019-05-30 10:34:00
+31,recording,Lin Yapei,2019-05-30 10:34:00
+32,diagnosis,Lin Zhecheng (father),2019-06-15 14:32:00
+32,recording,Lin Zhecheng (father),2019-06-15 14:32:00
+34,diagnosis,Lin Weide,2019-06-28 16:04:00
+34,recording,Lin Weide,2019-06-28 16:04:00
+35,diagnosis,Lin Yapei,2019-07-11 12:33:00
+36,diagnosis,Wu Wenxin (daughter),2019-07-14 10:33:00
+36,recording,Wu Wenxin (daughter),2019-07-14 10:33:00
+37,diagnosis,Lee Zhiwei,2019-07-20 13:02:00
+37,recording,Lee Zhiwei,2019-07-20 13:02:00
+38,diagnosis,Yeh Xuanting,2019-07-29 11:02:00
+38,recording,Yeh Xuanting,2019-07-29 11:02:00
+39,diagnosis,Chen Wenli,2019-08-02 14:32:00
+39,recording,Chen Wenli,2019-08-02 14:32:00
+40,diagnosis,Wu Pinling,2019-08-18 14:03:00
+40,recording,Wu Pinling,2019-08-18 14:03:00
+42,diagnosis,Tsai Lingxuan,2019-08-28 11:03:00
+43,diagnosis,Tsai Xinyi,2019-09-07 13:02:00
+43,recording,Tsai Xinyi,2019-09-07 13:02:00
+45,diagnosis,Hsiao Shuying,2019-09-28 10:32:00
+46,diagnosis,Huang Fengxiu,2019-10-05 11:34:00
+46,recording,Huang Fengxiu,2019-10-05 11:34:00
+47,diagnosis,Liu Hanling,2019-10-11 09:03:00
+47,recording,Liu Hanling,2019-10-11 09:03:00
+48,diagnosis,Chen Huili,2019-10-15 15:32:00
+49,diagnosis,Chang Dejia,2019-10-30 14:33:00
+49,recording,Chang Dejia,2019-10-30 14:33:00
+50,diagnosis,Chen Xuanting,2019-11-02 09:32:00
+50,recording,Chen Xuanting,2019-11-02 09:32:00
+51,diagnosis,Chang Xinpin,2019-11-09 10:03:00
+51,recording,Chang Xinpin,2019-11-09 10:03:00
+52,diagnosis,Cheng Shuzi,2019-11-10 12:03:00
+52,recording,Cheng Shuzi,2019-11-10 12:03:00
+53,diagnosis,Yang Xinli,2019-11-11 09:33:00
+53,recording,Yang Xinli,2019-11-11 09:33:00
+54,diagnosis,Hung Guoxin,2019-11-12 11:02:00
+54,recording,Hung Guoxin,2019-11-12 11:02:00
+55,diagnosis,Yang Yuli,2019-11-17 09:33:00
+55,recording,Yang Yuli,2019-11-17 09:33:00
+56,diagnosis,Cheng Huarong (spouse),2019-11-22 09:02:00
+56,recording,Cheng Huarong (spouse),2019-11-22 09:02:00
+58,diagnosis,Huang Huiming,2019-11-28 12:02:00
+58,recording,Huang Huiming,2019-11-28 12:02:00
+59,diagnosis,Chang Zhekai,2019-11-29 10:03:00
+59,recording,Chang Zhekai,2019-11-29 10:03:00
+60,diagnosis,Yang Xinhui,2019-11-30 10:34:00
+60,recording,Yang Xinhui,2019-11-30 10:34:00
+61,diagnosis,Wu Pinling,2019-12-04 10:33:00
+61,recording,Wu Pinling,2019-12-04 10:33:00
+62,diagnosis,Yeh Huiming,2019-12-05 11:02:00
+62,recording,Yeh Huiming,2019-12-05 11:02:00
+63,diagnosis,Lin Wenhan,2019-12-08 11:02:00
+63,recording,Lin Wenhan,2019-12-08 11:02:00
+64,diagnosis,Tsai Tingjia,2019-12-08 13:34:00
+64,recording,Tsai Tingjia,2019-12-08 13:34:00
+65,diagnosis,Chen Jianhao,2019-12-09 11:33:00
+65,recording,Chen Jianhao,2019-12-09 11:33:00
+66,diagnosis,Liu Boming,2019-12-14 15:34:00
+66,recording,Liu Boming,2019-12-14 15:34:00
+67,diagnosis,Huang Fengxiu,2019-12-20 16:04:00
+68,diagnosis,Tsai Zhenghao,2019-12-21 13:03:00
+68,recording,Tsai Zhenghao,2019-12-21 13:03:00
+69,diagnosis,Cheng Chenguan,2019-12-24 11:04:00
+69,recording,Cheng Chenguan,2019-12-24 11:04:00
+70,diagnosis,Lin Youming (son),2019-12-29 12:33:00
+70,recording,Lin Youming (son),2019-12-29 12:33:00
+71,diagnosis,Lin Jiaxin,2019-12-29 14:32:00
+71,recording,Lin Jiaxin,2019-12-29 14:32:00
+72,diagnosis,Lee Peiqi,2020-01-03 10:33:00
+72,recording,Lee Peiqi,2020-01-03 10:33:00
+73,diagnosis,Chen Yonghao,2020-01-05 10:04:00
+73,recording,Chen Yonghao,2020-01-05 10:04:00
+74,diagnosis,Kuo Yipei (mother),2020-01-09 12:03:00
+74,recording,Kuo Yipei (mother),2020-01-09 12:03:00
+76,diagnosis,Chen Zian,2020-01-10 09:02:00
+76,recording,Chen Zian,2020-01-10 09:02:00
+77,diagnosis,Lin Enxiao,2020-01-10 10:02:00
+77,recording,Lin Enxiao,2020-01-10 10:02:00
+78,diagnosis,Chan Chenghui (father),2020-01-11 14:04:00
+79,diagnosis,Lin Qiyi,2020-01-12 14:04:00
+79,recording,Lin Qiyi,2020-01-12 14:04:00
+81,diagnosis,Chen Enming,2020-01-18 13:34:00
+81,recording,Chen Enming,2020-01-18 13:34:00
+82,diagnosis,Lee Jiehong,2020-01-20 15:02:00
+82,recording,Lee Jiehong,2020-01-20 15:02:00
+84,diagnosis,Chou Tingjun,2020-01-22 15:03:00
+84,recording,Chou Tingjun,2020-01-22 15:03:00
+85,diagnosis,Wu Enan,2020-01-25 12:04:00
+87,diagnosis,Lin Enshu,2020-01-26 13:04:00
+87,recording,Lin Enshu,2020-01-26 13:04:00
+88,diagnosis,Chang Ziguo,2020-01-28 10:34:00
+88,recording,Chang Ziguo,2020-01-28 10:34:00
+90,diagnosis,Chen Enming,2020-02-02 14:04:00
+90,recording,Chen Enming,2020-02-02 14:04:00
+91,diagnosis,Huang Mingguo,2020-02-03 12:32:00
+91,recording,Huang Mingguo,2020-02-03 12:32:00
+92,diagnosis,Lai Rongen,2020-02-07 16:04:00
+92,recording,Lai Rongen,2020-02-07 16:04:00
+93,diagnosis,Hsieh Jiawei,2020-02-12 10:04:00
+93,recording,Hsieh Jiawei,2020-02-12 10:04:00
+94,diagnosis,Chen Qien,2020-02-13 12:33:00
+94,recording,Chen Qien,2020-02-13 12:33:00
+95,diagnosis,Hsieh Chenfen,2020-02-15 13:02:00
+95,recording,Hsieh Chenfen,2020-02-15 13:02:00
+96,diagnosis,Cheng Guode,2020-02-15 15:02:00
+96,recording,Cheng Guode,2020-02-15 15:02:00
+97,diagnosis,Lin Youfen,2020-02-20 15:34:00
+97,recording,Lin Youfen,2020-02-20 15:34:00
+98,diagnosis,Lin Qiling,2020-02-21 11:33:00
+98,recording,Lin Qiling,2020-02-21 11:33:00
+99,diagnosis,Huang Mingjia,2020-02-25 12:02:00
+99,recording,Huang Mingjia,2020-02-25 12:02:00
+100,diagnosis,Su Zhehong,2020-03-03 13:03:00
+100,recording,Su Zhehong,2020-03-03 13:03:00
+101,diagnosis,Chen Mingjian (guardian),2020-03-09 11:33:00
+101,recording,Chen Mingjian (guardian),2020-03-09 11:33:00
+102,diagnosis,Wu Wenrong,2020-03-09 11:33:00
+102,recording,Wu Wenrong,2020-03-09 11:33:00
+103,diagnosis,Su Hongpin (father),2020-03-12 11:33:00
+104,diagnosis,Lai Rongguo,2020-03-13 09:33:00
+107,diagnosis,Liu Jiayou (son),2020-04-15 14:32:00
+107,recording,Liu Jiayou (son),2020-04-15 14:32:00
+111,diagnosis,Lee Shupin,2020-05-02 14:34:00
+111,recording,Lee Shupin,2020-05-02 14:34:00
+112,diagnosis,Hsiao Enqi,2020-05-04 16:02:00
+113,diagnosis,Cheng Haobo,2020-05-05 11:03:00
+115,diagnosis,Lin Wenkai,2020-05-21 12:34:00
+115,recording,Lin Wenkai,2020-05-21 12:34:00
+116,diagnosis,Lin Yaxiu,2020-05-22 13:33:00
+116,recording,Lin Yaxiu,2020-05-22 13:33:00
+117,diagnosis,Wang Ziguan,2020-05-24 13:03:00
+117,recording,Wang Ziguan,2020-05-24 13:03:00
+118,diagnosis,Tsai Lingxuan,2020-06-02 15:33:00
+118,recording,Tsai Lingxuan,2020-06-02 15:33:00
+119,diagnosis,Lin Xinxiang,2020-06-15 14:33:00
+119,recording,Lin Xinxiang,2020-06-15 14:33:00
+121,diagnosis,Shih Xinhui,2020-06-26 09:04:00
+121,recording,Shih Xinhui,2020-06-26 09:04:00
+122,diagnosis,Ho Bocheng (spouse),2020-06-28 14:34:00
+122,recording,Ho Bocheng (spouse),2020-06-28 14:34:00
+123,diagnosis,Cheng Jiehao,2020-07-08 10:02:00
+123,recording,Cheng Jiehao,2020-07-08 10:02:00
+124,diagnosis,Cheng Guode,2020-07-19 11:34:00
+124,recording,Cheng Guode,2020-07-19 11:34:00
+125,diagnosis,Wang Anbo,2020-07-20 11:34:00
+125,recording,Wang Anbo,2020-07-20 11:34:00
+126,diagnosis,Huang Guoen,2020-07-20 15:03:00
+126,recording,Huang Guoen,2020-07-20 15:03:00
+128,diagnosis,Lo Hanling,2020-07-26 14:32:00
+129,diagnosis,Chen Yonghao,2020-08-16 16:02:00
+129,recording,Chen Yonghao,2020-08-16 16:02:00
+130,diagnosis,Chang Bohong,2020-08-19 11:02:00
+133,diagnosis,Chiu Chengkai,2020-09-06 09:02:00
+133,recording,Chiu Chengkai,2020-09-06 09:02:00
+135,diagnosis,Huang Ziying,2020-09-12 10:33:00
+135,recording,Huang Ziying,2020-09-12 10:33:00
+136,diagnosis,Chou Jiacheng,2020-09-13 12:03:00
+136,recording,Chou Jiacheng,2020-09-13 12:03:00
+137,diagnosis,Su Jianxiang (guardian),2020-10-06 09:33:00
+137,recording,Su Jianxiang (guardian),2020-10-06 09:33:00
+138,diagnosis,Lin Anfeng,2020-10-10 10:03:00
+141,diagnosis,Chiang Junxuan,2020-10-31 09:02:00
+141,recording,Chiang Junxuan,2020-10-31 09:02:00
+143,diagnosis,Huang Wenhua,2020-11-06 13:33:00
+143,recording,Huang Wenhua,2020-11-06 13:33:00
+145,diagnosis,Lin Wenhan,2020-11-11 15:02:00
+145,recording,Lin Wenhan,2020-11-11 15:02:00
+147,diagnosis,Lo Hongguan (guardian),2020-11-15 12:34:00
+147,recording,Lo Hongguan (guardian),2020-11-15 12:34:00
+148,diagnosis,Huang Guoen,2020-11-16 09:04:00
+149,diagnosis,Lin Enxiao,2020-11-17 10:32:00
+149,recording,Lin Enxiao,2020-11-17 10:32:00
+150,diagnosis,Lin Yihua,2020-11-19 13:02:00
+150,recording,Lin Yihua,2020-11-19 13:02:00
+151,diagnosis,Kuo Jiawei,2020-11-19 15:02:00
+151,recording,Kuo Jiawei,2020-11-19 15:02:00
+152,diagnosis,Chiang Jiewei,2020-11-20 12:34:00
+154,diagnosis,Chen Qien,2021-01-04 09:33:00
+156,diagnosis,Huang Huiming,2021-01-11 16:02:00
+156,recording,Huang Huiming,2021-01-11 16:02:00
+160,diagnosis,Wu Zhenshu,2021-01-26 14:32:00
+162,diagnosis,Ho Linxiang,2021-02-01 16:03:00
+162,recording,Ho Linxiang,2021-02-01 16:03:00
+164,diagnosis,Cheng Ronghao,2021-02-03 11:33:00
+164,recording,Cheng Ronghao,2021-02-03 11:33:00
+167,diagnosis,Lin Wenkai,2021-02-07 10:33:00
+167,recording,Lin Wenkai,2021-02-07 10:33:00
+168,diagnosis,Tsai Yaxuan,2021-02-14 14:34:00
+168,recording,Tsai Yaxuan,2021-02-14 14:34:00
+169,diagnosis,Lai Rongen,2021-02-25 10:02:00
+170,diagnosis,Hsieh Xiaofeng,2021-02-25 12:34:00
+170,recording,Hsieh Xiaofeng,2021-02-25 12:34:00
+172,diagnosis,Chen Tinghui,2021-02-26 15:03:00
+172,recording,Chen Tinghui,2021-02-26 15:03:00
+174,diagnosis,Chen Zhengyou,2021-03-11 10:33:00
+175,diagnosis,Huang Junqi,2021-03-15 16:02:00
+175,recording,Huang Junqi,2021-03-15 16:02:00
+177,diagnosis,Lee Zhiwei,2021-03-28 11:03:00
+177,recording,Lee Zhiwei,2021-03-28 11:03:00
+178,diagnosis,Lee Jiehong,2021-04-05 09:34:00
+178,recording,Lee Jiehong,2021-04-05 09:34:00
+179,diagnosis,Chou Tingjun,2021-04-07 10:02:00
+179,recording,Chou Tingjun,2021-04-07 10:02:00
+181,diagnosis,Yang Pinqi,2021-04-20 15:33:00
+181,recording,Yang Pinqi,2021-04-20 15:33:00
+183,diagnosis,Lai Rongguo,2021-05-19 13:02:00
+183,recording,Lai Rongguo,2021-05-19 13:02:00
+184,diagnosis,Huang Ande,2021-05-29 16:02:00
+184,recording,Huang Ande,2021-05-29 16:02:00
+185,diagnosis,Tseng Youlin,2021-06-09 09:03:00
+185,recording,Tseng Youlin,2021-06-09 09:03:00
+187,diagnosis,Lin Rongzhi (mother),2021-06-24 15:04:00
+187,recording,Lin Rongzhi (mother),2021-06-24 15:04:00
+188,diagnosis,Kuo Youjia (guardian),2021-06-27 16:02:00
+188,recording,Kuo Youjia (guardian),2021-06-27 16:02:00
+189,diagnosis,Liu Hanxiu,2021-07-03 11:02:00
+189,recording,Liu Hanxiu,2021-07-03 11:02:00
+190,diagnosis,Chen Wenli,2021-07-06 16:04:00
+191,diagnosis,Tsai Haojia,2021-07-08 10:34:00
+191,recording,Tsai Haojia,2021-07-08 10:34:00
+192,diagnosis,Yang Pinqi,2021-07-30 13:02:00
+192,recording,Yang Pinqi,2021-07-30 13:02:00
+196,diagnosis,Hung Hanxiu,2021-08-13 12:34:00
+198,diagnosis,Shih Fengzi,2021-08-14 11:03:00
+199,diagnosis,Lin Enshu,2021-08-15 11:33:00
+200,diagnosis,Lai Yifen,2021-08-20 15:03:00
+200,recording,Lai Yifen,2021-08-20 15:03:00
+201,diagnosis,Yang Chenhao,2021-08-23 09:04:00
+201,recording,Yang Chenhao,2021-08-23 09:04:00
+202,diagnosis,Wu Enting,2021-08-24 09:03:00
+202,recording,Wu Enting,2021-08-24 09:03:00
+203,diagnosis,Tsai Zhengcheng,2021-09-12 16:04:00
+204,diagnosis,Yeh Youpin,2021-09-14 11:32:00
+204,recording,Yeh Youpin,2021-09-14 11:32:00
+205,diagnosis,Chen Huili,2021-09-17 12:33:00
+205,recording,Chen Huili,2021-09-17 12:33:00
+206,diagnosis,Yang Jiaming,2021-09-24 10:03:00
+207,diagnosis,Lin Yihua,2021-09-25 14:02:00
+207,recording,Lin Yihua,2021-09-25 14:02:00
+208,diagnosis,Chen Anyou,2021-09-30 11:32:00
+209,diagnosis,Liao Hongzheng,2021-10-04 15:04:00
+210,diagnosis,Yang Zhenqi,2021-10-04 15:33:00
+210,recording,Yang Zhenqi,2021-10-04 15:33:00
+211,diagnosis,Liao Xinjun (mother),2021-10-19 09:34:00
+212,diagnosis,Shih Fengzi,2021-11-26 10:03:00
+213,diagnosis,Lin Zhechen (mother),2021-11-27 10:32:00
+217,diagnosis,Chen Fengya,2021-12-30 15:34:00
+218,diagnosis,Ho Linxiang,2022-01-14 09:02:00
+218,recording,Ho Linxiang,2022-01-14 09:02:00
+219,diagnosis,Tsai Haojia,2022-01-27 13:34:00
+219,recording,Tsai Haojia,2022-01-27 13:34:00
+221,diagnosis,Huang Mingchen,2022-02-01 14:04:00
+221,recording,Huang Mingchen,2022-02-01 14:04:00
+222,diagnosis,Chen Xinting,2022-02-14 15:32:00
+222,recording,Chen Xinting,2022-02-14 15:32:00
+224,diagnosis,Lin Enxiao,2022-03-11 09:02:00
+224,recording,Lin Enxiao,2022-03-11 09:02:00
+226,diagnosis,Tsai Lingxuan,2022-03-14 09:32:00
+227,diagnosis,Wang Wenyou,2022-03-16 10:04:00
+228,diagnosis,Chen Huixin,2022-03-17 15:03:00
+228,recording,Chen Huixin,2022-03-17 15:03:00
+229,diagnosis,Tsai Qixiao,2022-03-18 15:34:00
+229,recording,Tsai Qixiao,2022-03-18 15:34:00
+231,diagnosis,Liao Linhua,2022-03-25 13:34:00
+231,recording,Liao Linhua,2022-03-25 13:34:00
+234,diagnosis,Chou Jiacheng,2022-03-30 09:34:00
+235,diagnosis,Hsiao Jiating,2022-04-01 09:32:00
+237,diagnosis,Yang Fenxin,2022-04-09 13:33:00
+237,recording,Yang Fenxin,2022-04-09 13:33:00
+238,diagnosis,Tsai Yaxuan,2022-04-15 15:34:00
+239,diagnosis,Wu Jiaxin,2022-04-23 14:34:00
+242,diagnosis,Huang Yuhui,2022-05-17 12:34:00
+243,diagnosis,Su Qingting,2022-06-05 10:02:00
+243,recording,Su Qingting,2022-06-05 10:02:00
+244,diagnosis,Wu Tingli,2022-06-05 11:33:00
+245,diagnosis,Kao Pinyong (guardian),2022-06-10 14:34:00
+245,recording,Kao Pinyong (guardian),2022-06-10 14:34:00
+246,diagnosis,Cheng Junwei,2022-06-11 16:03:00
+247,diagnosis,Chen Chengzi (mother),2022-06-17 10:02:00
+247,recording,Chen Chengzi (mother),2022-06-17 10:02:00
+249,diagnosis,Yang Pinqi,2022-06-22 09:34:00
+250,diagnosis,Chen Weizheng,2022-06-26 11:34:00
+252,diagnosis,Lin Yuguan,2022-07-19 09:02:00
+252,recording,Lin Yuguan,2022-07-19 09:02:00
+253,diagnosis,Hsu Dexin,2022-07-20 16:03:00
+253,recording,Hsu Dexin,2022-07-20 16:03:00
+254,diagnosis,Chen Zian,2022-07-27 14:02:00
+254,recording,Chen Zian,2022-07-27 14:02:00
+255,diagnosis,Tsai Tingyi,2022-08-03 12:32:00
+255,recording,Tsai Tingyi,2022-08-03 12:32:00
+256,diagnosis,Lin Qiling,2022-08-08 14:34:00
+256,recording,Lin Qiling,2022-08-08 14:34:00
+257,diagnosis,Chen Zhizi,2022-08-15 13:34:00
+257,recording,Chen Zhizi,2022-08-15 13:34:00
+258,diagnosis,Wu Pinshu (spouse),2022-08-18 11:04:00
+258,recording,Wu Pinshu (spouse),2022-08-18 11:04:00
+259,diagnosis,Wang Anting,2022-08-24 11:32:00
+259,recording,Wang Anting,2022-08-24 11:32:00
+260,diagnosis,Kuo Anhua,2022-09-05 10:04:00
+260,recording,Kuo Anhua,2022-09-05 10:04:00
+261,diagnosis,Yeh Xiaoqing (spouse),2022-09-07 12:02:00
+261,recording,Yeh Xiaoqing (spouse),2022-09-07 12:02:00
+262,diagnosis,Lee Jiawen,2022-09-24 14:32:00
+263,diagnosis,Wu Fengxuan,2022-09-25 14:03:00
+263,recording,Wu Fengxuan,2022-09-25 14:03:00
+264,diagnosis,Hsieh Zhiguo (mother),2022-09-25 15:32:00
+264,recording,Hsieh Zhiguo (mother),2022-09-25 15:32:00
+265,diagnosis,Tsai Yaxuan,2022-10-08 16:03:00
+265,recording,Tsai Yaxuan,2022-10-08 16:03:00
+266,diagnosis,Hsu Fenxiao,2022-10-23 10:32:00
+266,recording,Hsu Fenxiao,2022-10-23 10:32:00
+267,diagnosis,Tsai Tingmei,2022-11-03 09:04:00
+269,diagnosis,Huang Junan,2022-11-10 13:33:00
+270,diagnosis,Chen Xinting,2022-11-19 13:02:00
+270,recording,Chen Xinting,2022-11-19 13:02:00
+272,diagnosis,Liao Xinyu (spouse),2022-11-24 11:34:00
+272,recording,Liao Xinyu (spouse),2022-11-24 11:34:00
+273,diagnosis,Ho Jiaan,2022-11-24 13:33:00
+273,recording,Ho Jiaan,2022-11-24 13:33:00
+274,diagnosis,Wang Shuxin (spouse),2022-11-28 12:34:00
+275,diagnosis,Chung Jiajun,2022-11-29 14:03:00
+275,recording,Chung Jiajun,2022-11-29 14:03:00
+276,diagnosis,Peng Linjia,2022-12-02 12:03:00
+276,recording,Peng Linjia,2022-12-02 12:03:00
+277,diagnosis,Chan Chengwen (guardian),2022-12-18 16:02:00
+277,recording,Chan Chengwen (guardian),2022-12-18 16:02:00
+278,diagnosis,Liu Huixiao,2022-12-27 10:34:00
+278,recording,Liu Huixiao,2022-12-27 10:34:00
+279,diagnosis,Chen Jieyong,2022-12-27 13:04:00
+280,diagnosis,Chou Enchen (son),2022-12-30 12:04:00
+280,recording,Chou Enchen (son),2022-12-30 12:04:00
+281,diagnosis,Chen Youlin (mother),2022-12-30 12:32:00
+282,diagnosis,Chang Youhua,2023-01-06 11:04:00
+282,recording,Chang Youhua,2023-01-06 11:04:00
+283,diagnosis,Cheng Guode,2023-01-16 11:32:00
+283,recording,Cheng Guode,2023-01-16 11:32:00
+284,diagnosis,Hsieh Jiawei,2023-01-19 12:33:00
+284,recording,Hsieh Jiawei,2023-01-19 12:33:00
+285,diagnosis,Lin Rongjia,2023-01-25 15:04:00
+285,recording,Lin Rongjia,2023-01-25 15:04:00
+286,diagnosis,Cheng Rongguan,2023-01-26 11:34:00
+286,recording,Cheng Rongguan,2023-01-26 11:34:00
+287,diagnosis,Chen Weizheng,2023-01-28 09:03:00
+287,recording,Chen Weizheng,2023-01-28 09:03:00
+288,diagnosis,Ho Qiyi,2023-01-30 11:02:00
+288,recording,Ho Qiyi,2023-01-30 11:02:00
+289,diagnosis,Cheng Jiehao,2023-02-14 10:04:00
+289,recording,Cheng Jiehao,2023-02-14 10:04:00
+290,diagnosis,Chen Wenfeng (daughter),2023-02-21 16:04:00
+290,recording,Chen Wenfeng (daughter),2023-02-21 16:04:00
+293,diagnosis,Wang Yongyou,2023-03-01 11:32:00
+293,recording,Wang Yongyou,2023-03-01 11:32:00
+294,diagnosis,Liao Fenen,2023-03-06 09:04:00
+294,recording,Liao Fenen,2023-03-06 09:04:00
+296,diagnosis,Huang Rongting,2023-03-26 12:03:00
+298,diagnosis,Chen Pinwen,2023-04-14 14:04:00
+298,recording,Chen Pinwen,2023-04-14 14:04:00
+299,diagnosis,Liu Zhenting,2023-04-15 12:34:00
+299,recording,Liu Zhenting,2023-04-15 12:34:00
+300,diagnosis,Cheng Wenqing,2023-04-21 15:04:00
+300,recording,Cheng Wenqing,2023-04-21 15:04:00
+301,diagnosis,Huang Qili (daughter),2023-04-24 13:03:00
+301,recording,Huang Qili (daughter),2023-04-24 13:03:00
+302,diagnosis,Chen Chengguo,2023-05-08 09:33:00
+302,recording,Chen Chengguo,2023-05-08 09:33:00
+303,diagnosis,Wu Xianglin,2023-05-15 11:03:00
+303,recording,Wu Xianglin,2023-05-15 11:03:00
+304,diagnosis,Yeh Kailin,2023-05-19 10:33:00
+304,recording,Yeh Kailin,2023-05-19 10:33:00
+307,diagnosis,Wang Anting,2023-06-15 16:02:00
+307,recording,Wang Anting,2023-06-15 16:02:00
+308,diagnosis,Hsieh Xinwen,2023-06-16 14:04:00
+308,recording,Hsieh Xinwen,2023-06-16 14:04:00
+309,diagnosis,Peng Rongpin (mother),2023-06-23 13:04:00
+310,diagnosis,Chen Fengxuan,2023-07-01 14:32:00
+311,diagnosis,Liao Linhua,2023-07-16 15:03:00
+311,recording,Liao Linhua,2023-07-16 15:03:00
+312,diagnosis,Lin Hanrong,2023-07-21 13:04:00
+312,recording,Lin Hanrong,2023-07-21 13:04:00
+313,diagnosis,Wang Rongen (son),2023-07-23 09:03:00
+313,recording,Wang Rongen (son),2023-07-23 09:03:00
+314,diagnosis,Chang Xinpin,2023-07-24 13:32:00
+314,recording,Chang Xinpin,2023-07-24 13:32:00
+315,diagnosis,Kuo Jiawei,2023-07-31 13:32:00
+315,recording,Kuo Jiawei,2023-07-31 13:32:00
+316,diagnosis,Yang Jiachen,2023-08-01 10:32:00
+317,diagnosis,Cheng Ronghao,2023-08-01 14:02:00
+317,recording,Cheng Ronghao,2023-08-01 14:02:00
+318,diagnosis,Yeh Huiming,2023-08-10 10:03:00
+318,recording,Yeh Huiming,2023-08-10 10:03:00
+320,diagnosis,Cheng Shuzi,2023-08-28 10:02:00
+321,diagnosis,Hsieh Lingwen (guardian),2023-09-08 09:33:00
+322,diagnosis,Liao Hongzheng,2023-09-08 12:02:00
+324,diagnosis,Hsieh Jiawei,2023-10-04 12:32:00
+326,diagnosis,Wu Fengxuan,2023-10-20 13:33:00
+327,diagnosis,Hsiao Wenzhe,2023-10-21 09:04:00
+327,recording,Hsiao Wenzhe,2023-10-21 09:04:00
+328,diagnosis,Huang Pinwen,2023-10-22 15:33:00
+328,recording,Huang Pinwen,2023-10-22 15:33:00
+329,diagnosis,Lin Guanting,2023-10-26 16:03:00
+329,recording,Lin Guanting,2023-10-26 16:03:00
+330,diagnosis,Liu Mingting,2023-10-29 13:02:00
+330,recording,Liu Mingting,2023-10-29 13:02:00
+331,diagnosis,Chang Jiajun,2023-11-02 12:32:00
+331,recording,Chang Jiajun,2023-11-02 12:32:00
+332,diagnosis,Liao Haozhe,2023-11-11 14:03:00
+332,recording,Liao Haozhe,2023-11-11 14:03:00
+335,diagnosis,Chang Yuzhen,2023-12-10 14:33:00
+336,diagnosis,Lee Zhiwei,2023-12-22 12:33:00
+336,recording,Lee Zhiwei,2023-12-22 12:33:00
+337,diagnosis,Yeh Xinhui (daughter),2023-12-31 11:33:00
+337,recording,Yeh Xinhui (daughter),2023-12-31 11:33:00
+338,diagnosis,Tsai Tingyi,2023-12-31 14:04:00
+342,diagnosis,Chiu Chengting (mother),2024-01-17 11:34:00
+342,recording,Chiu Chengting (mother),2024-01-17 11:34:00
+344,diagnosis,Tsai Chenhua,2024-01-29 11:02:00
+344,recording,Tsai Chenhua,2024-01-29 11:02:00
+346,diagnosis,Lin Yuguan,2024-01-31 11:32:00
+347,diagnosis,Hsu Chenwei,2024-02-10 12:04:00
+347,recording,Hsu Chenwei,2024-02-10 12:04:00
+349,diagnosis,Lee Xiuhan,2024-02-13 10:32:00
+349,recording,Lee Xiuhan,2024-02-13 10:32:00
+350,diagnosis,Chiu Huahong,2024-02-14 09:02:00
+350,recording,Chiu Huahong,2024-02-14 09:02:00
+351,diagnosis,Chang Youxin,2024-02-16 12:34:00
+353,diagnosis,Yeh Youpin,2024-03-01 10:33:00
+354,diagnosis,Yang Jianwen,2024-04-04 10:04:00
+354,recording,Yang Jianwen,2024-04-04 10:04:00
+355,diagnosis,Chen Huipin,2024-04-06 10:34:00
+355,recording,Chen Huipin,2024-04-06 10:34:00
+356,diagnosis,Chen Peiling,2024-04-07 15:34:00
+356,recording,Chen Peiling,2024-04-07 15:34:00
+357,diagnosis,Liao Mingzhe (son),2024-04-09 12:02:00
+357,recording,Liao Mingzhe (son),2024-04-09 12:02:00
+358,diagnosis,Pan Pinyu,2024-04-13 14:03:00
+358,recording,Pan Pinyu,2024-04-13 14:03:00
+359,diagnosis,Lin Rongjia,2024-04-14 15:32:00
+359,recording,Lin Rongjia,2024-04-14 15:32:00
+360,diagnosis,Tsai Peiling,2024-04-29 12:04:00
+361,diagnosis,Wang Wenyou,2024-05-01 15:34:00
+361,recording,Wang Wenyou,2024-05-01 15:34:00
+362,diagnosis,Wu Zichen,2024-05-10 10:34:00
+365,diagnosis,Ho Qiyi,2024-05-29 10:34:00
+365,recording,Ho Qiyi,2024-05-29 10:34:00
+366,diagnosis,Kao Rongzhi (mother),2024-05-31 10:03:00
+366,recording,Kao Rongzhi (mother),2024-05-31 10:03:00
+367,diagnosis,Cheng Chenguan,2024-06-08 09:32:00
+367,recording,Cheng Chenguan,2024-06-08 09:32:00
+368,diagnosis,Lin Xinjia,2024-06-08 10:02:00
+368,recording,Lin Xinjia,2024-06-08 10:02:00
+369,diagnosis,Huang Guopin (daughter),2024-06-10 10:03:00
+369,recording,Huang Guopin (daughter),2024-06-10 10:03:00
+371,diagnosis,Lin Guanting,2024-06-17 14:04:00
+371,recording,Lin Guanting,2024-06-17 14:04:00
+372,diagnosis,Hsieh Yufen,2024-07-09 11:02:00
+374,diagnosis,Liao Anying,2024-07-17 09:33:00
+374,recording,Liao Anying,2024-07-17 09:33:00
+375,diagnosis,Chang Qiyu (guardian),2024-07-23 15:04:00
+376,diagnosis,Lin Chengjia (mother),2024-08-04 09:03:00
+376,recording,Lin Chengjia (mother),2024-08-04 09:03:00
+377,diagnosis,Yeh Youfen,2024-08-05 09:03:00
+378,diagnosis,Lin Kaizheng,2024-08-10 14:02:00
+379,diagnosis,Liao Huaya (daughter),2024-08-29 09:02:00
+379,recording,Liao Huaya (daughter),2024-08-29 09:02:00
+380,diagnosis,Chen Huipin,2024-09-04 12:32:00
+380,recording,Chen Huipin,2024-09-04 12:32:00
+381,diagnosis,Tsai Xincheng,2024-09-07 14:34:00
+382,diagnosis,Hsieh Linming (son),2024-09-18 10:04:00
+383,diagnosis,Tsai Debo,2024-09-20 11:03:00
+386,diagnosis,Lin Kaizheng,2024-10-08 14:34:00
+387,diagnosis,Shen Tingyi,2024-10-14 11:03:00
+388,diagnosis,Lee Jiawen,2024-10-15 09:04:00
+388,recording,Lee Jiawen,2024-10-15 09:04:00
+389,diagnosis,Yang Zhenqi,2024-10-16 13:32:00
+389,recording,Yang Zhenqi,2024-10-16 13:32:00
+390,diagnosis,Lin Huawen,2024-10-28 11:03:00
+390,recording,Lin Huawen,2024-10-28 11:03:00
+391,diagnosis,Wang Wenyou,2024-11-06 15:33:00
+391,recording,Wang Wenyou,2024-11-06 15:33:00
+392,diagnosis,Huang Yingli (father),2024-11-07 12:33:00
+392,recording,Huang Yingli (father),2024-11-07 12:33:00
+393,diagnosis,Lin Tingpin,2024-11-19 11:32:00
+393,recording,Lin Tingpin,2024-11-19 11:32:00
+395,diagnosis,Yang Junchen (son),2024-11-28 13:03:00
+395,recording,Yang Junchen (son),2024-11-28 13:03:00
+396,diagnosis,Pan Anxin,2024-11-30 13:02:00
+396,recording,Pan Anxin,2024-11-30 13:02:00
+397,diagnosis,Chen Xinyou (guardian),2024-12-15 15:32:00
+397,recording,Chen Xinyou (guardian),2024-12-15 15:32:00
+399,diagnosis,Huang Junfeng (daughter),2024-12-24 14:33:00
+399,recording,Huang Junfeng (daughter),2024-12-24 14:33:00
+400,diagnosis,Chou Zihao,2024-12-25 10:04:00
+400,recording,Chou Zihao,2024-12-25 10:04:00
+402,diagnosis,Hung Xinshu,2025-01-17 12:03:00
+402,recording,Hung Xinshu,2025-01-17 12:03:00
+403,diagnosis,Chiu Yourong,2025-01-17 15:03:00
+404,diagnosis,Chang Anqi,2025-01-22 09:32:00
+405,diagnosis,Liu Huixiao,2025-01-29 13:33:00
+405,recording,Liu Huixiao,2025-01-29 13:33:00
+407,diagnosis,Yang Jiachen,2025-02-17 16:03:00
+407,recording,Yang Jiachen,2025-02-17 16:03:00
+408,diagnosis,Chen Tinghui,2025-03-11 12:03:00
+409,diagnosis,Wu Fengyi,2025-03-11 12:03:00
+409,recording,Wu Fengyi,2025-03-11 12:03:00
+410,diagnosis,Hsu Dexin,2025-03-11 16:04:00
+410,recording,Hsu Dexin,2025-03-11 16:04:00
+411,diagnosis,Wu Qingwen,2025-03-13 16:03:00
+411,recording,Wu Qingwen,2025-03-13 16:03:00
+412,diagnosis,Chang Haojie,2025-03-15 13:04:00
+412,recording,Chang Haojie,2025-03-15 13:04:00
+413,diagnosis,Hsieh Fengyi (guardian),2025-03-20 10:03:00
+413,recording,Hsieh Fengyi (guardian),2025-03-20 10:03:00
+414,diagnosis,Chen Xuanting,2025-03-24 09:32:00
+414,recording,Chen Xuanting,2025-03-24 09:32:00
+416,diagnosis,Hung Xinyi (daughter),2025-03-25 10:02:00
+416,recording,Hung Xinyi (daughter),2025-03-25 10:02:00
+417,diagnosis,Chen Huixin,2025-04-05 11:34:00
+418,diagnosis,Chang Ziguo,2025-04-11 09:02:00
+419,diagnosis,Lee Xiuhan,2025-04-11 14:32:00
+419,recording,Lee Xiuhan,2025-04-11 14:32:00
+423,diagnosis,Chen Huawen (guardian),2025-04-27 12:03:00
+423,recording,Chen Huawen (guardian),2025-04-27 12:03:00
+424,diagnosis,Chen Huili,2025-04-29 15:04:00
+424,recording,Chen Huili,2025-04-29 15:04:00
+426,diagnosis,Lin Xiupin,2025-05-24 10:03:00
+427,diagnosis,Tsai Qixiao,2025-05-24 14:32:00
+428,diagnosis,Su Xiaofeng,2025-05-29 16:04:00
+428,recording,Su Xiaofeng,2025-05-29 16:04:00
+429,diagnosis,Chen Jiapin (guardian),2025-06-13 12:03:00
+429,recording,Chen Jiapin (guardian),2025-06-13 12:03:00
+430,diagnosis,Wu Zhenshu,2025-06-18 11:33:00
+430,recording,Wu Zhenshu,2025-06-18 11:33:00
+431,diagnosis,Hsiao Shuying,2025-06-20 09:34:00
+431,recording,Hsiao Shuying,2025-06-20 09:34:00
+432,diagnosis,Chiu Huahong,2025-06-21 12:02:00
+432,recording,Chiu Huahong,2025-06-21 12:02:00
+434,diagnosis,Shen Chengzi,2025-07-22 15:34:00
+436,diagnosis,Cheng Haobo,2025-07-25 14:02:00
+436,recording,Cheng Haobo,2025-07-25 14:02:00
+437,diagnosis,Chen Huipin,2025-07-27 12:04:00
+437,recording,Chen Huipin,2025-07-27 12:04:00
+438,diagnosis,Chou Jiacheng,2025-08-04 11:32:00
+438,recording,Chou Jiacheng,2025-08-04 11:32:00
+440,diagnosis,Huang Xiuxiao,2025-08-14 10:02:00
+440,recording,Huang Xiuxiao,2025-08-14 10:02:00
+442,diagnosis,Huang Zizhe (father),2025-08-25 16:02:00
+442,recording,Huang Zizhe (father),2025-08-25 16:02:00
+443,diagnosis,Wang Anbo,2025-09-09 09:03:00
+443,recording,Wang Anbo,2025-09-09 09:03:00
+444,diagnosis,Chuang Chencheng (daughter),2025-09-09 10:03:00
+445,diagnosis,Cheng Mingguo (guardian),2025-09-11 16:04:00
+446,diagnosis,Chang Anzi (father),2025-09-13 09:02:00
+446,recording,Chang Anzi (father),2025-09-13 09:02:00
+448,diagnosis,Lee Haoming,2025-09-25 13:33:00
+449,diagnosis,Ho Jiaan,2025-09-30 14:33:00
+449,recording,Ho Jiaan,2025-09-30 14:33:00
+450,diagnosis,Lee Haoming,2025-09-30 15:34:00
+450,recording,Lee Haoming,2025-09-30 15:34:00
+452,diagnosis,Chen Wenguo (spouse),2025-10-21 10:34:00
+453,diagnosis,Lin Huawen,2025-10-23 09:32:00
+455,diagnosis,Hung Xinshu,2025-10-31 11:04:00
+455,recording,Hung Xinshu,2025-10-31 11:04:00
+456,diagnosis,Cheng Junwei,2025-11-03 14:33:00
+456,recording,Cheng Junwei,2025-11-03 14:33:00
+457,diagnosis,Lai Huikai (guardian),2025-11-07 11:04:00
+457,recording,Lai Huikai (guardian),2025-11-07 11:04:00
+458,diagnosis,Tseng Anwen (mother),2025-11-08 13:04:00
+458,recording,Tseng Anwen (mother),2025-11-08 13:04:00
+459,diagnosis,Chen Jieyong,2025-11-16 14:04:00
+459,recording,Chen Jieyong,2025-11-16 14:04:00
+460,diagnosis,Chang Jiajun,2025-11-28 13:34:00
+460,recording,Chang Jiajun,2025-11-28 13:34:00
+461,diagnosis,Yang Pinhao (father),2025-12-10 14:32:00
+461,recording,Yang Pinhao (father),2025-12-10 14:32:00
+462,diagnosis,Chuang Wenhua,2025-12-12 11:04:00
+462,recording,Chuang Wenhua,2025-12-12 11:04:00
+463,diagnosis,Shih Wenfeng,2025-12-15 14:34:00
+463,recording,Shih Wenfeng,2025-12-15 14:34:00
+464,diagnosis,Cheng Pinmei (father),2025-12-22 14:04:00
+466,diagnosis,Chen Haojie,2026-01-17 09:03:00
+466,recording,Chen Haojie,2026-01-17 09:03:00
+467,diagnosis,Hsieh Xinwen,2026-01-26 15:04:00
+467,recording,Hsieh Xinwen,2026-01-26 15:04:00
+468,diagnosis,Yu Tingjun,2026-01-27 12:02:00
+468,recording,Yu Tingjun,2026-01-27 12:02:00
+469,diagnosis,Chen Yamei (spouse),2026-01-27 15:34:00
+469,recording,Chen Yamei (spouse),2026-01-27 15:34:00
+470,diagnosis,Yeh Xuanting,2026-01-29 12:34:00
+470,recording,Yeh Xuanting,2026-01-29 12:34:00
+472,diagnosis,Wang Huafeng,2026-02-07 13:34:00
+472,recording,Wang Huafeng,2026-02-07 13:34:00
+473,diagnosis,Tsai Zifeng,2026-02-08 14:33:00
+473,recording,Tsai Zifeng,2026-02-08 14:33:00
+475,diagnosis,Huang Wenhua,2026-02-22 09:32:00
+475,recording,Huang Wenhua,2026-02-22 09:32:00
+476,diagnosis,Hsieh Tingzhe,2026-02-23 15:32:00
+477,diagnosis,Lee Zhenxiu,2026-02-24 15:34:00
+477,recording,Lee Zhenxiu,2026-02-24 15:34:00
+478,diagnosis,Chen Anyou,2026-03-10 09:33:00
+478,recording,Chen Anyou,2026-03-10 09:33:00
+480,diagnosis,Tseng Rongjia (mother),2026-03-14 14:32:00
+482,diagnosis,Wang Anbo,2026-03-21 13:33:00
+482,recording,Wang Anbo,2026-03-21 13:33:00
+483,diagnosis,Yeh Zhicheng (father),2026-03-23 11:04:00
+484,diagnosis,Lin Yihua,2026-03-24 14:03:00
+484,recording,Lin Yihua,2026-03-24 14:03:00
+485,diagnosis,Chen Wenzhe (mother),2026-03-26 10:03:00
+485,recording,Chen Wenzhe (mother),2026-03-26 10:03:00
+487,diagnosis,Lin Rongjia,2026-04-09 12:33:00
+487,recording,Lin Rongjia,2026-04-09 12:33:00
+488,diagnosis,Chen Xinting,2026-04-09 13:03:00
+489,diagnosis,Lo Xiaojia,2026-04-09 14:04:00
+490,diagnosis,Kuo Linjian,2026-04-17 13:02:00
+490,recording,Kuo Linjian,2026-04-17 13:02:00
+491,diagnosis,Shih Xiangrong (mother),2026-04-26 09:34:00
+491,recording,Shih Xiangrong (mother),2026-04-26 09:34:00
+492,diagnosis,Lin Tingpin,2026-05-01 11:04:00
+493,diagnosis,Chen Fengya,2026-05-09 13:03:00
+493,recording,Chen Fengya,2026-05-09 13:03:00
+494,diagnosis,Lin Chenyu,2026-05-16 11:33:00
+495,diagnosis,Liao Anying,2026-05-29 10:34:00
+495,recording,Liao Anying,2026-05-29 10:34:00
+497,diagnosis,Lin Mingwei (father),2026-06-02 10:32:00
+497,recording,Lin Mingwei (father),2026-06-02 10:32:00
+498,diagnosis,Chan Xinchen (guardian),2026-06-08 15:32:00
+499,diagnosis,Cheng Guode,2026-06-09 14:33:00
+501,diagnosis,Lo Wenxuan (mother),2026-06-17 14:34:00
+502,diagnosis,Huang Yipei,2026-06-21 11:03:00
+502,recording,Huang Yipei,2026-06-21 11:03:00
+503,diagnosis,Huang Mingjia,2026-06-21 12:04:00
+504,diagnosis,Shih Zipin (mother),2026-06-22 09:03:00
+504,recording,Shih Zipin (mother),2026-06-22 09:03:00
+505,diagnosis,Chen Qijun,2026-06-23 11:32:00
+505,recording,Chen Qijun,2026-06-23 11:32:00
+506,diagnosis,Yang Jianwen,2026-06-25 15:04:00
+507,diagnosis,Tseng Zihui,2026-06-30 14:04:00
+507,recording,Tseng Zihui,2026-06-30 14:04:00
+508,diagnosis,Lin Peixiao,2026-07-01 10:34:00
+510,diagnosis,Lu Wenjia,2026-07-19 15:04:00
+510,recording,Lu Wenjia,2026-07-19 15:04:00
+511,diagnosis,Ho Kaiwen,2026-07-21 09:03:00
+511,recording,Ho Kaiwen,2026-07-21 09:03:00
+512,diagnosis,Chen Linjun,2026-07-22 16:02:00
+512,recording,Chen Linjun,2026-07-22 16:02:00
+513,diagnosis,Yang Enxuan (mother),2026-07-24 11:32:00
+514,diagnosis,Huang Ande,2026-07-27 12:02:00
+514,recording,Huang Ande,2026-07-27 12:02:00
+515,diagnosis,Yang Xinhui,2026-07-27 15:34:00
+515,recording,Yang Xinhui,2026-07-27 15:34:00
+517,diagnosis,Liu Hanling,2026-08-18 11:02:00
+518,diagnosis,Chang Yijun,2026-08-22 15:03:00
+519,diagnosis,Chen Huian,2026-08-29 11:03:00
+519,recording,Chen Huian,2026-08-29 11:03:00
+522,diagnosis,Huang Pinxin,2026-09-11 09:32:00
+523,diagnosis,Tsai Huiguan,2026-09-15 11:04:00
+524,diagnosis,Lin Tingxin,2026-09-18 13:03:00
+524,recording,Lin Tingxin,2026-09-18 13:03:00
+525,diagnosis,Lin Yaxiu,2026-09-28 15:03:00
+525,recording,Lin Yaxiu,2026-09-28 15:03:00
+526,diagnosis,Huang Yuan,2026-09-30 10:34:00
+526,recording,Huang Yuan,2026-09-30 10:34:00
+528,diagnosis,Chiu Wenyu,2026-10-03 15:34:00
+529,diagnosis,Chang Youxuan (guardian),2026-10-16 15:03:00
+529,recording,Chang Youxuan (guardian),2026-10-16 15:03:00
+530,diagnosis,Lee Guanhui,2026-10-23 15:02:00
+530,recording,Lee Guanhui,2026-10-23 15:02:00
+532,diagnosis,Chang Guanzhi (son),2026-11-14 09:04:00
+532,recording,Chang Guanzhi (son),2026-11-14 09:04:00
+536,diagnosis,Tsai Chengxiang,2026-11-14 11:03:00
+538,diagnosis,Yang Fenshu,2026-11-14 11:32:00
+538,recording,Yang Fenshu,2026-11-14 11:32:00
+541,diagnosis,Yang Fengan,2026-11-14 15:02:00
+541,recording,Yang Fengan,2026-11-14 15:02:00
+542,diagnosis,Liu Xinwen (guardian),2026-11-14 15:34:00
+542,recording,Liu Xinwen (guardian),2026-11-14 15:34:00
+552,diagnosis,Kuo Xinjia (mother),2026-11-16 09:02:00
+552,recording,Kuo Xinjia (mother),2026-11-16 09:02:00
+554,diagnosis,Cheng Chenguan,2026-11-16 09:04:00
+555,diagnosis,Hu Xuanfen,2026-11-16 09:32:00
+555,recording,Hu Xuanfen,2026-11-16 09:32:00
+556,diagnosis,Chiang Jiewei,2026-11-16 09:34:00
+556,recording,Chiang Jiewei,2026-11-16 09:34:00
+558,diagnosis,Hsu Chenwei,2026-11-16 10:03:00
+558,recording,Hsu Chenwei,2026-11-16 10:03:00
+559,diagnosis,Tsai Zhenghao,2026-11-16 10:33:00
+559,recording,Tsai Zhenghao,2026-11-16 10:33:00
+560,diagnosis,Yu Wenqi (mother),2026-11-16 10:34:00
+560,recording,Yu Wenqi (mother),2026-11-16 10:34:00
+561,diagnosis,Lin Tingxin,2026-11-16 11:04:00
+562,diagnosis,Chuang Liwen (son),2026-11-16 11:03:00
+562,recording,Chuang Liwen (son),2026-11-16 11:03:00
+563,diagnosis,Yang Zhenqi,2026-11-16 11:33:00
+564,diagnosis,Ho Zhizi,2026-11-16 11:34:00
+565,diagnosis,Chung Yongwei,2026-11-16 11:34:00
+566,diagnosis,Huang Guoen,2026-11-16 14:02:00
+566,recording,Huang Guoen,2026-11-16 14:02:00
+567,diagnosis,Wang Chengming,2026-11-16 14:04:00
+568,diagnosis,Chen Chengwei,2026-11-16 14:04:00
+568,recording,Chen Chengwei,2026-11-16 14:04:00
+569,diagnosis,Wang Tingfen (father),2026-11-16 14:33:00
+569,recording,Wang Tingfen (father),2026-11-16 14:33:00
+570,diagnosis,Chen Peishu,2026-11-16 14:33:00
+571,diagnosis,Hu Xinjie,2026-11-16 14:32:00
+571,recording,Hu Xinjie,2026-11-16 14:32:00
+573,diagnosis,Yang Xiaoqi,2026-11-16 14:34:00
+573,recording,Yang Xiaoqi,2026-11-16 14:34:00
+574,diagnosis,Cheng Wenqing,2026-11-16 15:03:00
+574,recording,Cheng Wenqing,2026-11-16 15:03:00
+576,diagnosis,Kuo Jiande,2026-11-16 15:02:00
+577,diagnosis,Chen Mingpin,2026-11-16 15:02:00
+577,recording,Chen Mingpin,2026-11-16 15:02:00
+579,diagnosis,Chen Zijian,2026-11-16 16:03:00
+579,recording,Chen Zijian,2026-11-16 16:03:00
+580,diagnosis,Su Rongpei (daughter),2026-11-16 16:02:00
+580,recording,Su Rongpei (daughter),2026-11-16 16:02:00
+581,diagnosis,Lai Rongen,2026-11-16 18:04:00
+581,recording,Lai Rongen,2026-11-16 18:04:00
+583,diagnosis,Chen Yongzhe (spouse),2026-11-17 09:04:00
+583,recording,Chen Yongzhe (spouse),2026-11-17 09:04:00
+584,diagnosis,Yang Ziwen,2026-11-17 09:02:00
+584,recording,Yang Ziwen,2026-11-17 09:02:00
+585,diagnosis,Lin Jiahui,2026-11-17 09:33:00
+585,recording,Lin Jiahui,2026-11-17 09:33:00
+586,diagnosis,Wu Qingwen,2026-11-17 09:34:00
+587,diagnosis,Lin Hongyou,2026-11-17 09:33:00
+587,recording,Lin Hongyou,2026-11-17 09:33:00
+589,diagnosis,Wang Wenlin,2026-11-17 10:03:00
+589,recording,Wang Wenlin,2026-11-17 10:03:00
+590,diagnosis,Chou Youzhi,2026-11-17 10:02:00
+591,diagnosis,Hung Xinshu,2026-11-17 10:04:00
+591,recording,Hung Xinshu,2026-11-17 10:04:00
+592,diagnosis,Tseng Youlin,2026-11-17 10:34:00
+592,recording,Tseng Youlin,2026-11-17 10:34:00
+594,diagnosis,Hsiao Jiating,2026-11-17 11:03:00
+595,diagnosis,Cheng Wenqing,2026-11-17 11:02:00
+595,recording,Cheng Wenqing,2026-11-17 11:02:00
+596,diagnosis,Yeh Kailin,2026-11-17 11:34:00
+597,diagnosis,Tseng Hongting,2026-11-17 14:04:00
+597,recording,Tseng Hongting,2026-11-17 14:04:00
+598,diagnosis,Lin Kaizheng,2026-11-17 14:32:00
+599,diagnosis,Yang Pinqi,2026-11-17 15:34:00
+599,recording,Yang Pinqi,2026-11-17 15:34:00
+600,diagnosis,Lee Zhenxiu,2026-11-17 15:33:00
+601,diagnosis,Chang Chenguan (guardian),2026-11-17 16:02:00
+602,diagnosis,Lee Shupin,2026-11-17 16:02:00
+602,recording,Lee Shupin,2026-11-17 16:02:00
+603,diagnosis,Chiu Yourong,2026-11-17 16:02:00
+603,recording,Chiu Yourong,2026-11-17 16:02:00
+604,diagnosis,Hsu Fenxiao,2026-11-17 16:33:00
+605,diagnosis,Wang Wenyou,2026-11-17 18:02:00
+605,recording,Wang Wenyou,2026-11-17 18:02:00
+606,diagnosis,Hung Guoxin,2026-11-17 19:02:00
+606,recording,Hung Guoxin,2026-11-17 19:02:00
+607,diagnosis,Liao Anying,2026-11-17 20:03:00
+607,recording,Liao Anying,2026-11-17 20:03:00
+609,diagnosis,Chou Youzhi,2026-11-18 09:04:00
+609,recording,Chou Youzhi,2026-11-18 09:04:00
+611,diagnosis,Cheng Jiajun,2026-11-18 10:03:00
+611,recording,Cheng Jiajun,2026-11-18 10:03:00
+612,diagnosis,Chou Anya,2026-11-18 10:02:00
+612,recording,Chou Anya,2026-11-18 10:02:00
+613,diagnosis,Chiang Zhien,2026-11-18 10:04:00
+613,recording,Chiang Zhien,2026-11-18 10:04:00
+614,diagnosis,Chou Zihao,2026-11-18 10:32:00
+615,diagnosis,Lin Jiahui,2026-11-18 10:34:00
+616,diagnosis,Lin Youhui,2026-11-18 11:02:00
+616,recording,Lin Youhui,2026-11-18 11:02:00
+617,diagnosis,Yeh Huiming,2026-11-18 11:04:00
+617,recording,Yeh Huiming,2026-11-18 11:04:00
+618,diagnosis,Lin Wenhan,2026-11-18 11:34:00
+618,recording,Lin Wenhan,2026-11-18 11:34:00
+619,diagnosis,Hsiao Shuying,2026-11-18 11:32:00
+619,recording,Hsiao Shuying,2026-11-18 11:32:00
+620,diagnosis,Lee Delin,2026-11-18 11:34:00
+620,recording,Lee Delin,2026-11-18 11:34:00
+621,diagnosis,Wang Youkai,2026-11-18 14:33:00
+621,recording,Wang Youkai,2026-11-18 14:33:00
+623,diagnosis,Lin Peixiao,2026-11-18 15:34:00
+624,diagnosis,Wang Chengming,2026-11-18 15:34:00
+624,recording,Wang Chengming,2026-11-18 15:34:00
+625,diagnosis,Chang Ziguo,2026-11-18 16:04:00
+625,recording,Chang Ziguo,2026-11-18 16:04:00
+626,diagnosis,Huang Shurong,2026-11-18 16:34:00
+626,recording,Huang Shurong,2026-11-18 16:34:00
+627,diagnosis,Lin Jiahao,2026-11-18 18:04:00
+627,recording,Lin Jiahao,2026-11-18 18:04:00
+628,diagnosis,Pan Jiade,2026-11-18 18:04:00
+628,recording,Pan Jiade,2026-11-18 18:04:00
+631,diagnosis,Su Rongzheng (father),2026-11-19 09:04:00
+632,diagnosis,Huang Pinwen,2026-11-19 09:04:00
+632,recording,Huang Pinwen,2026-11-19 09:04:00
+633,diagnosis,Chen Zhenjia,2026-11-19 10:03:00
+633,recording,Chen Zhenjia,2026-11-19 10:03:00
+634,diagnosis,Chang Anqi,2026-11-19 10:34:00
+635,diagnosis,Chen Jieyong,2026-11-19 10:34:00
+636,diagnosis,Yu Enguan (guardian),2026-11-19 10:32:00
+636,recording,Yu Enguan (guardian),2026-11-19 10:32:00
+638,diagnosis,Chen Peiling,2026-11-19 11:02:00
+639,diagnosis,Lin Rongxiang (daughter),2026-11-19 11:33:00
+639,recording,Lin Rongxiang (daughter),2026-11-19 11:33:00
+640,diagnosis,Wang Mingyong,2026-11-19 11:32:00
+640,recording,Wang Mingyong,2026-11-19 11:32:00
+641,diagnosis,Ho Huili,2026-11-19 11:34:00
+641,recording,Ho Huili,2026-11-19 11:34:00
+642,diagnosis,Lin Youfen,2026-11-19 11:32:00
+643,diagnosis,Lee Delin,2026-11-19 14:04:00
+643,recording,Lee Delin,2026-11-19 14:04:00
+644,diagnosis,Wu Anting,2026-11-19 14:02:00
+644,recording,Wu Anting,2026-11-19 14:02:00
+645,diagnosis,Chen Tingen,2026-11-19 14:02:00
+645,recording,Chen Tingen,2026-11-19 14:02:00
+646,diagnosis,Cheng Jiehao,2026-11-19 14:34:00
+646,recording,Cheng Jiehao,2026-11-19 14:34:00
+647,diagnosis,Chang Xinan,2026-11-19 15:04:00
+648,diagnosis,Hsu Anzi,2026-11-19 15:04:00
+649,diagnosis,Chiu Yourong,2026-11-19 15:02:00
+649,recording,Chiu Yourong,2026-11-19 15:02:00
+650,diagnosis,Hsieh Pinzhen (guardian),2026-11-19 15:02:00
+651,diagnosis,Chen Linjun,2026-11-19 15:04:00
+651,recording,Chen Linjun,2026-11-19 15:04:00
+652,diagnosis,Tsai Haojia,2026-11-19 15:32:00
+653,diagnosis,Hsieh Xiaofeng,2026-11-19 15:32:00
+653,recording,Hsieh Xiaofeng,2026-11-19 15:32:00
+654,diagnosis,Liao Junhan (daughter),2026-11-19 15:33:00
+654,recording,Liao Junhan (daughter),2026-11-19 15:33:00
+655,diagnosis,Tsai Xincheng,2026-11-19 15:34:00
+655,recording,Tsai Xincheng,2026-11-19 15:34:00
+656,diagnosis,Huang Fengqing,2026-11-19 16:03:00
+657,diagnosis,Lin Jiahui,2026-11-19 16:04:00
+657,recording,Lin Jiahui,2026-11-19 16:04:00
+658,diagnosis,Lai Tingxiu,2026-11-19 16:34:00
+658,recording,Lai Tingxiu,2026-11-19 16:34:00
+659,diagnosis,Huang Mingjia,2026-11-19 16:34:00
+659,recording,Huang Mingjia,2026-11-19 16:34:00
+660,diagnosis,Chen Yuchen (mother),2026-11-19 18:33:00
+660,recording,Chen Yuchen (mother),2026-11-19 18:33:00
+661,diagnosis,Huang Enyou,2026-11-19 18:33:00
+664,diagnosis,Chou Zihao,2026-11-20 09:03:00
+664,recording,Chou Zihao,2026-11-20 09:03:00
+665,diagnosis,Tsai Huaming,2026-11-20 09:33:00
+666,diagnosis,Chen Junting,2026-11-20 09:33:00
+667,diagnosis,Huang Yuxiang (mother),2026-11-20 09:33:00
+667,recording,Huang Yuxiang (mother),2026-11-20 09:33:00
+668,diagnosis,Lee Meixin (daughter),2026-11-20 10:04:00
+668,recording,Lee Meixin (daughter),2026-11-20 10:04:00
+669,diagnosis,Lin Youhui,2026-11-20 10:32:00
+671,diagnosis,Lin Huiqing,2026-11-20 14:02:00
+672,diagnosis,Chen Pinbo (son),2026-11-20 15:04:00
+672,recording,Chen Pinbo (son),2026-11-20 15:04:00
+673,diagnosis,Wang Zhide,2026-11-20 15:02:00
+674,diagnosis,Pan Anxin,2026-11-20 15:33:00
+674,recording,Pan Anxin,2026-11-20 15:33:00
+675,diagnosis,Pan Jiade,2026-11-20 16:34:00
+675,recording,Pan Jiade,2026-11-20 16:34:00
+676,diagnosis,Wu Wenxiao,2026-11-20 16:34:00
+676,recording,Wu Wenxiao,2026-11-20 16:34:00
+677,diagnosis,Chang Linxiang,2026-11-20 18:02:00
+678,diagnosis,Yang Jiaming,2026-11-20 18:04:00
+679,diagnosis,Kuo Jiawei,2026-11-20 18:34:00
+685,diagnosis,Lin Xinjia,2026-11-21 10:03:00
+685,recording,Lin Xinjia,2026-11-21 10:03:00
+687,diagnosis,Chen Chenmei,2026-11-21 11:34:00
+687,recording,Chen Chenmei,2026-11-21 11:34:00
+688,diagnosis,Tsai Chengxiang,2026-11-21 11:33:00
+688,recording,Tsai Chengxiang,2026-11-21 11:33:00
+689,diagnosis,Chang Yuzhen,2026-11-21 14:32:00
+689,recording,Chang Yuzhen,2026-11-21 14:32:00
+690,diagnosis,Chu Yali (mother),2026-11-21 15:04:00
+690,recording,Chu Yali (mother),2026-11-21 15:04:00
+691,diagnosis,Chang Weijia (father),2026-11-21 15:33:00
+691,recording,Chang Weijia (father),2026-11-21 15:33:00
+694,diagnosis,Liu Qipin (guardian),2026-11-21 16:32:00
+694,recording,Liu Qipin (guardian),2026-11-21 16:32:00
+696,diagnosis,Tsai Zhenghao,2026-11-21 19:33:00
+696,recording,Tsai Zhenghao,2026-11-21 19:33:00
+698,diagnosis,Lai Rongan (mother),2026-11-23 09:04:00
+698,recording,Lai Rongan (mother),2026-11-23 09:04:00
+699,diagnosis,Lin Yuya (spouse),2026-11-23 09:02:00
+699,recording,Lin Yuya (spouse),2026-11-23 09:02:00
+701,diagnosis,Huang Huazhen,2026-11-23 10:03:00
+701,recording,Huang Huazhen,2026-11-23 10:03:00
+702,diagnosis,Chen Shujia (mother),2026-11-23 10:02:00
+702,recording,Chen Shujia (mother),2026-11-23 10:02:00
+703,diagnosis,Hsu Chenwei,2026-11-23 10:33:00
+703,recording,Hsu Chenwei,2026-11-23 10:33:00
+704,diagnosis,Chang Bohong,2026-11-23 11:03:00
+704,recording,Chang Bohong,2026-11-23 11:03:00
+705,diagnosis,Tseng Hongting,2026-11-23 11:32:00
+705,recording,Tseng Hongting,2026-11-23 11:32:00
+706,diagnosis,Chen Chengwei,2026-11-23 14:02:00
+706,recording,Chen Chengwei,2026-11-23 14:02:00
+707,diagnosis,Wang Huafeng,2026-11-23 14:03:00
+707,recording,Wang Huafeng,2026-11-23 14:03:00
+708,diagnosis,Lin Tingcheng (mother),2026-11-23 14:02:00
+708,recording,Lin Tingcheng (mother),2026-11-23 14:02:00
+709,diagnosis,Lin Jieming (father),2026-11-23 14:03:00
+711,diagnosis,Liu Junting (son),2026-11-23 14:03:00
+711,recording,Liu Junting (son),2026-11-23 14:03:00
+712,diagnosis,Huang Yuhui,2026-11-23 14:03:00
+712,recording,Huang Yuhui,2026-11-23 14:03:00
+713,diagnosis,Chen Qijun,2026-11-23 14:04:00
+713,recording,Chen Qijun,2026-11-23 14:04:00
+714,diagnosis,Lee Xiangyou,2026-11-23 14:33:00
+714,recording,Lee Xiangyou,2026-11-23 14:33:00
+715,diagnosis,Tsai Zijia,2026-11-23 14:33:00
+716,diagnosis,Hu Xinjie,2026-11-23 14:32:00
+716,recording,Hu Xinjie,2026-11-23 14:32:00
+717,diagnosis,Chou Jiaan,2026-11-23 14:32:00
+717,recording,Chou Jiaan,2026-11-23 14:32:00
+718,diagnosis,Liao Wenjia,2026-11-23 14:32:00
+718,recording,Liao Wenjia,2026-11-23 14:32:00
+719,diagnosis,Wu Tingli,2026-11-23 15:03:00
+719,recording,Wu Tingli,2026-11-23 15:03:00
+720,diagnosis,Chang Zhenpin,2026-11-23 15:34:00
+721,diagnosis,Hu Fenmei,2026-11-23 16:02:00
+721,recording,Hu Fenmei,2026-11-23 16:02:00
+722,diagnosis,Wang Youkai,2026-11-23 16:02:00
+722,recording,Wang Youkai,2026-11-23 16:02:00
+723,diagnosis,Liu Shuqing,2026-11-23 16:34:00
+723,recording,Liu Shuqing,2026-11-23 16:34:00
+724,diagnosis,Shen Chengzi,2026-11-23 16:32:00
+724,recording,Shen Chengzi,2026-11-23 16:32:00
+725,diagnosis,Hung Hanxiu,2026-11-23 16:34:00
+728,diagnosis,Chen Xinting,2026-11-24 09:04:00
+729,diagnosis,Chou Xinzhi,2026-11-24 09:32:00
+729,recording,Chou Xinzhi,2026-11-24 09:32:00
+730,diagnosis,Wu Junpei,2026-11-24 09:34:00
+730,recording,Wu Junpei,2026-11-24 09:34:00
+731,diagnosis,Chang Encheng (guardian),2026-11-24 10:02:00
+732,diagnosis,Wu Wenhui,2026-11-24 10:33:00
+732,recording,Wu Wenhui,2026-11-24 10:33:00
+733,diagnosis,Chou Xinwen (spouse),2026-11-24 10:32:00
+733,recording,Chou Xinwen (spouse),2026-11-24 10:32:00
+734,diagnosis,Lin Hualing,2026-11-24 10:34:00
+735,diagnosis,Lee Pinwen,2026-11-24 11:04:00
+735,recording,Lee Pinwen,2026-11-24 11:04:00
+737,diagnosis,Tsai Huaming,2026-11-24 11:02:00
+739,diagnosis,Wu Enan,2026-11-24 11:32:00
+739,recording,Wu Enan,2026-11-24 11:32:00
+740,diagnosis,Lin Kaixin (mother),2026-11-24 14:02:00
+740,recording,Lin Kaixin (mother),2026-11-24 14:02:00
+741,diagnosis,Wu Wenrong,2026-11-24 14:04:00
+741,recording,Wu Wenrong,2026-11-24 14:04:00
+742,diagnosis,Huang Jiajia (guardian),2026-11-24 14:04:00
+742,recording,Huang Jiajia (guardian),2026-11-24 14:04:00
+743,diagnosis,Chou Tingjun,2026-11-24 14:03:00
+743,recording,Chou Tingjun,2026-11-24 14:03:00
+744,diagnosis,Chuang Xinjia,2026-11-24 14:04:00
+744,recording,Chuang Xinjia,2026-11-24 14:04:00
+745,diagnosis,Chiu Chengkai,2026-11-24 14:34:00
+745,recording,Chiu Chengkai,2026-11-24 14:34:00
+746,diagnosis,Huang Mingchen,2026-11-24 14:32:00
+747,diagnosis,Shih Wenfeng,2026-11-24 15:04:00
+748,diagnosis,Wu Enting,2026-11-24 15:04:00
+749,diagnosis,Huang Xiaojia,2026-11-24 15:32:00
+749,recording,Huang Xiaojia,2026-11-24 15:32:00
+751,diagnosis,Lin Yuguan,2026-11-24 15:33:00
+751,recording,Lin Yuguan,2026-11-24 15:33:00
+752,diagnosis,Huang Mingjia,2026-11-24 16:03:00
+752,recording,Huang Mingjia,2026-11-24 16:03:00
+753,diagnosis,Chen Meiyu (spouse),2026-11-24 16:34:00
+753,recording,Chen Meiyu (spouse),2026-11-24 16:34:00
+755,diagnosis,Hsieh Wenpin,2026-11-24 18:02:00
+755,recording,Hsieh Wenpin,2026-11-24 18:02:00
+760,diagnosis,Lee Peiqi,2026-11-25 09:02:00
+760,recording,Lee Peiqi,2026-11-25 09:02:00
+762,diagnosis,Chen Jianhao,2026-11-25 10:02:00
+765,diagnosis,Chen Fengchen,2026-11-25 10:34:00
+765,recording,Chen Fengchen,2026-11-25 10:34:00
+766,diagnosis,Lin Qingzi (father),2026-11-25 11:04:00
+767,diagnosis,Tsai Zifeng,2026-11-25 11:04:00
+767,recording,Tsai Zifeng,2026-11-25 11:04:00
+769,diagnosis,Lin Qiling,2026-11-25 11:34:00
+770,diagnosis,Yang Kaiyu (spouse),2026-11-25 11:32:00
+770,recording,Yang Kaiyu (spouse),2026-11-25 11:32:00
+771,diagnosis,Su Zhehong,2026-11-25 14:04:00
+771,recording,Su Zhehong,2026-11-25 14:04:00
+772,diagnosis,Chen Xinyi (son),2026-11-25 14:03:00
+772,recording,Chen Xinyi (son),2026-11-25 14:03:00
+773,diagnosis,Huang Ande,2026-11-25 14:02:00
+773,recording,Huang Ande,2026-11-25 14:02:00
+774,diagnosis,Wang Youkai,2026-11-25 14:04:00
+774,recording,Wang Youkai,2026-11-25 14:04:00
+776,diagnosis,Lee Weicheng,2026-11-25 14:34:00
+777,diagnosis,Chien Huabo (spouse),2026-11-25 14:32:00
+778,diagnosis,Lin Peixiao,2026-11-25 14:34:00
+779,diagnosis,Tsai Tingmei,2026-11-25 14:32:00
+779,recording,Tsai Tingmei,2026-11-25 14:32:00
+780,diagnosis,Liu Hanling,2026-11-25 15:33:00
+781,diagnosis,Chu Linan,2026-11-25 15:32:00
+781,recording,Chu Linan,2026-11-25 15:32:00
+782,diagnosis,Chang Tingcheng,2026-11-25 15:33:00
+782,recording,Chang Tingcheng,2026-11-25 15:33:00
+783,diagnosis,Tsai Tingyi,2026-11-25 15:33:00
+783,recording,Tsai Tingyi,2026-11-25 15:33:00
+784,diagnosis,Tsai Huaming,2026-11-25 15:34:00
+785,diagnosis,Lin Yihua,2026-11-25 15:34:00
+785,recording,Lin Yihua,2026-11-25 15:34:00
+786,diagnosis,Huang Junan,2026-11-25 16:03:00
+787,diagnosis,Wang Chengming,2026-11-25 16:04:00
+787,recording,Wang Chengming,2026-11-25 16:04:00
+788,diagnosis,Huang Xincheng (spouse),2026-11-25 16:03:00
+789,diagnosis,Su Xiaojia (son),2026-11-25 16:04:00
+789,recording,Su Xiaojia (son),2026-11-25 16:04:00
+790,diagnosis,Lin Hanrong,2026-11-25 16:32:00
+790,recording,Lin Hanrong,2026-11-25 16:32:00
+792,diagnosis,Chung Jiajun,2026-11-25 16:34:00
+792,recording,Chung Jiajun,2026-11-25 16:34:00
+793,diagnosis,Pan Jiade,2026-11-25 18:03:00
+793,recording,Pan Jiade,2026-11-25 18:03:00
+795,diagnosis,Cheng Shuzi,2026-11-26 09:03:00
+795,recording,Cheng Shuzi,2026-11-26 09:03:00
+796,diagnosis,Chen Jianen,2026-11-26 09:34:00
+797,diagnosis,Kuo Jiawei,2026-11-26 09:34:00
+798,diagnosis,Hsieh Chenfen,2026-11-26 09:32:00
+800,diagnosis,Chiu Wenyu,2026-11-26 10:03:00
+801,diagnosis,Huang Pinxin,2026-11-26 10:32:00
+802,diagnosis,Lin Hongyou,2026-11-26 11:32:00
+802,recording,Lin Hongyou,2026-11-26 11:32:00
+803,diagnosis,Kuo Linjian,2026-11-26 11:33:00
+803,recording,Kuo Linjian,2026-11-26 11:33:00
+804,diagnosis,Wang Mingyong,2026-11-26 14:04:00
+804,recording,Wang Mingyong,2026-11-26 14:04:00
+805,diagnosis,Chen Chengwei,2026-11-26 14:04:00
+807,diagnosis,Chang Anqi,2026-11-26 14:32:00
+807,recording,Chang Anqi,2026-11-26 14:32:00
+808,diagnosis,Chen Huili,2026-11-26 14:32:00
+808,recording,Chen Huili,2026-11-26 14:32:00
+809,diagnosis,Lin Tingpin,2026-11-26 15:03:00
+809,recording,Lin Tingpin,2026-11-26 15:03:00
+810,diagnosis,Liu Boming,2026-11-26 15:03:00
+810,recording,Liu Boming,2026-11-26 15:03:00
+811,diagnosis,Wu Anting,2026-11-26 15:33:00
+812,diagnosis,Chen Qien,2026-11-26 16:32:00
+812,recording,Chen Qien,2026-11-26 16:32:00
+813,diagnosis,Chen Pinwen,2026-11-26 18:02:00
+813,recording,Chen Pinwen,2026-11-26 18:02:00
+814,diagnosis,Yang Xinli,2026-11-27 09:02:00
+816,diagnosis,Wu Anting,2026-11-27 09:32:00
+816,recording,Wu Anting,2026-11-27 09:32:00
+817,diagnosis,Chiu Ronghui (father),2026-11-27 10:04:00
+817,recording,Chiu Ronghui (father),2026-11-27 10:04:00
+818,diagnosis,Chen Zijian,2026-11-27 10:34:00
+818,recording,Chen Zijian,2026-11-27 10:34:00
+819,diagnosis,Huang Zherong,2026-11-27 11:03:00
+819,recording,Huang Zherong,2026-11-27 11:03:00
+820,diagnosis,Lai Rongen,2026-11-27 11:04:00
+820,recording,Lai Rongen,2026-11-27 11:04:00
+821,diagnosis,Shen Tingyi,2026-11-27 11:02:00
+821,recording,Shen Tingyi,2026-11-27 11:02:00
+822,diagnosis,Yang Chenhao,2026-11-27 11:32:00
+823,diagnosis,Chen Junting,2026-11-27 11:34:00
+823,recording,Chen Junting,2026-11-27 11:34:00
+826,diagnosis,Kuo Youhui,2026-11-27 14:32:00
+827,diagnosis,Pan Jiade,2026-11-27 15:03:00
+827,recording,Pan Jiade,2026-11-27 15:03:00
+828,diagnosis,Lu Rongzi,2026-11-27 15:34:00
+828,recording,Lu Rongzi,2026-11-27 15:34:00
+829,diagnosis,Yang Pinqi,2026-11-27 15:33:00
+829,recording,Yang Pinqi,2026-11-27 15:33:00
