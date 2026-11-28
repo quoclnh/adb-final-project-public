@@ -1,0 +1,6 @@
+BEGIN;
+
+ALTER TABLE area
+    ADD COLUMN area_name VARCHAR(255);
+
+COMMIT;

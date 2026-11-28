@@ -1,0 +1,6 @@
+BEGIN;
+
+ALTER TABLE clinic
+    ADD COLUMN clinic_name VARCHAR(255);
+
+COMMIT;
