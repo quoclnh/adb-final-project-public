@@ -1,3 +1,15 @@
-import './style.css'
-export const metadata={title:'Careway | Demo workspace',description:'Clinic pickup and online consultation portal'}
-export default function Layout({children}:{children:React.ReactNode}){return <html lang="en"><body>{children}</body></html>}
+import './style.css';
+import { Plus_Jakarta_Sans } from 'next/font/google';
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+});
+
+export const metadata = {title: 'Careway | Demo workspace', description: 'Clinic pickup and online consultation portal'}
+export default function Layout({children}: { children: React.ReactNode }) {
+  return <html lang="en" className={plusJakartaSans.className}>
+  <body>{children}</body>
+  </html>
+}

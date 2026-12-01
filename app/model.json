@@ -1,1 +1,269 @@
-[{"name": "area", "columns": ["area_id", "geographical_area"], "count": 71}, {"name": "clinic", "columns": ["clinic_id", "clinic_address", "clinic_location"], "count": 41}, {"name": "disease", "columns": ["disease_id", "disease_name"], "count": 12}, {"name": "equipment", "columns": ["equipment_id", "equipment_name", "equipment_type"], "count": 12}, {"name": "patient", "columns": ["patient_id", "full_name", "identity_number", "date_of_birth", "contact_phone", "contact_email", "medical_history", "emergency_contact_name", "emergency_contact_phone", "current_address", "current_location"], "count": 500}, {"name": "patrol_car", "columns": ["patrol_car_id", "current_location", "is_available"], "count": 68}, {"name": "traffic_condition", "columns": ["condition_id", "condition_type", "road_section", "travel_time", "start_time", "end_time"], "count": 56}, {"name": "crew_member", "columns": ["crew_member_id", "full_name", "is_available", "patrol_car_id"], "count": 171}, {"name": "diagnosed_with", "columns": ["patient_id", "disease_id"], "count": 594}, {"name": "doctor", "columns": ["doctor_id", "full_name", "license_number", "contact_phone", "contact_email", "specialty", "is_available", "clinic_id"], "count": 156}, {"name": "emergency_location", "columns": ["patient_id", "location_no", "location"], "count": 270}, {"name": "equipped_with", "columns": ["patrol_car_id", "equipment_id", "is_available"], "count": 513}, {"name": "operating_schedule", "columns": ["patrol_car_id", "operation_day", "hours_available"], "count": 2199}, {"name": "route", "columns": ["route_id", "patrol_car_id", "patient_id", "path", "distance", "travel_time", "calculated_at", "visit_order"], "count": 261}, {"name": "treatment", "columns": ["treatment_id", "treatment_name", "is_ongoing", "patient_id"], "count": 464}, {"name": "app_user", "columns": ["user_id", "username", "password_hash", "user_role", "is_active", "patient_id", "doctor_id"], "count": 393}, {"name": "appointment", "columns": ["appointment_id", "scheduled_start", "scheduled_end", "priority", "patient_id", "doctor_id", "patrol_car_id"], "count": 1170}, {"name": "covers", "columns": ["patrol_car_id", "operation_day", "area_id", "start_hour", "end_hour"], "count": 5134}, {"name": "doctor_availability", "columns": ["doctor_id", "available_day", "start_hour", "end_hour", "availability_type"], "count": 7149}, {"name": "medical_record", "columns": ["medical_record_id", "symptoms", "diagnosis", "treatment_provided", "diagnosis_datetime", "is_remote", "is_diagnosis_secret", "secret_reason", "patient_verified_at", "doctor_signed_at", "retention_end_date", "patient_id", "doctor_id"], "count": 836}, {"name": "practices_in", "columns": ["doctor_id", "area_id"], "count": 375}, {"name": "consent", "columns": ["medical_record_id", "consent_type", "agreed_by", "agreed_at"], "count": 1100}, {"name": "evidence", "columns": ["medical_record_id", "evidence_no", "evidence_type", "file_path", "file_size", "file_hash", "recorded_at", "stored_at", "retention_end_date"], "count": 698}, {"name": "access_log", "columns": ["medical_record_id", "log_no", "evidence_no", "access_type", "accessed_at", "user_id"], "count": 1429}]
+[
+  {
+    "name": "area",
+    "columns": [
+      "area_id",
+      "geographical_area"
+    ],
+    "count": 71
+  },
+  {
+    "name": "clinic",
+    "columns": [
+      "clinic_id",
+      "clinic_address",
+      "clinic_location"
+    ],
+    "count": 41
+  },
+  {
+    "name": "disease",
+    "columns": [
+      "disease_id",
+      "disease_name"
+    ],
+    "count": 12
+  },
+  {
+    "name": "equipment",
+    "columns": [
+      "equipment_id",
+      "equipment_name",
+      "equipment_type"
+    ],
+    "count": 12
+  },
+  {
+    "name": "patient",
+    "columns": [
+      "patient_id",
+      "full_name",
+      "identity_number",
+      "date_of_birth",
+      "contact_phone",
+      "contact_email",
+      "medical_history",
+      "emergency_contact_name",
+      "emergency_contact_phone",
+      "current_address",
+      "current_location"
+    ],
+    "count": 500
+  },
+  {
+    "name": "patrol_car",
+    "columns": [
+      "patrol_car_id",
+      "current_location",
+      "is_available"
+    ],
+    "count": 68
+  },
+  {
+    "name": "traffic_condition",
+    "columns": [
+      "condition_id",
+      "condition_type",
+      "road_section",
+      "travel_time",
+      "start_time",
+      "end_time"
+    ],
+    "count": 56
+  },
+  {
+    "name": "crew_member",
+    "columns": [
+      "crew_member_id",
+      "full_name",
+      "is_available",
+      "patrol_car_id"
+    ],
+    "count": 171
+  },
+  {
+    "name": "diagnosed_with",
+    "columns": [
+      "patient_id",
+      "disease_id"
+    ],
+    "count": 594
+  },
+  {
+    "name": "doctor",
+    "columns": [
+      "doctor_id",
+      "full_name",
+      "license_number",
+      "contact_phone",
+      "contact_email",
+      "specialty",
+      "is_available",
+      "clinic_id"
+    ],
+    "count": 156
+  },
+  {
+    "name": "emergency_location",
+    "columns": [
+      "patient_id",
+      "location_no",
+      "location"
+    ],
+    "count": 270
+  },
+  {
+    "name": "equipped_with",
+    "columns": [
+      "patrol_car_id",
+      "equipment_id",
+      "is_available"
+    ],
+    "count": 513
+  },
+  {
+    "name": "operating_schedule",
+    "columns": [
+      "patrol_car_id",
+      "operation_day",
+      "hours_available"
+    ],
+    "count": 2199
+  },
+  {
+    "name": "route",
+    "columns": [
+      "route_id",
+      "patrol_car_id",
+      "patient_id",
+      "path",
+      "distance",
+      "travel_time",
+      "calculated_at",
+      "visit_order"
+    ],
+    "count": 261
+  },
+  {
+    "name": "treatment",
+    "columns": [
+      "treatment_id",
+      "treatment_name",
+      "is_ongoing",
+      "patient_id"
+    ],
+    "count": 464
+  },
+  {
+    "name": "app_user",
+    "columns": [
+      "user_id",
+      "username",
+      "password_hash",
+      "user_role",
+      "is_active",
+      "patient_id",
+      "doctor_id"
+    ],
+    "count": 393
+  },
+  {
+    "name": "appointment",
+    "columns": [
+      "appointment_id",
+      "scheduled_start",
+      "scheduled_end",
+      "priority",
+      "patient_id",
+      "doctor_id",
+      "patrol_car_id"
+    ],
+    "count": 1170
+  },
+  {
+    "name": "covers",
+    "columns": [
+      "patrol_car_id",
+      "operation_day",
+      "area_id",
+      "start_hour",
+      "end_hour"
+    ],
+    "count": 5134
+  },
+  {
+    "name": "doctor_availability",
+    "columns": [
+      "doctor_id",
+      "available_day",
+      "start_hour",
+      "end_hour",
+      "availability_type"
+    ],
+    "count": 7149
+  },
+  {
+    "name": "medical_record",
+    "columns": [
+      "medical_record_id",
+      "symptoms",
+      "diagnosis",
+      "treatment_provided",
+      "diagnosis_datetime",
+      "is_remote",
+      "is_diagnosis_secret",
+      "secret_reason",
+      "patient_verified_at",
+      "doctor_signed_at",
+      "retention_end_date",
+      "patient_id",
+      "doctor_id"
+    ],
+    "count": 836
+  },
+  {
+    "name": "practices_in",
+    "columns": [
+      "doctor_id",
+      "area_id"
+    ],
+    "count": 375
+  },
+  {
+    "name": "consent",
+    "columns": [
+      "medical_record_id",
+      "consent_type",
+      "agreed_by",
+      "agreed_at"
+    ],
+    "count": 1100
+  },
+  {
+    "name": "evidence",
+    "columns": [
+      "medical_record_id",
+      "evidence_no",
+      "evidence_type",
+      "file_path",
+      "file_size",
+      "file_hash",
+      "recorded_at",
+      "stored_at",
+      "retention_end_date"
+    ],
+    "count": 698
+  },
+  {
+    "name": "access_log",
+    "columns": [
+      "medical_record_id",
+      "log_no",
+      "evidence_no",
+      "access_type",
+      "accessed_at",
+      "user_id"
+    ],
+    "count": 1429
+  }
+]
