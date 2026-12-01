@@ -19,10 +19,10 @@ BEGIN
     FOREACH label_name IN ARRAY ARRAY['Patient','Doctor','Appointment','PatrolCar','Area','Clinic'] LOOP
         IF NOT EXISTS (
             SELECT 1 FROM ag_catalog.ag_label l
-            JOIN ag_catalog.ag_graph g ON l.graph = g.oid
+            JOIN ag_catalog.ag_graph g ON l.graph = g.graphid
             WHERE g.name='healthcare_graph' AND l.name=label_name
         ) THEN
-            PERFORM ag_catalog.create_vlabel('healthcare_graph', label_name);
+            PERFORM ag_catalog.create_vlabel('healthcare_graph'::cstring, label_name::cstring);
         END IF;
     END LOOP;
 END $$;
@@ -36,10 +36,10 @@ BEGIN
     ] LOOP
         IF NOT EXISTS (
             SELECT 1 FROM ag_catalog.ag_label l
-            JOIN ag_catalog.ag_graph g ON l.graph = g.oid
+            JOIN ag_catalog.ag_graph g ON l.graph = g.graphid
             WHERE g.name='healthcare_graph' AND l.name=label_name
         ) THEN
-            PERFORM ag_catalog.create_elabel('healthcare_graph', label_name);
+            PERFORM ag_catalog.create_elabel('healthcare_graph'::cstring, label_name::cstring);
         END IF;
     END LOOP;
 END $$;
