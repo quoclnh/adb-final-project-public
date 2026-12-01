@@ -1,13 +1,7 @@
--- 03-tables.sql
--- Run while connected to healthcare_db, after 02-extensions.sql:
---   psql -d healthcare_db -f sql/03-tables.sql
--- Tables, keys, checks and rules (triggers) of the final ER. This is sections 1 to 8 of
--- schema_final.sql, word for word. It first drops the old tables, also those of the first
--- team version, so running it again deletes all data of the database.
---
 -- =====================================================================
 -- ADB Final Project, Healthcare System
 -- Final schema for PostgreSQL 15 or newer with PostGIS, extended from the Assignment 1 schema
+-- Run it once in an empty database. It turns on the two extensions it needs.
 --
 -- Mapping rules used (lecture slides 27 to 35):
 --   strong entity        becomes a table with its own primary key
@@ -41,22 +35,8 @@
 --                        no deletion before the end of retention, log lines that cannot be changed
 -- =====================================================================
 
--- Drop old objects so the script can run again (route_stop, route_plan and evidence_access_log
--- are tables of the first team version, they are dropped too)
-DROP TABLE IF EXISTS route_stop, route_plan, evidence_access_log,
-                     access_log, consent, traffic_condition,
-                     covers, practices_in, diagnosed_with, equipped_with, route,
-                     evidence, operating_schedule, emergency_location,
-                     doctor_availability, patient_availability,
-                     medical_record, appointment, treatment, crew_member, app_user,
-                     doctor, equipment, patrol_car, disease, area, clinic,
-                     patient CASCADE;
-DROP FUNCTION IF EXISTS check_recording_consent(), set_record_retention(),
-                        set_evidence_retention(), check_cover_hours(),
-                        set_log_no(), log_secret_change(), prevent_early_deletion(), keep_log_lines(),
-                        current_user_id(), current_doctor_id(), current_patient_id(),
-                        prevent_early_evidence_deletion(), prevent_access_log_modification() CASCADE;
-DROP TYPE IF EXISTS timerange;
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS btree_gist;   -- lets one EXCLUDE constraint mix = and &&
 
 -- A range of times of day, used to stop two sessions or two covered areas from overlapping
 CREATE TYPE timerange AS RANGE (subtype = time);
@@ -519,3 +499,154 @@ END $$ LANGUAGE plpgsql;
 CREATE TRIGGER log_lines_are_kept
     BEFORE UPDATE OR DELETE ON access_log
     FOR EACH ROW EXECUTE FUNCTION keep_log_lines();
+
+-- =====================================================================
+-- 9. Security: who may see the records and the evidence
+-- Medical data is sensitive (Personal Data Protection Act, Article 6), so each user sees
+-- only what the user needs. After login the web server switches to the role of the user
+-- (doctor_role or patient_role) and tells the database who the user is with
+--     SELECT set_config('app.user_id', '<user_id>', true)
+-- A doctor sees a record, its consents, its files and its log when the doctor made the
+-- diagnosis or has an appointment with the patient.
+-- A patient reads only the patient's own records, through two views. While a diagnosis is
+-- secret, the patient sees the visit and the symptoms, but not the diagnosis, the treatment
+-- or the files, because those would show the diagnosis.
+-- Users may add log lines but cannot change or delete them. Nobody else gets rights on
+-- these tables, because PostgreSQL gives no rights on a new table by default.
+-- Encryption in transit is set on the server (ssl = on in postgresql.conf, hostssl in pg_hba.conf).
+-- =====================================================================
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'doctor_role') THEN
+        CREATE ROLE doctor_role NOLOGIN;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'patient_role') THEN
+        CREATE ROLE patient_role NOLOGIN;
+    END IF;
+    -- The login of the web server switches to these roles with SET ROLE, so it must be a member.
+    -- Here the user who runs this script becomes a member, when allowed. For a separate login run
+    --     GRANT doctor_role, patient_role TO <web server login>;
+    BEGIN
+        GRANT doctor_role, patient_role TO CURRENT_USER;
+    EXCEPTION WHEN insufficient_privilege THEN
+        RAISE NOTICE 'ask the creator of doctor_role and patient_role to grant them to %', current_user;
+    END;
+END $$;
+
+-- the doctor and the patient of the user who is logged in. They run with the rights of their
+-- owner, because no role may read app_user, which holds the password hashes.
+CREATE FUNCTION current_doctor_id() RETURNS INTEGER AS $$
+    SELECT u.doctor_id FROM app_user u WHERE u.user_id = current_user_id() AND u.is_active
+$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
+
+CREATE FUNCTION current_patient_id() RETURNS INTEGER AS $$
+    SELECT u.patient_id FROM app_user u WHERE u.user_id = current_user_id() AND u.is_active
+$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
+
+GRANT SELECT ON patient, doctor, appointment TO doctor_role;
+GRANT SELECT, INSERT ON medical_record, consent, evidence, access_log TO doctor_role;
+GRANT UPDATE (is_diagnosis_secret, secret_reason) ON medical_record TO doctor_role;
+GRANT USAGE ON SEQUENCE medical_record_medical_record_id_seq TO doctor_role;
+
+ALTER TABLE medical_record ENABLE ROW LEVEL SECURITY;
+ALTER TABLE consent        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE evidence       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE access_log     ENABLE ROW LEVEL SECURITY;
+
+-- a doctor sees a record when the doctor made the diagnosis or has an appointment with the patient
+CREATE POLICY record_of_my_patient ON medical_record FOR SELECT TO doctor_role
+    USING (doctor_id = current_doctor_id()
+           OR EXISTS (SELECT 1 FROM appointment a
+                      WHERE a.patient_id = medical_record.patient_id
+                        AND a.doctor_id = current_doctor_id()));
+
+-- a doctor writes records only under the doctor's own name
+CREATE POLICY record_by_me ON medical_record FOR INSERT TO doctor_role
+    WITH CHECK (doctor_id = current_doctor_id());
+
+-- only the doctor who made the diagnosis may keep it secret or show it again
+CREATE POLICY secret_by_my_doctor ON medical_record FOR UPDATE TO doctor_role
+    USING (doctor_id = current_doctor_id())
+    WITH CHECK (doctor_id = current_doctor_id());
+
+-- consents, files and log lines follow their record
+-- (the subquery only finds the records that the doctor may see)
+CREATE POLICY consent_of_my_record ON consent FOR ALL TO doctor_role
+    USING (EXISTS (SELECT 1 FROM medical_record m
+                   WHERE m.medical_record_id = consent.medical_record_id));
+
+CREATE POLICY evidence_of_my_record ON evidence FOR ALL TO doctor_role
+    USING (EXISTS (SELECT 1 FROM medical_record m
+                   WHERE m.medical_record_id = evidence.medical_record_id));
+
+CREATE POLICY log_of_my_record ON access_log FOR SELECT TO doctor_role
+    USING (EXISTS (SELECT 1 FROM medical_record m
+                   WHERE m.medical_record_id = access_log.medical_record_id));
+
+-- a doctor writes log lines only under the doctor's own account
+CREATE POLICY log_by_me ON access_log FOR INSERT TO doctor_role
+    WITH CHECK (user_id = current_user_id()
+                AND EXISTS (SELECT 1 FROM medical_record m
+                            WHERE m.medical_record_id = access_log.medical_record_id));
+
+-- what a patient may read. The views run with the rights of their owner and keep only the
+-- rows of the patient who is logged in. security_barrier stops a clever query from seeing other rows.
+CREATE VIEW my_medical_record WITH (security_barrier) AS
+SELECT m.medical_record_id, m.diagnosis_datetime, m.is_remote,
+       d.full_name AS doctor_name, d.specialty,
+       m.symptoms,
+       CASE WHEN m.is_diagnosis_secret THEN NULL ELSE m.diagnosis END          AS diagnosis,
+       CASE WHEN m.is_diagnosis_secret THEN NULL ELSE m.treatment_provided END AS treatment_provided,
+       m.is_diagnosis_secret
+FROM medical_record m
+JOIN doctor d ON d.doctor_id = m.doctor_id
+WHERE m.patient_id = current_patient_id();
+
+CREATE VIEW my_evidence WITH (security_barrier) AS
+SELECT e.medical_record_id, e.evidence_no, e.evidence_type, e.file_path, e.recorded_at
+FROM evidence e
+JOIN medical_record m ON m.medical_record_id = e.medical_record_id
+WHERE m.patient_id = current_patient_id()
+  AND NOT m.is_diagnosis_secret;
+
+GRANT SELECT ON my_medical_record, my_evidence TO patient_role;
+GRANT INSERT ON access_log TO patient_role;
+
+-- a patient writes a log line when the patient opens or downloads one of the patient's own records
+CREATE POLICY log_by_patient ON access_log FOR INSERT TO patient_role
+    WITH CHECK (user_id = current_user_id()
+                AND access_type IN ('viewed', 'copied')
+                AND medical_record_id IN (SELECT r.medical_record_id FROM my_medical_record r));
+
+-- =====================================================================
+-- 10. Indexes
+-- Primary keys, unique columns and EXCLUDE constraints already have their own index.
+-- These add the foreign keys and filters that the queries use, and the spatial columns.
+-- =====================================================================
+
+CREATE INDEX doctor_clinic_idx           ON doctor (clinic_id);
+CREATE INDEX treatment_patient_idx       ON treatment (patient_id);
+CREATE INDEX diagnosed_with_disease_idx  ON diagnosed_with (disease_id);
+CREATE INDEX practices_in_area_idx       ON practices_in (area_id);            -- doctors of an area
+CREATE INDEX covers_area_day_idx         ON covers (area_id, operation_day);   -- cars of an area on a date
+CREATE INDEX crew_member_car_idx         ON crew_member (patrol_car_id);
+CREATE INDEX equipped_with_equipment_idx ON equipped_with (equipment_id);
+CREATE INDEX appointment_start_idx       ON appointment (scheduled_start);     -- appointments of a day
+CREATE INDEX appointment_patient_idx     ON appointment (patient_id, scheduled_start);
+CREATE INDEX appointment_doctor_idx      ON appointment (doctor_id, scheduled_start);
+CREATE INDEX appointment_car_idx         ON appointment (patrol_car_id, scheduled_start);
+CREATE INDEX medical_record_patient_idx  ON medical_record (patient_id, diagnosis_datetime);
+CREATE INDEX medical_record_doctor_idx   ON medical_record (doctor_id);
+CREATE INDEX evidence_retention_idx      ON evidence (retention_end_date);     -- files whose retention ends
+CREATE INDEX access_log_user_idx         ON access_log (user_id, accessed_at);
+CREATE INDEX route_patient_idx           ON route (patient_id);
+CREATE INDEX traffic_time_idx            ON traffic_condition (start_time, end_time);
+
+CREATE INDEX patient_location_gist    ON patient USING GIST (current_location);
+CREATE INDEX clinic_location_gist     ON clinic USING GIST (clinic_location);
+CREATE INDEX emergency_location_gist  ON emergency_location USING GIST (location);
+CREATE INDEX area_geom_gist           ON area USING GIST (geographical_area);
+CREATE INDEX patrol_car_location_gist ON patrol_car USING GIST (current_location);
+CREATE INDEX route_path_gist          ON route USING GIST (path);
+CREATE INDEX traffic_road_gist        ON traffic_condition USING GIST (road_section);
