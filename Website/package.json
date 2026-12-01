@@ -1,0 +1,1 @@
+{"name":"careway","private":true,"scripts":{"build":"next build --webpack"},"dependencies":{"next":"16.4.6","react":"19.3.0","react-dom":"19.3.0","lucide-react":"latest"},"devDependencies":{"typescript":"5.9.3","@types/react":"19","@types/node":"22"}}
