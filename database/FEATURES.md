@@ -1,52 +1,109 @@
-**Category key:** **Basic** = relational filters/joins; **Spatial** = PostGIS geometry predicates or distance; **Route** = reading or calculating routes. Route planning may also use spatial and relational data.
+# Features and database query guide
 
-### Patient
+This document maps the healthcare application's main features to PostgreSQL, PostGIS, and Apache AGE queries. It describes the intended database functions and their responsibilities. The SQL examples are separate files under `database/queries/`.
 
-| Feature | Parameters | Fields to query or return | Category |
-|---|---|---|---|
-| Overview and appointments | Authenticated `patient_id`; optional date range and visit type; page/limit | `appointment`: `appointment_id`, `scheduled_start`, `scheduled_end`, `priority`, `doctor_id`, `patrol_car_id`; join `doctor.full_name`, `clinic.clinic_address`; derive planned/current/past from times | Basic |
-| Book, reschedule, cancel a visit | `patient_id`, `doctor_id`, start/end time, visit type; `patrol_car_id` for pickup; appointment ID for edits | Read doctor/car availability and conflicting appointments; write appointment fields. Use `patrol_car_id IS NULL` for online visits in the current schema | Basic; Spatial if selecting a car/service area by location |
-| My conditions and treatments | Authenticated `patient_id` | Join `diagnosed_with.disease_id` to `disease.disease_name`; read `treatment.treatment_id`, `treatment_name`, `is_ongoing` | Basic |
-| Medical records / visit history | Authenticated `patient_id`; optional date range | `medical_record`: `medical_record_id`, `diagnosis_datetime`, `symptoms`, `diagnosis`, `treatment_provided`, `is_remote`, `is_diagnosis_secret`, `secret_reason`, `doctor_id`; join doctor name, `consent` and `evidence` metadata. Return diagnosis/treatment only when policy allows | Basic |
-| Patient profile | Authenticated `patient_id` | Read/update `full_name`, `identity_number`, `date_of_birth`, contact fields, `medical_history`, emergency contact fields, `current_address`, `current_location` | Basic; Spatial when using `current_location` |
-| Emergency locations | Authenticated `patient_id`; `location_no` for update/delete | `emergency_location.location_no`, `location` (point); insert/update/delete only the patient’s own rows | Spatial |
-| Pickup route details | Authenticated `patient_id`; optional date or trip/calculation ID | `route`: `patrol_car_id`, `path`, `distance`, `travel_time`, `calculated_at`, `visit_order`; optionally join the related appointment | Route |
-| Account settings | Authenticated `user_id` | `app_user.username`, `user_role`, `is_active`; update username and a server-generated password hash. Never return `password_hash` | Basic |
+## Database conventions
 
-### Doctor
+- **Function names:** use `snake_case` and a verb that describes the action, for example `get_doctor_appointments`, `find_covering_patrol_cars`, or `get_route_plan`.
+- **SQL files:** use short `snake_case` names grouped by purpose, for example `basic.sql`, `spatial.sql`, `route.sql`, and `graph.sql`.
+- **Schema:** use PostgreSQL's default `public` schema for project functions. Call them as `SELECT * FROM get_doctor_appointments(...)`. There is no need to create an `app_api` or `app_graph` schema for this project. AGE's own objects remain in `ag_catalog`.
+- **Parameters:** pass values as SQL parameters from the application. Do not build SQL by concatenating user input.
+- **Return values:** use `RETURNS TABLE(...)` when a function returns rows. The returned column names and types form the result contract.
+- **Authentication:** the application implements authentication itself. Pass the authenticated user's relevant database ID from trusted server-side code, and enforce authorization in the application and/or database as appropriate. Do not assume Supabase Auth, `app_user`, `current_user_id()`, or role helper functions exist.
+- **Transactions:** multi-step writes should run in a transaction. Let database constraints protect relationships and data integrity.
+- **Time values:** the current schema uses `TIMESTAMPTZ` for appointment and route timestamps. Use `TIMESTAMPTZ` in corresponding function parameters and results.
+- **Spatial values:** spatial coordinates use SRID 4326. Point arguments are longitude then latitude. Use PostGIS functions for point-in-area and distance operations. Distances should be expressed in metres.
+- **Graph values:** PostgreSQL tables remain the source of truth. Apache AGE is a derived graph refreshed manually using the project's graph population script. Use AGE for relationship exploration, not for ordinary CRUD, spatial coverage checks, or appointment conflict checks.
 
-| Feature | Parameters | Fields to query or return | Category |
-|---|---|---|---|
-| Overview and appointment schedule | Authenticated `doctor_id`; date range; optional visit type | `appointment` fields plus patient name, clinic address, and optional patrol car; restrict to the signed-in doctor | Basic |
-| Caseload | Authenticated `doctor_id`; optional `patient_id` | Find patients linked through the doctor’s appointments and/or authored medical records; return `patient_id`, `full_name` | Basic |
-| Patient conditions and treatments | `patient_id` selected from the doctor’s permitted caseload | Conditions via `diagnosed_with` + `disease`; treatments via `treatment`; writes to add a condition/treatment or update `is_ongoing` | Basic |
-| Encounters and record history | Authenticated `doctor_id`, selected `patient_id`; optional date range | Doctor’s appointments and `medical_record` rows; join `consent`, `evidence`, and relevant `access_log` entries. Fields include symptoms, diagnosis, treatment, timestamps, remote/secret flags, evidence metadata | Basic |
-| Create or update an assessment | Authenticated `doctor_id`, `patient_id`; symptoms, diagnosis, treatment, remote flag, restriction flag/reason, verification/signature times | Insert/update `medical_record`; record consent and evidence separately. Enforce patient verification for remote records, consent before recording, and restriction rules | Basic |
-| Release a restricted diagnosis | `medical_record_id`, authenticated treating `doctor_id`, release action/time | Update the record’s visibility state and record the actor/time; make the released diagnosis available to the patient under the application’s access policy | Basic |
-| Practice and account details | Authenticated `doctor_id` | `doctor` specialty/license/contact/clinic; `practices_in.area_id`; `doctor_availability`; linked `app_user` username/status | Basic; Spatial if matching practice areas to a patient location |
-| Weekly availability | Authenticated `doctor_id`; date or recurring template; start/end time; availability type | Read/write `doctor_availability.doctor_id`, `available_day`, `start_hour`, `end_hour`, `availability_type`; check for overlapping sessions and existing bookings | Basic |
+## Feature-to-query mapping
 
-### Admin
+The functions below are suggested query contracts. They are not automatically created by this document; implement each function in its corresponding SQL file when needed.
 
-| Feature | Parameters | Fields to query or return | Category |
-|---|---|---|---|
-| Overview, appointment list and booking | Optional date range, visit type, patient/doctor filters; appointment ID for changes | Appointment fields plus patient, doctor, clinic, and car details; create/update/cancel appointments and check patient/doctor/car conflicts | Basic |
-| Fleet status and crew | Selected `patrol_car_id` | `patrol_car.is_available`, `current_location`; `crew_member.full_name`, `is_available` | Basic; Spatial if locating/assigning the nearest car |
-| Equipment | Selected `patrol_car_id` | Join `equipped_with` to `equipment`; return equipment name/type and availability | Basic |
-| Car operating schedule and coverage | `patrol_car_id`, operation date, area, start/end time | `operating_schedule.hours_available`; `covers.area_id`, `start_hour`, `end_hour`; validate covered hours and overlapping coverage | Basic; Spatial if checking whether a pickup falls inside an area |
-| Pickup dispatch | Appointment date, service area, car ID | Pickup appointments and patient locations; car location; area coverage; stop order, route path, distance and travel time | Route; Spatial for area membership and locations |
-| Traffic conditions | Time window; optionally a road section or area | `traffic_condition.condition_type`, `road_section`, `travel_time`, `start_time`, `end_time` | Spatial; Route when used to recalculate travel |
-| Access log | Optional user, record, action, and time filters | `access_log.medical_record_id`, `evidence_no`, `access_type`, `accessed_at`, `user_id`; join account identity | Basic |
+### Patient features
 
-### Manager
+| Feature | Suggested function | Purpose |
+|---|---|---|
+| Appointment overview | `get_patient_appointments` | List appointments for a patient, optionally filtered by a time range and status. |
+| Book an appointment | `create_appointment` | Create an appointment after checking doctor, patient, and patrol-car scheduling conflicts. |
+| Reschedule an appointment | `update_appointment` | Change the appointment's doctor, time, priority, or assigned car. |
+| Cancel an appointment | `cancel_appointment` | Mark an appointment as cancelled rather than deleting its history. |
+| Conditions and treatments | `get_patient_conditions`, `get_patient_treatments` | Read a patient's diagnosed diseases and treatments. |
+| Medical-record history | `get_patient_medical_records` | List records in diagnosis-time order. |
+| Evidence and consent | `get_record_evidence`, `get_record_consents` | Retrieve evidence metadata and consent history for a medical record. |
+| Profile | `get_patient_profile`, `update_patient_profile` | Read or update patient contact and current-location details. |
+| Emergency locations | `get_emergency_locations`, `save_emergency_location`, `delete_emergency_location` | Manage additional locations associated with a patient. |
 
-| Feature | Parameters | Fields to query or return | Category |
-|---|---|---|---|
-| Clinic-wide appointment timeline | Date range, period (planned/current/past), patient/doctor filters; page/limit | All appointment fields plus patient and doctor names, visit type/car, and computed time phase | Basic |
-| People directory | Search text, role, page/limit | Patient names/IDs; doctor names/IDs and specialty; administrator accounts from `app_user` | Basic |
-| Medical-record overview | Patient/doctor/date filters; page/limit | Record ID, patient/doctor IDs, assessment time, remote/restriction state, and permitted summary fields. Apply record-visibility and role policy rather than exposing all clinical details | Basic |
-| Pickup dispatch | Date, area, car | Same dispatch inputs/outputs as Admin; route and stops for the selected trip | Route; Spatial |
-| Care directory | Search text; patient, role, status filters; page/limit | Treatments and status; emergency locations with owner; accounts with username, role, active status, and linked patient/doctor | Basic; Spatial if filtering locations by map area |
-| Database explorer | Table name, search text, page/limit | Selected table’s columns and rows; use an allowlist of the 24 schema tables and apply access controls to sensitive columns | Basic |
+### Doctor features
 
-**Implementation notes:** Use the authenticated identity to determine `patient_id`, `doctor_id`, or admin permissions; don’t trust a client-supplied ID as the access boundary. The schema’s `app_user.user_role` allows `patient`, `doctor`, and `admin`, but not `manager`, so manager authorization needs a defined representation. Also, the demo’s weekly recurring availability differs from the schema’s date-specific `doctor_availability`; appointment visit type/status are not explicit columns; and `route` stores results but the schema shown has no road-network dataset for real route calculation. The demo’s browser activity log also includes actions beyond the schema’s `access_log.access_type` values. These need decisions before wiring the UI to production queries.
+| Feature | Suggested function | Purpose |
+|---|---|---|
+| Appointment schedule | `get_doctor_appointments` | List a doctor's appointments within a time range. |
+| Patient list | `get_doctor_patients` | List patients associated with a doctor's appointments or medical records. |
+| Patient conditions and treatments | `get_patient_conditions`, `get_patient_treatments`, `add_patient_condition`, `create_patient_treatment`, `update_patient_treatment` | Read and maintain care information, subject to authorization. |
+| Medical-record history | `get_patient_medical_records` | List medical records for a patient the doctor is permitted to access. |
+| Create/update assessment | `create_medical_record`, `update_medical_record` | Store diagnosis and treatment information linked to an appointment. |
+| Evidence | `add_record_evidence`, `get_record_evidence` | Store and retrieve evidence metadata; file bytes remain in file/object storage. |
+| Practice details | `get_doctor_practice` | Retrieve clinic and practice-area information. |
+| Availability | `get_doctor_availability`, `save_doctor_availability` | Read or update date/time availability. |
+
+### Admin and operations features
+
+| Feature | Suggested function | Purpose |
+|---|---|---|
+| Appointment management | `get_appointments`, `create_appointment`, `update_appointment`, `cancel_appointment` | Search and manage appointments. |
+| Fleet status | `get_patrol_car_status`, `update_patrol_car_status` | Read or update a car's operational status and location. |
+| Crew | `get_patrol_car_crew`, `update_crew_availability` | Read crew assignments and availability. |
+| Equipment | `get_patrol_car_equipment`, `update_equipment_status` | Read equipment assigned to a car and its availability status. |
+| Operating schedule | `get_patrol_car_schedule`, `save_patrol_car_schedule` | Read or update the days and hours a car operates. |
+| Coverage | `get_patrol_car_coverage`, `save_patrol_car_coverage` | Read or update the areas and time windows covered by a car. |
+| Dispatch candidates | `get_dispatch_candidates` | Find appointments eligible for a selected date, area, and patrol car. |
+| Traffic conditions | `get_traffic_conditions`, `save_traffic_condition` | Read or update road conditions used by route planning. |
+| Access log | `get_evidence_access_log`, `log_evidence_access` | Review and record evidence access. |
+
+### Spatial queries
+
+| Feature | Suggested function | Purpose |
+|---|---|---|
+| Patrol-car coverage at a time | `find_covering_patrol_cars` | Find operational cars whose coverage area contains a location and whose coverage hours include the requested time. |
+| Nearest available car | `find_nearest_available_car` | Rank operational and unassigned cars by distance from a location. |
+| Patients in an area | `get_patients_in_area` | Find patient locations inside a selected area. |
+| Traffic near a route | `get_traffic_conditions` | Find traffic geometries intersecting a route or search area. |
+
+### Route queries
+
+| Feature | Suggested function | Purpose |
+|---|---|---|
+| Dispatch candidates | `get_dispatch_candidates` | Retrieve pickup appointments for a selected day, area, and car. |
+| Route details | `get_route_plan` | Retrieve a route plan and its ordered stops. |
+| Save a calculated route | `save_route_plan` | Persist a route plan and its stops after an external routing algorithm/engine calculates them. |
+| Route history | `get_patrol_car_route_history` | List previous route plans for a patrol car. |
+
+The current schema uses `route_plan` and `route_stop`: a route plan belongs to a patrol car, and its stops are ordered by `stop_order`. A database function that only reads these tables should not claim to optimize a route. Route optimization requires a routing engine or network calculation; the database can then store the resulting path, distance, travel time, and ordered stops.
+
+### Apache AGE graph queries
+
+The graph is a manually refreshed representation of selected relational relationships. The current graph model contains:
+
+- Nodes: `Patient`, `Doctor`, `Appointment`, `PatrolCar`, `Area`, and `Clinic`.
+- Edges: `HAS_APPOINTMENT`, `ASSIGNED_DOCTOR`, `ASSIGNED_CAR`, `SERVES_AREA`, `PRACTICES_IN`, and `WORKS_AT`.
+
+Useful graph queries include:
+
+| Feature | Suggested function/query name | Purpose |
+|---|---|---|
+| Patient service network | `get_patient_service_network` | Explore a patient's appointments and linked doctors/cars. |
+| Shared service areas | `get_shared_service_areas` | Find areas shared by doctors and patrol cars. |
+| Alternative doctors | `find_alternative_doctors` | Discover doctors connected through a shared practice area. |
+| Alternative cars | `find_alternative_cars` | Discover other cars serving an area. |
+
+These are candidate-discovery and relationship-exploration queries. Validate doctor availability, car coverage, appointment conflicts, and permissions against the relational tables before making scheduling decisions. Refresh the AGE graph after relational changes when updated graph results are required.
+
+## Example files
+
+The accompanying example files each contain exactly one PostgreSQL function:
+
+- `database/queries/basic.sql` — `get_doctor_appointments`
+- `database/queries/spatial.sql` — `find_covering_patrol_cars`
+- `database/queries/route.sql` — `get_route_plan`
+
+The examples use the column names and types in the project's current relational schema. Review them against the database version deployed locally before running them.
