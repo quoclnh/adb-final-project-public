@@ -1,0 +1,6 @@
+BEGIN;
+
+ALTER TABLE appointment
+    ADD COLUMN status VARCHAR(255);
+
+COMMIT;
