@@ -14,27 +14,18 @@ import {
   Video,
   CarFront,
   ChevronRight,
-  ChevronDown,
   Plus,
   FileText,
   LayoutDashboard,
-  MapPin,
   UserRound,
-  Clock3,
   Check,
-  Download,
   Menu,
   X,
-  Stethoscope,
   ClipboardList,
-  Hospital,
   HeartPulse,
   FolderOpen,
-  Compass,
   ShieldCheck,
   Route,
-  Building2,
-  ArrowUpRight
 } from 'lucide-react'
 
 type Visit = {
@@ -56,11 +47,7 @@ type Note = {
   secret?: boolean,
   patient?: string
 }
-const day = (n: number) => {
-  let x = new Date();
-  x.setDate(x.getDate() + n);
-  return [x.getFullYear(), String(x.getMonth() + 1).padStart(2, '0'), String(x.getDate()).padStart(2, '0')].join('-')
-}
+const localDay = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 const fmt = (s: string, opt: Intl.DateTimeFormatOptions) => new Date(s + 'T12:00:00').toLocaleDateString('en-US', opt)
 const doctors = roster;
 const clinic = 'Hsinchu Community Clinic';
@@ -86,7 +73,13 @@ function Town() {
 }
 
 export default function App() {
-  const [role, R] = useState('Patient'), [page, P] = useState('Overview'), [modal, M] = useState(''), [mobile, S] = useState(false), [vis, V] = useState<Visit[]>([]), [notes, N] = useState<Note[]>([]), [ready, Q] = useState(false), [name, A] = useState('Maya Lin'), [addr, B] = useState('18 Guangfu Road, Hsinchu'), [mode, T] = useState('Clinic pickup'), [date, D] = useState(day(1)), [time, H] = useState('09:30'), [doc, J] = useState(doctors[0]), [edit, E] = useState(0), [err, F] = useState(''), [sel, K] = useState<Note | null>(null), [filter, U] = useState('All'), [toast, Z] = useState(''), [confirm, C] = useState(0)
+  const addDays = (base: string, n: number) => {
+    const x = new Date(base + 'T12:00:00');
+    x.setDate(x.getDate() + n);
+    return [x.getFullYear(), String(x.getMonth() + 1).padStart(2, '0'), String(x.getDate()).padStart(2, '0')].join('-')
+  }
+  const [role, R] = useState('Patient'), [page, P] = useState('Overview'), [modal, M] = useState(''), [mobile, S] = useState(false), [vis, V] = useState<Visit[]>([]), [notes, N] = useState<Note[]>([]), [ready, Q] = useState(false), [name, A] = useState('Maya Lin'), [addr, B] = useState('18 Guangfu Road, Hsinchu'), [mode, T] = useState('Clinic pickup'), [date, D] = useState(''), [time, H] = useState('09:30'), [doc, J] = useState(doctors[0]), [edit, E] = useState(0), [err, F] = useState(''), [sel, K] = useState<Note | null>(null), [filter, U] = useState('All'), [toast, Z] = useState(''), [confirm, C] = useState(0)
+  const [today, setToday] = useState(''), [currentTime, setCurrentTime] = useState('')
   const [restrict, setRestrict] = useState(false)
   const [pi, PI] = useState(0), [patientFor, PF] = useState(people[0]), [carOwner, CO] = useState('Car 12'), [weekly, W] = useState<Schedule>(defaults), [logs, LG] = useState<{
     user_id: string,
@@ -122,11 +115,12 @@ export default function App() {
     localStorage.setItem('careway:audit', JSON.stringify(data))
   }
   useEffect(() => {
+    if (!today || ready) return;
     try {
-      let a = JSON.parse(localStorage.getItem('careway:v1') || 'null');
+      const a = JSON.parse(localStorage.getItem('careway:v1') || 'null');
       const seedExtra: Visit[] = [{
         id: -31,
-        day: day(-4),
+        day: addDays(today, -4),
         time: '10:30',
         doctor: doctors[1],
         mode: 'Clinic pickup',
@@ -134,7 +128,7 @@ export default function App() {
         patient: 'Kai Huang'
       }, {
         id: -32,
-        day: day(2),
+        day: addDays(today, 2),
         time: '11:30',
         doctor: doctors[0],
         mode: 'Online consultation',
@@ -150,21 +144,21 @@ export default function App() {
         car: 12
       }]), ...(a?.vis ?? [{
         id: 1,
-        day: day(1),
+        day: addDays(today, 1),
         time: '09:30',
         doctor: doctors[0],
         mode: 'Clinic pickup',
         car: 12
       }, {
         id: 2,
-        day: day(5),
+        day: addDays(today, 5),
         time: '14:00',
         doctor: doctors[1],
         mode: 'Online consultation',
         car: null
       }]), ...(a?.directorySeeded ? [] : seedExtra), ...(a?.fiveSeeded ? [] : [{
         id: -41,
-        day: day(1),
+        day: addDays(today, 1),
         time: '14:00',
         doctor: doctors[2],
         mode: 'Clinic pickup',
@@ -172,7 +166,7 @@ export default function App() {
         patient: 'Mei Wu'
       }, {
         id: -42,
-        day: day(2),
+        day: addDays(today, 2),
         time: '10:00',
         doctor: doctors[3],
         mode: 'Clinic pickup',
@@ -180,7 +174,7 @@ export default function App() {
         patient: 'An Chen'
       }, {
         id: -43,
-        day: day(2),
+        day: addDays(today, 2),
         time: '11:00',
         doctor: doctors[4],
         mode: 'Online consultation',
@@ -199,7 +193,7 @@ export default function App() {
         "body": "Increase amlodipine to 10 mg once a day, check again in 2 weeks"
       }]), ...(a?.notes ?? [{
         title: 'Consultation summary',
-        day: day(-3),
+        day: addDays(today, -3),
         doctor: doctors[0],
         body: 'Synthetic visit record. Routine follow-up discussion completed. A follow-up appointment was requested.'
       }])]);
@@ -210,7 +204,7 @@ export default function App() {
     } finally {
       Q(true)
     }
-  }, [])
+  }, [today, ready])
   useEffect(() => {
     if (ready) localStorage.setItem('careway:v1', JSON.stringify({
       vis,
@@ -244,13 +238,21 @@ export default function App() {
 
   const admins = ['Nora Chen', 'Clinic coordinator']
   const ownVisits = vis.filter(v => role === 'Doctor' ? v.doctor === physician : role === 'Patient' ? patientName(v) === activePatient : true)
-  const [now, tick] = useState(() => Date.now())
+  const [now, tick] = useState(0)
   useEffect(() => {
-    const t = setInterval(() => tick(Date.now()), 15000);
+    const updateTime = (initialize = false) => {
+      const current = new Date();
+      tick(current.getTime());
+      setToday(localDay(current));
+      setCurrentTime(current.toTimeString().slice(0, 5));
+      if (initialize) D(addDays(localDay(current), 1))
+    };
+    updateTime(true);
+    const t = setInterval(updateTime, 15000);
     return () => clearInterval(t)
   }, [])
   const phase = (v: Visit) => {
-    let start = new Date(v.day + 'T' + v.time).getTime();
+    const start = new Date(v.day + 'T' + v.time).getTime();
     return now < start ? 'Planned' : now < start + 30 * 60000 ? 'Current' : 'Past'
   }
   const go = (p: string) => {
@@ -267,7 +269,7 @@ export default function App() {
       F('');
       M('book')
     },
-    next = ownVisits.filter(v => v.day + 'T' + v.time >= day(0) + 'T' + new Date().toTimeString().slice(0, 5)).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)),
+    next = ownVisits.filter(v => today && currentTime && v.day + 'T' + v.time >= today + 'T' + currentTime).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)),
     first = next[0],
     visibleNotes = notes.filter(n => role === 'Manager' ? !n.secret : role === 'Doctor' ? n.doctor === physician : role === 'Patient' && !n.secret && patientName(n) === activePatient)
   const menus = role === 'Manager' ? ['Overview', 'Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log', 'Care directory'] : role === 'Patient' ? ['Overview', 'Appointments', 'Medical records', 'My profile', 'My health', 'Care details'] : role === 'Doctor' ? ['Overview', 'Appointments', 'Medical records', 'Clinical workspace', 'Weekly availability'] : ['Overview', 'Appointments', 'Pickup dispatch', 'Operations', 'Car schedule', 'Access log'];
@@ -336,7 +338,7 @@ export default function App() {
       <div className="workspace"><span className="miniCross">✚</span> Care workspace</div>
       <label className="caption">WORKSPACE</label>
       <nav>{menus.map((m, i) => {
-        let I = icons[i];
+        const I = icons[i];
         return <button key={m} className={page === m ? 'active' : ''} onClick={() => go(m)}><I size={18}/>{m}</button>
       })}</nav>
       <div className="sideBottom"><label htmlFor="role" className="caption">DEMO WORKSPACE</label><select id="role"
@@ -371,12 +373,12 @@ export default function App() {
         <div>
           <button className="mobileBtn" aria-label="Open menu" onClick={() => S(true)}><Menu/></button>
           <span>{role} portal</span><ChevronRight size={14}/><b>{page}</b></div>
-        <span className="date"><CalendarDays size={16}/>{fmt(day(0), {
+        <span className="date"><CalendarDays size={16}/>{today ? fmt(today, {
           weekday: 'short',
           month: 'short',
           day: 'numeric',
           year: 'numeric'
-        })}</span></header>
+        }) : ''}</span></header>
       <div className="content">
         <div className="heading">
           <div>
@@ -524,13 +526,13 @@ export default function App() {
             <p>{v.car ? 'Pickup address: ' + addr + ' · Car ' + v.car : 'Online consultation'}</p>
           </div>)}</> : modal === 'newnote' ? <form className="form" onSubmit={e => {
             e.preventDefault();
-            let f = new FormData(e.currentTarget);
+            const f = new FormData(e.currentTarget);
             N([{
               title: String(f.get('title')),
               doctor: physician,
               patient: String(f.get('patient')) === name ? undefined : String(f.get('patient')),
               body: String(f.get('body')),
-              day: day(0),
+              day: today,
               secret: f.has('secret'),
               reason: String(f.get('reason') || ''),
               symptoms: String(f.get('symptoms'))
