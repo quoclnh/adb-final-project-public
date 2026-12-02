@@ -1,0 +1,25 @@
+services:
+  healthcare-db:
+    build: .
+    container_name: healthcare-db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: healthcare_db
+
+    ports:
+      - "127.0.0.1:5433:5432"
+
+    volumes:
+      - healthcare_data:/var/lib/postgresql
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d healthcare_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  healthcare_data:
