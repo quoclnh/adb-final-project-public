@@ -4,16 +4,20 @@ services:
     container_name: healthcare-db
     restart: unless-stopped
 
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=age
+
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: healthcare_db
 
-    ports:
-      - "127.0.0.1:5433:5432"
-
     volumes:
       - healthcare_data:/var/lib/postgresql
+      - ./database:/database:ro
+      - ./database/init:/docker-entrypoint-initdb.d:ro
 
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d healthcare_db"]
