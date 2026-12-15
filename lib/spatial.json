@@ -1,0 +1,121 @@
+{
+  "find_covering_patrol_cars": [
+    "lon",
+    "lat",
+    "at_time"
+  ],
+  "find_nearest_available_car": [
+    "lon",
+    "lat",
+    "from_time",
+    "to_time",
+    "how_many"
+  ],
+  "get_patients_in_area": [
+    "area_id"
+  ],
+  "get_traffic_conditions": [
+    "route_id",
+    "area_id",
+    "at_time"
+  ],
+  "area_containing_patient": [
+    "patient_id"
+  ],
+  "clinics_near_patient": [
+    "patient_id",
+    "radius_m"
+  ],
+  "nearest_clinics": [
+    "patient_id",
+    "how_many"
+  ],
+  "patient_in_clinic_service_area": [
+    "patient_id",
+    "clinic_id"
+  ],
+  "distance_patient_clinic": [
+    "patient_id",
+    "clinic_id"
+  ],
+  "distance_patient_car": [
+    "patient_id",
+    "patrol_car_id"
+  ],
+  "distance_patient_patient": [
+    "patient_id",
+    "other_patient_id"
+  ],
+  "distance_between_points": [
+    "lon_a",
+    "lat_a",
+    "lon_b",
+    "lat_b"
+  ],
+  "patients_near_clinic": [
+    "clinic_id",
+    "radius_m"
+  ],
+  "nearest_available_cars": [
+    "patient_id",
+    "how_many"
+  ],
+  "patients_in_car_radius": [
+    "patrol_car_id",
+    "radius_m"
+  ],
+  "clinics_near_area": [
+    "area_id",
+    "radius_m"
+  ],
+  "doctor_area_patients": [
+    "doctor_id"
+  ],
+  "dispatch_candidates": [
+    "appointment_id",
+    "how_many",
+    "equipment_type"
+  ],
+  "car_trip_route": [
+    "patrol_car_id"
+  ],
+  "pickup_candidates_near_route": [
+    "patrol_car_id",
+    "max_distance_m"
+  ],
+  "active_traffic_incidents": [
+    "at_time"
+  ],
+  "routes_affected_by_incident": [
+    "condition_id"
+  ],
+  "pickup_groups": [
+    "from_time",
+    "to_time",
+    "eps_m",
+    "slot_minutes"
+  ],
+  "combinable_pickup_trips": [
+    "from_time",
+    "to_time",
+    "max_gap_m",
+    "max_minutes"
+  ],
+  "areas_coverage_gaps": [
+    "day"
+  ],
+  "patients_outside_areas": [],
+  "patients_in_multiple_areas": [],
+  "area_workload": [
+    "from_time",
+    "to_time"
+  ],
+  "underserved_recurring_patients": [
+    "from_time",
+    "to_time",
+    "min_visits",
+    "min_distance_m",
+    "eps_m",
+    "min_patients"
+  ]
+}

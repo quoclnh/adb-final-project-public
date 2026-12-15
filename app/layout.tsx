@@ -1,4 +1,5 @@
-import './style.css';
+import './style.css'
+import './workspace.css'
 import { Plus_Jakarta_Sans } from 'next/font/google';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -7,9 +8,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   display: 'swap',
 });
 
-export const metadata = {title: 'Careway | Demo workspace', description: 'Clinic pickup and online consultation portal'}
-export default function Layout({children}: { children: React.ReactNode }) {
-  return <html lang="en" className={plusJakartaSans.className}>
-  <body>{children}</body>
-  </html>
+export const metadata={title:'Careway | Clinic operations'}
+export default function Layout({children}:{children:React.ReactNode}){
+  return <html lang="en"><body className={plusJakartaSans.className}>{children}</body></html>
 }
