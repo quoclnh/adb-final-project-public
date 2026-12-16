@@ -1,6 +1,6 @@
 -- basic.sql
 --get_patient_appointments
---Patient Features 
+--Patient Features
 CREATE OR REPLACE FUNCTION get_patient_appointments(
     p_id INT,
     p_startdate TIMESTAMP DEFAULT NULL,
@@ -36,7 +36,7 @@ BEGIN
     RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
---example execute function 
+--example execute function
 --SELECT get_patient_appointments(
 --    1,
 --    '2026-01-01',
@@ -559,7 +559,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
---Doctor Features 
+--Doctor Features
 CREATE OR REPLACE FUNCTION get_doctor_appointments(
 	p_doctorid int,
     p_start TIMESTAMP,
