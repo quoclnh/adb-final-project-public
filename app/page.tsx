@@ -1,5 +1,5 @@
 'use client'
-import { Week, defaults, slot, roster, people, carFor, district, Schedule } from './Week'
+import { Week, slot, carFor, district, Schedule } from './Week'
 import { Dispatch } from './Dispatch'
 import { CareLists } from './CareLists'
 import { Profile } from './Profile'
@@ -43,6 +43,12 @@ type PatientOption = {
   patient_id: number
   full_name: string
 }
+type DoctorOption = {
+  doctor_id: number
+  full_name: string
+  specialty: string
+  is_available: boolean
+}
 type Note = {
   title: string,
   day: string,
@@ -55,7 +61,6 @@ type Note = {
 }
 const localDay = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 const fmt = (s: string, opt: Intl.DateTimeFormatOptions) => new Date(s + 'T12:00:00').toLocaleDateString('en-US', opt)
-const doctors = roster;
 const clinic = 'Hsinchu Community Clinic';
 
 function Town() {
@@ -84,13 +89,10 @@ export default function App() {
     x.setDate(x.getDate() + n);
     return [x.getFullYear(), String(x.getMonth() + 1).padStart(2, '0'), String(x.getDate()).padStart(2, '0')].join('-')
   }
-  const [role, R] = useState('Patient'), [page, P] = useState('Overview'), [modal, M] = useState(''), [mobile, S] = useState(false), [vis, V] = useState<Visit[]>([]), [notes, N] = useState<Note[]>([]), [ready, Q] = useState(false), [name, A] = useState('Maya Lin'), [addr, B] = useState('18 Guangfu Road, Hsinchu'), [mode, T] = useState('Clinic pickup'), [date, D] = useState(''), [time, H] = useState('09:30'), [doc, J] = useState(doctors[0]), [edit, E] = useState(0), [err, F] = useState(''), [sel, K] = useState<Note | null>(null), [filter, U] = useState('All'), [toast, Z] = useState(''), [confirm, C] = useState(0)
+  const [role, R] = useState('Patient'), [page, P] = useState('Overview'), [modal, M] = useState(''), [mobile, S] = useState(false), [vis, V] = useState<Visit[]>([]), [notes, N] = useState<Note[]>([]), [ready, Q] = useState(false), [name, A] = useState('Maya Lin'), [addr, B] = useState('18 Guangfu Road, Hsinchu'), [mode, T] = useState('Clinic pickup'), [date, D] = useState(''), [time, H] = useState('09:30'), [doc, J] = useState(''), [edit, E] = useState(0), [err, F] = useState(''), [sel, K] = useState<Note | null>(null), [filter, U] = useState('All'), [toast, Z] = useState(''), [confirm, C] = useState(0)
   const [today, setToday] = useState(''), [currentTime, setCurrentTime] = useState('')
   const [restrict, setRestrict] = useState(false)
-  const [patientRecords, setPatientRecords] = useState<PatientOption[]>(people.map((full_name, i) => ({
-    patient_id: i + 1,
-    full_name,
-  }))), [patientLoadError, setPatientLoadError] = useState(false)
+  const [patientRecords, setPatientRecords] = useState<PatientOption[]>([]), [patientLoadError, setPatientLoadError] = useState(false)
   const [databasePatientVisits, setDatabasePatientVisits] = useState<{
     patientId: number
     visits: Visit[]
@@ -99,13 +101,19 @@ export default function App() {
     patientId: number
     message: string
   } | null>(null)
-  const [pi, PI] = useState(1), [patientFor, PF] = useState(people[0]), [carOwner, CO] = useState('Car 12'), [weekly, W] = useState<Schedule>(defaults), [logs, LG] = useState<{
+  const [databaseRoleVisits, setDatabaseRoleVisits] = useState<Visit[]>([])
+  const [appointmentApiLoading, setAppointmentApiLoading] = useState(false)
+  const [pi, PI] = useState(1), [patientFor, PF] = useState(''), [carOwner, CO] = useState('Car 12'), [weekly, W] = useState<Schedule>({}), [logs, LG] = useState<{
     user_id: string,
     actor: string,
     action: string,
     record: string,
     at: string
   }[]>([])
+  const [doctorRecords, setDoctorRecords] = useState<DoctorOption[]>([])
+  const [doctorId, setDoctorId] = useState<number | null>(null)
+  const [doctor, chooseDoctor] = useState('')
+  const doctors = doctorRecords.map(row => row.full_name)
   const patients = patientRecords.map(patient => patient.full_name)
   const activePatient = patientRecords.find(patient => patient.patient_id === pi)?.full_name || patients[0] || name
   useEffect(() => {
@@ -134,20 +142,128 @@ export default function App() {
     return () => controller.abort()
   }, [])
   useEffect(() => {
+    const controller = new AbortController()
+    fetch('/api/doctors', {signal: controller.signal})
+      .then(response => response.ok ? response.json() : Promise.reject(new Error('Unable to load doctors')))
+      .then((rows: DoctorOption[]) => {
+        setDoctorRecords(rows)
+        if (rows.length) {
+          setDoctorId(current => rows.some(row => row.doctor_id === current) ? current : rows[0].doctor_id)
+          chooseDoctor(current => rows.some(row => row.full_name === current) ? current : rows[0].full_name)
+          J(current => rows.some(row => row.full_name === current) ? current : rows[0].full_name)
+        }
+      })
+      .catch(error => {
+        if (error instanceof Error && error.name !== 'AbortError') {
+          console.warn('Could not load database doctors', error)
+        }
+      })
+    return () => controller.abort()
+  }, [])
+  useEffect(() => {
     try {
-      W({...defaults(), ...JSON.parse(localStorage.getItem('careway:weekly') || '{}')});
       LG(JSON.parse(localStorage.getItem('careway:audit') || '[]'))
     } catch {
     }
   }, [])
-  const setWeek = (owner: string, values: string[]) => {
+  useEffect(() => {
+    if (role !== 'Doctor') return
+    if (!doctorId) return
+    const controller = new AbortController()
+    fetch(`/api/doctors/${doctorId}/availability`, {signal: controller.signal})
+      .then(response => response.ok ? response.json() : Promise.reject(new Error('Unable to load availability')))
+      .then((rows: {available_day: string; start_hour: string}[]) => {
+        const slots = rows.map(row => {
+          const date = new Date(row.available_day + 'T12:00:00')
+          const weekday = (date.getDay() + 6) % 7
+          const time = row.start_hour.slice(0, 5)
+          return `${weekday}/${time}`
+        })
+        W(current => ({...current, [doctor]: Array.from(new Set(slots))}))
+      })
+      .catch(error => {
+        if (error instanceof Error && error.name !== 'AbortError') {
+          console.warn('Could not load doctor availability', error)
+        }
+      })
+    return () => controller.abort()
+  }, [role, doctorId, doctor])
+  useEffect(() => {
+    if (role !== 'Admin') return
+    const controller = new AbortController()
+    Promise.all(['12', '14'].map(async patrolCarId => {
+      const response = await fetch(`/api/patrol-cars/${patrolCarId}/schedule`, {signal: controller.signal})
+      if (!response.ok) throw new Error('Unable to load patrol car schedule')
+      const rows = await response.json() as {operation_day: string; hours_available: number}[]
+      const slots = rows.flatMap(row => {
+        const date = new Date(row.operation_day + 'T12:00:00')
+        const weekday = (date.getDay() + 6) % 7
+        return Array.from({length: 9}, (_, index) => index + 9)
+          .slice(0, Math.min(9, Math.ceil(Number(row.hours_available))))
+          .map(hour => `${weekday}/${String(hour).padStart(2, '0')}:00`)
+      })
+      return [`Car ${patrolCarId}`, Array.from(new Set(slots))] as [string, string[]]
+    })).then(entries => {
+      W(current => ({...current, ...Object.fromEntries(entries)}))
+    }).catch(error => {
+      if (error instanceof Error && error.name !== 'AbortError') {
+        console.warn('Could not load patrol car schedules', error)
+      }
+    })
+    return () => controller.abort()
+  }, [role])
+  const setWeek = async (owner: string, values: string[]) => {
     const updated = {...weekly, [owner]: values};
     W(updated);
     localStorage.setItem('careway:weekly', JSON.stringify(updated))
+
+    try {
+      const selectedDoctorId = doctorRecords.find(row => row.full_name === owner)?.doctor_id
+      if (selectedDoctorId) {
+        const today = new Date()
+        const requests: Promise<Response>[] = []
+        for (let week = 0; week < 12; week++) {
+          for (const key of values) {
+            const [weekday, time] = key.split('/')
+            const date = new Date(today)
+            date.setHours(12, 0, 0, 0)
+            date.setDate(date.getDate() - ((date.getDay() + 6) % 7) + Number(weekday) + week * 7)
+            const day = localDay(date)
+            const [hour, minute] = time.split(':').map(Number)
+            const end = `${String(hour + 1).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+            requests.push(fetch(`/api/doctors/${selectedDoctorId}/availability`, {
+              method: 'PUT',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({available_day: day, start_hour: time, end_hour: end, availability_type: 'consultation'}),
+            }))
+          }
+        }
+        await Promise.all(requests)
+      } else if (owner.startsWith('Car ')) {
+        const patrolCarId = owner.replace('Car ', '')
+        const today = new Date()
+        for (let week = 0; week < 12; week++) {
+          for (let weekday = 0; weekday < 6; weekday++) {
+            const date = new Date(today)
+            date.setHours(12, 0, 0, 0)
+            date.setDate(date.getDate() - ((date.getDay() + 6) % 7) + weekday + week * 7)
+            const hours = values.filter(key => key.startsWith(`${weekday}/`)).length
+            if (!hours) continue
+            await fetch(`/api/patrol-cars/${patrolCarId}/schedule`, {
+              method: 'PUT',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({operation_day: localDay(date), hours_available: hours}),
+            })
+          }
+        }
+      }
+    } catch (error) {
+      console.warn('Could not persist schedule to the database', error)
+    }
   }
   const audit = (record: string, action: string) => {
-    const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? physician : role === 'Admin' ? 'Nora Chen' : role;
-    const user_id = role === 'Patient' ? 'P' + pi : role === 'Doctor' ? 'D' + (roster.indexOf(physician) + 1) : role === 'Admin' ? '389' : 'M1';
+    const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Admin' ? 'Nora Chen' : role;
+    const user_id = role === 'Patient' ? 'P' + pi : role === 'Doctor' && doctorId ? 'D' + doctorId : role === 'Admin' ? '389' : 'M1';
     const data = [{
       actor,
       user_id,
@@ -159,107 +275,8 @@ export default function App() {
     localStorage.setItem('careway:audit', JSON.stringify(data))
   }
   useEffect(() => {
-    if (!today || ready) return;
-    try {
-      const a = JSON.parse(localStorage.getItem('careway:v1') || 'null');
-      const seedExtra: Visit[] = [{
-        id: -31,
-        day: addDays(today, -4),
-        time: '10:30',
-        doctor: doctors[1],
-        mode: 'Clinic pickup',
-        car: 14,
-        patient: 'Kai Huang'
-      }, {
-        id: -32,
-        day: addDays(today, 2),
-        time: '11:30',
-        doctor: doctors[0],
-        mode: 'Online consultation',
-        car: null,
-        patient: 'Mei Wu'
-      }];
-      V([...(a?.caseHistoryAdded ? [] : [{
-        id: -5001,
-        day: "2026-11-30",
-        time: "09:00",
-        doctor: doctors[0],
-        mode: "Clinic pickup",
-        car: 12
-      }]), ...(a?.vis ?? [{
-        id: 1,
-        day: addDays(today, 1),
-        time: '09:30',
-        doctor: doctors[0],
-        mode: 'Clinic pickup',
-        car: 12
-      }, {
-        id: 2,
-        day: addDays(today, 5),
-        time: '14:00',
-        doctor: doctors[1],
-        mode: 'Online consultation',
-        car: null
-      }]), ...(a?.directorySeeded ? [] : seedExtra), ...(a?.fiveSeeded ? [] : [{
-        id: -41,
-        day: addDays(today, 1),
-        time: '14:00',
-        doctor: doctors[2],
-        mode: 'Clinic pickup',
-        car: 12,
-        patient: 'Mei Wu'
-      }, {
-        id: -42,
-        day: addDays(today, 2),
-        time: '10:00',
-        doctor: doctors[3],
-        mode: 'Clinic pickup',
-        car: 14,
-        patient: 'An Chen'
-      }, {
-        id: -43,
-        day: addDays(today, 2),
-        time: '11:00',
-        doctor: doctors[4],
-        mode: 'Online consultation',
-        car: null,
-        patient: 'Yu Kao'
-      }])]);
-      N([...(a?.caseHistoryAdded ? [] : [{
-        "title": "Hypertension follow-up",
-        "day": "2026-11-30",
-        "doctor": "Dr. Lin Wei",
-        "body": "Clinic follow-up assessment"
-      }, {
-        "title": "Blood pressure 170/100 mmHg, not well controlled",
-        "day": "2022-11-24",
-        "doctor": "Dr. Lin Wei",
-        "body": "Increase amlodipine to 10 mg once a day, check again in 2 weeks"
-      }]), ...(a?.notes ?? [{
-        title: 'Consultation summary',
-        day: addDays(today, -3),
-        doctor: doctors[0],
-        body: 'Synthetic visit record. Routine follow-up discussion completed. A follow-up appointment was requested.'
-      }])]);
-      if (a) {
-        A(a.name);
-        B(a.addr)
-      }
-    } finally {
-      Q(true)
-    }
+    if (today && !ready) Q(true)
   }, [today, ready])
-  useEffect(() => {
-    if (ready) localStorage.setItem('careway:v1', JSON.stringify({
-      vis,
-      notes,
-      name,
-      addr,
-      directorySeeded: true,
-      fiveSeeded: true,
-      caseHistoryAdded: true
-    }))
-  }, [vis, notes, name, addr, ready])
   useEffect(() => {
     if (role !== 'Patient') return
 
@@ -310,6 +327,52 @@ export default function App() {
     return () => controller.abort()
   }, [role, pi, activePatient])
   useEffect(() => {
+    if (role === 'Patient') return
+    const controller = new AbortController()
+    setAppointmentApiLoading(true)
+    const url = role === 'Doctor' && doctorId
+      ? `/api/doctors/${doctorId}/appointments?start=2020-01-01T00:00:00&end=2030-12-31T23:59:59`
+      : '/api/appointments'
+
+    fetch(url, {signal: controller.signal})
+      .then(response => response.ok ? response.json() : Promise.reject(new Error('Appointment API returned an error')))
+      .then((rows: {
+        appointment_id: number
+        scheduled_start: string
+        scheduled_end: string
+        priority: number
+        status?: string | null
+        patient_id: number
+        patient_name?: string
+        doctor_id: number
+        doctor_name?: string
+        patrol_car_id: number | null
+      }[]) => {
+        setDatabaseRoleVisits(rows.map(row => {
+          const [day, scheduledTime] = row.scheduled_start.split(' ')
+          return {
+            id: row.appointment_id,
+            day,
+            time: scheduledTime?.slice(0, 5) || '00:00',
+            doctor: row.doctor_name || doctorRecords.find(item => item.doctor_id === row.doctor_id)?.full_name || `Doctor ${row.doctor_id}`,
+            mode: row.patrol_car_id ? 'Clinic pickup' : 'Online consultation',
+            car: row.patrol_car_id,
+            patient: row.patient_name || patientRecords.find(item => item.patient_id === row.patient_id)?.full_name,
+          }
+        }))
+      })
+      .catch(error => {
+        if (error instanceof Error && error.name !== 'AbortError') {
+          console.warn('Could not load database appointments', error)
+          setDatabaseRoleVisits([])
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAppointmentApiLoading(false)
+      })
+    return () => controller.abort()
+  }, [role, doctorId, doctorRecords, patientRecords])
+  useEffect(() => {
     if (toast) {
       const t = setTimeout(() => Z(''), 3500);
       return () => clearTimeout(t)
@@ -326,13 +389,13 @@ export default function App() {
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc)
   }, [])
-  const [physician, chooseDoctor] = useState(doctors[0]), [period, setPeriod] = useState('All periods'), [query, setQuery] = useState('')
+  const [period, setPeriod] = useState('All periods'), [query, setQuery] = useState('')
   const patientName = (v: { patient?: string }) => v.patient || name
 
   const admins = ['Nora Chen', 'Clinic coordinator']
   const ownVisits = role === 'Patient'
     ? databasePatientVisits?.patientId === pi ? databasePatientVisits.visits : []
-    : vis.filter(v => role === 'Doctor' ? v.doctor === physician : true)
+    : databaseRoleVisits
   const patientAppointmentsLoading = role === 'Patient' && databasePatientVisits?.patientId !== pi &&
     appointmentLoadError?.patientId !== pi
   const [now, tick] = useState(0)
@@ -368,7 +431,7 @@ export default function App() {
     },
     next = ownVisits.filter(v => today && currentTime && v.day + 'T' + v.time >= today + 'T' + currentTime).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)),
     first = next[0],
-    visibleNotes = notes.filter(n => role === 'Manager' ? !n.secret : role === 'Doctor' ? n.doctor === physician : role === 'Patient' && !n.secret && patientName(n) === activePatient)
+    visibleNotes = notes.filter(n => role === 'Manager' ? !n.secret : role === 'Doctor' ? n.doctor === doctor : role === 'Patient' && !n.secret && patientName(n) === activePatient)
   const menus = role === 'Manager' ? ['Overview', 'Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log', 'Care directory'] : role === 'Patient' ? ['Overview', 'Appointments', 'Medical records', 'My profile', 'Patient map', 'My health', 'Care details'] : role === 'Doctor' ? ['Overview', 'Appointments', 'Medical records', 'Clinical workspace', 'Weekly availability'] : ['Overview', 'Appointments', 'Pickup dispatch', 'Operations', 'Car schedule', 'Access log'];
   const icons = [LayoutDashboard, CalendarDays, role === 'Admin' ? Route : FolderOpen, UserRound, Route, ClipboardList, ShieldCheck, FolderOpen]
   const candidateIndex = Math.max(0, patients.indexOf(patientFor)),
@@ -378,22 +441,56 @@ export default function App() {
     const key = slot(d, t);
     return weekly[doc]?.includes(key) && (!candidateCar || weekly['Car ' + candidateCar]?.includes(key)) && !vis.some(v => v.id !== edit && v.day === d && Math.abs(new Date(d + 'T' + v.time).getTime() - new Date(d + 'T' + t).getTime()) < 1800000 && (v.doctor === doc || patientName(v) === patientFor || (candidateCar !== null && candidateCar === v.car)))
   }
-  const save = () => {
+  const save = async () => {
     if (!available(date, time)) {
       F('Select an available time from the weekly calendar.');
       return
     }
-    V([...vis.filter(v => v.id !== edit), {
-      id: edit || Date.now(),
-      day: date,
-      time,
-      doctor: doc,
-      mode,
-      patient: patientFor === name ? undefined : patientFor,
-      car: candidateCar
-    }]);
-    M('');
-    Z(edit ? 'Appointment updated' : 'Appointment confirmed')
+    const patientId = patientRecords.find(patient => patient.full_name === patientFor)?.patient_id
+      || (role === 'Patient' ? pi : 1)
+    const selectedDoctorId = doctorRecords.find(row => row.full_name === doc)?.doctor_id
+    if (!selectedDoctorId) {
+      F('Select a doctor loaded from the database.')
+      return
+    }
+    const scheduledStart = `${date} ${time}:00`
+    const [hour, minute] = time.split(':').map(Number)
+    const endHour = String(hour + 1).padStart(2, '0')
+    const scheduledEnd = `${date} ${endHour}:${String(minute).padStart(2, '0')}:00`
+
+    try {
+      const url = edit
+        ? `/api/appointments/${edit}`
+        : '/api/appointments'
+      const response = await fetch(url, {
+        method: edit ? 'PATCH' : 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          patient_id: patientId,
+          doctor_id: selectedDoctorId,
+          scheduled_start: scheduledStart,
+          scheduled_end: scheduledEnd,
+          priority: 1,
+          patrol_car_id: candidateCar,
+        }),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.error || 'Unable to save appointment')
+
+      V([...vis.filter(v => v.id !== edit), {
+        id: edit || result.appointment_id || Date.now(),
+        day: date,
+        time,
+        doctor: doc,
+        mode,
+        patient: patientFor === name ? undefined : patientFor,
+        car: candidateCar
+      }]);
+      M('');
+      Z(edit ? 'Appointment updated' : 'Appointment confirmed')
+    } catch (error) {
+      F(error instanceof Error ? error.message : 'Unable to save appointment')
+    }
   }
   const managerTimeline = <section className="panel managerTime">
     <div className="panelTitle"><h2>Clinic visit timeline</h2></div>
@@ -460,13 +557,16 @@ export default function App() {
               </option>)}
             </select></label>}{role === 'Patient' && patientLoadError &&
           <small role="status">Database unavailable; showing demo patients.</small>}{role === 'Doctor' &&
-          <label className="demoIdentity">Demo doctor<select value={physician} onChange={e => {
-            chooseDoctor(e.target.value);
-            M('');
-            K(null)
-          }}>{doctors.map(d => <option key={d}>{d}</option>)}</select></label>}
-        <div className="account"><span
-          className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? physician : role === 'Manager' ? 'Care manager' : 'Nora Chen'}</strong><small>{role} account</small></span>
+                <label className="demoIdentity">Doctor<select value={doctorId ?? ''} onChange={e => {
+                  const id = Number(e.target.value)
+                  const selected = doctorRecords.find(row => row.doctor_id === id)
+                  setDoctorId(id)
+                  chooseDoctor(selected?.full_name || '')
+                  M('');
+                  K(null)
+                }}>{doctorRecords.map(row => <option key={row.doctor_id} value={row.doctor_id}>{row.full_name}</option>)}</select></label>}
+              <div className="account"><span
+                className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Care manager' : 'Nora Chen'}</strong><small>{role} account</small></span>
         </div>
       </div>
     </aside>
@@ -543,6 +643,7 @@ export default function App() {
                 className={s === filter ? 'chosen' : ''} onClick={() => U(s)} key={s}>{s}</button>)}</div>
             {appointmentLoadError?.patientId === pi && <p role="alert">{appointmentLoadError.message}</p>}
             {patientAppointmentsLoading && <p role="status">Loading appointments…</p>}
+            {role !== 'Patient' && appointmentApiLoading && <p role="status">Loading appointments…</p>}
             {ownVisits.filter(v => filter === 'All' || v.mode === filter).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)).map(v => visitCard(v, role !== 'Doctor'))}{!patientAppointmentsLoading && appointmentLoadError?.patientId !== pi &&
               !ownVisits.some(v => filter === 'All' || v.mode === filter) && <p>No matching appointments.</p>}</section>}
         {page === 'Medical records' && <section className="panel">
@@ -553,8 +654,8 @@ export default function App() {
           {recordList}</section>}
         {page === 'Pickup dispatch' && <Dispatch vis={vis} names={patients}/>}
         {page === 'Weekly availability' &&
-            <section className="panel"><Week key={physician} owner={physician} schedule={weekly}
-                                             onSave={v => setWeek(physician, v)}/></section>}
+            <section className="panel"><Week key={doctor} owner={doctor} schedule={weekly}
+                                             onSave={v => setWeek(doctor, v)}/></section>}
         {page === 'Car schedule' && <section className="panel form"><label>Patrol car<select value={carOwner}
                                                                                              onChange={e => CO(e.target.value)}>
             <option>Car 12</option>
@@ -567,9 +668,9 @@ export default function App() {
             <strong>{l.user_id} · {l.actor} · {l.action}</strong><span>{l.record} · {l.at}</span></div>) :
           <p>No recorded activity yet.</p>}</section>}
         {(['My health', 'Clinical workspace', 'Operations'].includes(page) || (page === 'Medical records' && ['Doctor', 'Patient'].includes(role))) &&
-            <Relations recordsOnly={page === 'Medical records'} key={role + physician + pi} role={role} name={activePatient}
+            <Relations recordsOnly={page === 'Medical records'} key={role + doctor + pi} role={role} name={activePatient}
                        patientId={String(pi)} onAudit={audit}
-                       doctorId={['48', '97', '3', '4', '5'][doctors.indexOf(physician)]}/>}
+                       doctorId={doctorId ? String(doctorId) : ''}/>}
         {((page === 'Care directory' && role === 'Manager') || (page === 'Care details' && role === 'Patient')) &&
             <CareLists key={role + pi} manager={role === 'Manager'} id={String(pi)} names={patients}/>}
         {page === 'Database' && role === 'Manager' && <Model/>}
@@ -582,7 +683,7 @@ export default function App() {
               Z('Profile saved')
             }}/>}
         {page === 'Patient map' && role === 'Patient' && <PatientMap key={pi} patientId={String(pi)}/>}
-        <footer><ShieldCheck size={14}/> {role === 'Patient' && databasePatientVisits?.patientId === pi ? 'Database appointments' : 'Synthetic patient data'} <i/> Careway demo</footer>
+        <footer><ShieldCheck size={14}/> Database-backed care workspace <i/> PostgreSQL</footer>
       </div>
     </main>
     {modal && <div className="overlay">
@@ -620,10 +721,17 @@ export default function App() {
             <button className="primary">Confirm appointment</button>
           </form> : modal === 'cancel' ? <><h2>Cancel this visit?</h2><p>The reserved time will become available
             again.</p>
-            <button className="primary" onClick={() => {
-              V(vis.filter(v => v.id !== confirm));
-              M('');
-              Z('Appointment cancelled')
+            <button className="primary" onClick={async () => {
+              try {
+                const response = await fetch(`/api/appointments/${confirm}`, {method: 'DELETE'})
+                const result = await response.json().catch(() => null)
+                if (!response.ok) throw new Error(result?.error || 'Unable to cancel appointment')
+                V(vis.filter(v => v.id !== confirm));
+                M('');
+                Z('Appointment cancelled')
+              } catch (error) {
+                F(error instanceof Error ? error.message : 'Unable to cancel appointment')
+              }
             }}>Cancel appointment
             </button>
           </> : modal === 'detail' ? <><h2>Appointment details</h2>{ownVisits.filter(v => v.id === edit).map(v => <div
@@ -634,7 +742,7 @@ export default function App() {
             const f = new FormData(e.currentTarget);
             N([{
               title: String(f.get('title')),
-              doctor: physician,
+              doctor,
               patient: String(f.get('patient')) === name ? undefined : String(f.get('patient')),
               body: String(f.get('body')),
               day: today,
@@ -659,7 +767,7 @@ export default function App() {
             <p>{sel?.doctor} · {sel?.day}</p><p>{sel?.symptoms}</p>
             <p>{sel?.secret && role !== 'Doctor' ? 'Diagnosis restricted to treating doctor' : sel?.body}</p>{sel?.secret && role === 'Doctor' &&
                   <p>Reason for restriction
-                      · {sel.reason || 'No reason recorded in this older note.'}</p>}{sel?.secret && role === 'Doctor' && sel.doctor === physician &&
+                      · {sel.reason || 'No reason recorded in this older note.'}</p>}{sel?.secret && role === 'Doctor' && sel.doctor === doctor &&
                   <form onSubmit={e => {
                     e.preventDefault();
                     const released = {...sel, secret: false, reason: undefined};

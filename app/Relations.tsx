@@ -63,6 +63,78 @@ export default function Relations({role, doctorId, name, patientId = '1', record
       return [n, rows.map(row => Object.fromEntries(cols.map((c, i) => [c, row[i]])))]
     })).then(async result => {
       const data: Data = Object.fromEntries(result)
+      try {
+        if (role === 'Patient') {
+          const [conditions, treatments, locations, appointments, records] = await Promise.all([
+            fetch(`/api/patients/${patientId}/conditions`, {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
+            fetch(`/api/patients/${patientId}/treatments`, {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
+            fetch(`/api/patients/${patientId}/emergency-locations`, {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
+            fetch(`/api/patients/${patientId}/appointments`, {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
+            fetch(`/api/patients/${patientId}/medical-records`, {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
+          ])
+          data.diagnosed_with = (conditions as Row[]).map(row => ({
+            patient_id: patientId,
+            disease_id: String(row.disease_id),
+          }))
+          data.disease = (conditions as Row[]).map(row => ({
+            disease_id: String(row.disease_id),
+            disease_name: String(row.disease_name),
+          }))
+          data.treatment = (treatments as Row[]).map(row => ({...row, patient_id: patientId}))
+          data.emergency_location = (locations as Row[]).map(row => ({
+            patient_id: patientId,
+            location_no: String(row.location_no),
+            location: `SRID=4326;POINT(${row.longitude} ${row.latitude})`,
+          }))
+          data.appointment = (appointments as Row[]).map(row => ({...row, patient_id: patientId}))
+          data.medical_record = (records as Row[]).map(row => ({...row, patient_id: patientId}))
+        }
+        if (role === 'Doctor') {
+          const patientsResult = await fetch(`/api/doctors/${doctorId}/patients`, {signal: abort.signal})
+          const doctorPatients = patientsResult.ok ? await patientsResult.json() as Row[] : []
+          const appointmentResponse = await fetch(`/api/doctors/${doctorId}/appointments?start=2020-01-01T00:00:00&end=2030-12-31T23:59:59`, {signal: abort.signal})
+          data.appointment = appointmentResponse.ok ? await appointmentResponse.json() as Row[] : []
+          data.medical_record = []
+          data.evidence = []
+          data.consent = []
+          for (const patient of doctorPatients) {
+            const pid = String(patient.patient_id)
+            const [conditions, treatments, records] = await Promise.all([
+              fetch(`/api/patients/${pid}/conditions`, {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
+              fetch(`/api/patients/${pid}/treatments`, {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
+              fetch(`/api/patients/${pid}/medical-records`, {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
+            ])
+            data.diagnosed_with = [...(data.diagnosed_with || []), ...(conditions as Row[]).map(row => ({patient_id: pid, disease_id: String(row.disease_id)}))]
+            data.disease = [...(data.disease || []), ...(conditions as Row[]).map(row => ({disease_id: String(row.disease_id), disease_name: String(row.disease_name)}))]
+            data.treatment = [...(data.treatment || []), ...(treatments as Row[]).map(row => ({...row, patient_id: pid}))]
+            data.medical_record = [...(data.medical_record || []), ...(records as Row[]).map(row => ({...row, patient_id: pid, doctor_id: doctorId}))]
+          }
+        }
+        if (role === 'Admin') {
+          const [cars, appointments, traffic] = await Promise.all([
+            Promise.all(['12', '14'].map(id => fetch(`/api/patrol-cars?patrolCarId=${id}`, {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []))),
+            fetch('/api/appointments', {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
+            fetch('/api/traffic-conditions', {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
+          ])
+          data.patrol_car = (cars.flat() as Row[])
+          data.appointment = (appointments as Row[])
+          data.traffic_condition = (traffic as Row[])
+          for (const patrolCarId of ['12', '14']) {
+            const [crew, equipment, schedule, coverage] = await Promise.all([
+              fetch(`/api/patrol-cars/${patrolCarId}/crew`, {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
+              fetch(`/api/patrol-cars/${patrolCarId}/equipment`, {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
+              fetch(`/api/patrol-cars/${patrolCarId}/schedule`, {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
+              fetch(`/api/patrol-cars/${patrolCarId}/coverage`, {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
+            ])
+            data.crew_member = [...(data.crew_member || []), ...(crew as Row[])]
+            data.equipped_with = [...(data.equipped_with || []), ...(equipment as Row[])]
+            data.operating_schedule = [...(data.operating_schedule || []), ...(schedule as Row[])]
+            data.covers = [...(data.covers || []), ...(coverage as Row[])]
+          }
+        }
+      } catch (error) {
+        if (error instanceof Error && error.name !== 'AbortError') console.warn('Could not load relational API data', error)
+      }
       if (patientView) {
         const released: Record<string, {
           restricted: boolean
@@ -128,7 +200,14 @@ export default function Relations({role, doctorId, name, patientId = '1', record
                                                            onChange={e => P(e.target.value)}>{all('patrol_car').map(r =>
         <option key={r.patrol_car_id} value={r.patrol_car_id}>Car {r.patrol_car_id}</option>)}</select></label><label>Dispatch
         availability<select value={avail}
-                            onChange={e => save({...edits, cars: {...edits.cars, [car]: e.target.value}})}>
+                            onChange={async e => {
+                              save({...edits, cars: {...edits.cars, [car]: e.target.value}})
+                              await fetch(`/api/patrol-cars/${car}/status`, {
+                                method: 'PATCH',
+                                headers: {'Content-Type': 'application/json'},
+                                body: JSON.stringify({is_available: e.target.value === 't'}),
+                              })
+                            }}>
           <option value="t">Available</option>
           <option value="f">Unavailable</option>
         </select></label></div>
@@ -156,9 +235,14 @@ export default function Relations({role, doctorId, name, patientId = '1', record
     recordIds = new Set(records.map(r => r.medical_record_id)),
     released = new Set(records.filter(r => doc || r.is_diagnosis_secret !== 't').map(r => r.medical_record_id))
   const care = <>{list('Diagnosed conditions', conditions, 'disease_name')}{doc && pid &&
-      <form className="panel inline" onSubmit={e => {
+      <form className="panel inline" onSubmit={async e => {
         e.preventDefault();
         if (choice && !conditions.some(r => r.disease_id === choice)) {
+          await fetch(`/api/patients/${pid}/conditions`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({disease_id: Number(choice)}),
+          })
           save({...edits, conditions: [...edits.conditions, {patient_id: pid, disease_id: choice}]});
           C('')
         }
@@ -168,27 +252,45 @@ export default function Relations({role, doctorId, name, patientId = '1', record
           key={r.disease_id} value={r.disease_id}>{r.disease_name}</option>)}</select></label>
           <button className="primary">Add condition</button>
       </form>}{list('Treatments', treatments, 'treatment_name status')}{doc && pid && <div className="panel form">
-      <form className="inline" onSubmit={e => {
+      <form className="inline" onSubmit={async e => {
         e.preventDefault();
         if (!therapy.trim()) return;
-        save({
-          ...edits,
-          treatments: [...edits.treatments, {
-            patient_id: pid,
-            treatment_id: crypto.randomUUID(),
-            treatment_name: therapy.trim(),
-            is_ongoing: 't'
-          }]
-        });
+        const response = await fetch(`/api/patients/${pid}/treatments`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({treatment_name: therapy.trim(), is_ongoing: true}),
+        })
+        const result = await response.json().catch(() => null)
+        if (response.ok) {
+          save({
+            ...edits,
+            treatments: [...edits.treatments, {
+              patient_id: pid,
+              treatment_id: String(result?.treatment_id || Date.now()),
+              treatment_name: therapy.trim(),
+              is_ongoing: 't'
+            }]
+          });
+        }
         H('')
       }}><label>Treatment name<input value={therapy} onChange={e => H(e.target.value)} required
                                      maxLength={255}/></label>
           <button className="primary">Add treatment</button>
       </form>
-    {treatments.map(r => <label key={r.treatment_id}>{r.treatment_name}<select value={r.status} onChange={e => save({
-      ...edits,
-      status: {...edits.status, [r.treatment_id]: e.target.value === 'Ongoing' ? 't' : 'f'}
-    })}>
+    {treatments.map(r => <label key={r.treatment_id}>{r.treatment_name}<select value={r.status} onChange={async e => {
+      const ongoing = e.target.value === 'Ongoing'
+      if (/^\d+$/.test(r.treatment_id)) {
+        await fetch(`/api/treatments/${r.treatment_id}`, {
+          method: 'PATCH',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({treatment_name: r.treatment_name, is_ongoing: ongoing}),
+        })
+      }
+      save({
+        ...edits,
+        status: {...edits.status, [r.treatment_id]: ongoing ? 't' : 'f'}
+      })
+    }}>
       <option>Ongoing</option>
       <option>Completed</option>
     </select></label>)}</div>}</>

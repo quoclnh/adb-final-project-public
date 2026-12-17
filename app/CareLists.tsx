@@ -46,8 +46,24 @@ export function CareLists({manager, id, names, initial = 'Treatments'}: {
   }>({treatments: [], status: {}})
   useEffect(() => {
     let valid = true;
-    Promise.all(['treatment', 'app_user', 'emergency_location'].map(async n => [n, await loadTable(n)] as const)).then(v => {
-      if (valid) B(Object.fromEntries(v))
+    Promise.all(['treatment', 'app_user', 'emergency_location'].map(async n => [n, await loadTable(n)] as const)).then(async v => {
+      if (!valid) return
+      const data = Object.fromEntries(v) as Record<string, Row[]>
+      try {
+        const [treatments, locations] = await Promise.all([
+          fetch(`/api/patients/${id}/treatments`).then(r => r.ok ? r.json() : []).catch(() => []),
+          fetch(`/api/patients/${id}/emergency-locations`).then(r => r.ok ? r.json() : []).catch(() => []),
+        ])
+        data.treatment = (treatments as Row[]).map(row => ({...row, patient_id: id}))
+        data.emergency_location = (locations as Row[]).map(row => ({
+          patient_id: id,
+          location_no: String(row.location_no),
+          location: `SRID=4326;POINT(${row.longitude} ${row.latitude})`,
+        }))
+      } catch {
+        // Keep the bundled data available when the database API is unavailable.
+      }
+      B(data)
     }).catch(() => {
       if (valid) F('Could not load the project data. Please reopen this page.')
     });
@@ -74,10 +90,23 @@ export function CareLists({manager, id, names, initial = 'Treatments'}: {
   const own = locations[id] ?? db.emergency_location.filter(r => r.patient_id === id)
   const allLocations = [...db.emergency_location.filter(r => !(r.patient_id in locations)), ...Object.values(locations).flat()]
 
-  function persistLocations(rows: Row[]) {
+  async function persistLocations(rows: Row[]) {
     const next = {...locations, [id]: rows};
     localStorage.setItem(locationKey, JSON.stringify(next));
     G(next)
+    await Promise.all(rows.map(async row => {
+      const point = String(row.location).match(/POINT\s*\(\s*([^\s]+)\s+([^)]+)/i)
+      if (!point) return
+      await fetch(`/api/patients/${id}/emergency-locations`, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          location_no: Number(row.location_no),
+          longitude: Number(point[1]),
+          latitude: Number(point[2]),
+        }),
+      })
+    }))
   }
 
   const records = kind === 'Treatments' ? [...db.treatment, ...(changes.treatments || [])].map(r => ({
@@ -129,7 +158,8 @@ export function CareLists({manager, id, names, initial = 'Treatments'}: {
                 M('')
               }}>Edit
               </button>
-              <button onClick={() => {
+              <button onClick={async () => {
+                await fetch(`/api/patients/${id}/emergency-locations/${encodeURIComponent(r.Number)}`, {method: 'DELETE'})
                 persistLocations(own.filter(l => l.location_no !== r.Number));
                 E('');
                 M('Location removed')
