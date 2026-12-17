@@ -1,81 +1,52 @@
--- basic.sql (Updated: SELECT functions converted from REFCURSOR to RETURNS TABLE)
-
--- ============================================================================
--- DROP OLD FUNCTIONS (Required before changing return type from REFCURSOR to TABLE)
--- ============================================================================
-DROP FUNCTION IF EXISTS get_patient_appointments(INT, TIMESTAMP, TIMESTAMP, VARCHAR);
-DROP FUNCTION IF EXISTS get_patient_conditions(INT);
-DROP FUNCTION IF EXISTS get_patient_treatments(INT);
-DROP FUNCTION IF EXISTS get_patient_medical_records(INT);
-DROP FUNCTION IF EXISTS get_record_evidence(INT);
-DROP FUNCTION IF EXISTS get_record_evidence_my(INT);
-DROP FUNCTION IF EXISTS get_record_consents(INT);
-DROP FUNCTION IF EXISTS get_patient_profile(INT);
-DROP FUNCTION IF EXISTS get_emergency_locations(INT);
-DROP FUNCTION IF EXISTS get_doctor_appointments(INT, TIMESTAMP, TIMESTAMP, VARCHAR);
-DROP FUNCTION IF EXISTS get_doctor_patients(INT);
-DROP FUNCTION IF EXISTS get_doctor_practice(INT);
-DROP FUNCTION IF EXISTS get_doctor_availability(INT, DATE, DATE);
-DROP FUNCTION IF EXISTS get_appointments(TIMESTAMP, TIMESTAMP, INT, INT, INT, INT, VARCHAR);
-DROP FUNCTION IF EXISTS get_patrol_car_status(INT);
-DROP FUNCTION IF EXISTS get_patrol_car_crew(INT);
-DROP FUNCTION IF EXISTS get_patrol_car_equipment(INT);
-DROP FUNCTION IF EXISTS get_patrol_car_schedule(INT, DATE, DATE);
-DROP FUNCTION IF EXISTS get_patrol_car_coverage(INT, DATE);
-DROP FUNCTION IF EXISTS get_dispatch_candidates(DATE, INT, INT);
-DROP FUNCTION IF EXISTS get_traffic_conditions(TIMESTAMP, TIMESTAMP, VARCHAR);
-DROP FUNCTION IF EXISTS get_evidence_access_log(INT, INT);
-
--- ============================================================================
--- Patient Features
--- ============================================================================
-
--- get_patient_appointments
+-- basic.sql
+--get_patient_appointments
+--Patient Features
 CREATE OR REPLACE FUNCTION get_patient_appointments(
     p_id INT,
     p_startdate TIMESTAMP DEFAULT NULL,
     p_enddate TIMESTAMP DEFAULT NULL,
     p_status VARCHAR DEFAULT NULL
 )
-RETURNS TABLE (
-    appointment_id INT,
-    scheduled_start TIMESTAMP,
-    scheduled_end TIMESTAMP,
-    priority INT,
-    status VARCHAR,
-    doctor_id INT,
-    doctor_name VARCHAR,
-    specialty VARCHAR,
-    patrol_car_id INT
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        a.appointment_id,
-        a.scheduled_start,
-        a.scheduled_end,
-        a.priority,
-        a.status,
-        d.doctor_id,
-        d.full_name AS doctor_name,
-        d.specialty,
-        c.patrol_car_id
-    FROM public.appointment a
-    JOIN public.doctor d
-        ON a.doctor_id = d.doctor_id
-    LEFT JOIN public.patrol_car c
-        ON a.patrol_car_id = c.patrol_car_id
-    WHERE a.patient_id = p_id
-      AND (p_startdate IS NULL OR a.scheduled_start >= p_startdate)
-      AND (p_enddate IS NULL OR a.scheduled_end <= p_enddate)
-      AND (COALESCE(p_status, '') = '' OR a.status = p_status)
-    ORDER BY a.scheduled_start;
+    OPEN v_out FOR
+        SELECT
+            a.appointment_id,
+            a.scheduled_start,
+            a.scheduled_end,
+            a.priority,
+            a.status,
+            d.doctor_id,
+            d.full_name AS doctor_name,
+            d.specialty,
+            c.patrol_car_id
+        FROM public.appointment a
+        JOIN public.doctor d
+            ON a.doctor_id = d.doctor_id
+        LEFT JOIN public.patrol_car c
+            ON a.patrol_car_id = c.patrol_car_id
+        WHERE a.patient_id = p_id
+          AND (p_startdate IS NULL OR a.scheduled_start >= p_startdate)
+          AND (p_enddate IS NULL OR a.scheduled_end <= p_enddate)
+          AND (coalesce(p_status,'') = '' OR a.status = p_status)
+        ORDER BY a.scheduled_start;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
--- example execute function
--- SELECT * FROM get_patient_appointments(1, '2026-01-01', '2026-12-31');
+--example execute function
+--SELECT get_patient_appointments(
+--    1,
+--    '2026-01-01',
+--    '2026-12-31'
+--);
+--FETCH ALL FROM v_out;
+--COMMIT;
 
--- create_appointment
+--create appoitment
+
 CREATE OR REPLACE FUNCTION create_appointment(
     p_patient_id INT,
     p_doctor_id INT,
@@ -158,7 +129,7 @@ BEGIN
         scheduled_end,
         priority,
         patrol_car_id,
-        status
+		status
     )
     VALUES (
         p_patient_id,
@@ -167,7 +138,7 @@ BEGIN
         p_end,
         p_priority,
         p_patrol_car_id,
-        'init'
+		'init'
     )
     RETURNING appointment_id INTO v_appointment_id;
 
@@ -189,7 +160,7 @@ SELECT create_appointment(
 );
 */
 
--- update_appointment
+--appointment
 CREATE OR REPLACE FUNCTION update_appointment(
     p_appointment_id INT,
     p_doctor_id INT,
@@ -272,6 +243,7 @@ EXCEPTION
         RAISE EXCEPTION 'Scheduling conflict: patient, doctor or patrol car is already booked';
 END;
 $$ LANGUAGE plpgsql;
+--
 /*
 SELECT update_appointment(
     1,
@@ -283,7 +255,7 @@ SELECT update_appointment(
 );
 */
 
--- cancel_appointment
+--appointment
 CREATE OR REPLACE FUNCTION cancel_appointment(
     p_appointment_id INT
 )
@@ -302,183 +274,178 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT cancel_appointment(1);
+SELECT cancel_appointment(
+    1
+);
 */
 
--- get_patient_conditions
+
+--get_patient_conditions
 CREATE OR REPLACE FUNCTION get_patient_conditions(p_id INT)
-RETURNS TABLE (
-    disease_id INT,
-    disease_name VARCHAR,
-    patient_id INT
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        d.disease_id,
-        d.disease_name,
-        dw.patient_id
-    FROM public.diagnosed_with dw
-    JOIN public.disease d
-        ON dw.disease_id = d.disease_id
-    WHERE dw.patient_id = p_id
-    ORDER BY d.disease_name;
+    OPEN v_out FOR
+        SELECT
+            d.disease_id,
+            d.disease_name,
+			dw.patient_id
+        FROM public.diagnosed_with dw
+        JOIN public.disease d
+            ON dw.disease_id = d.disease_id
+        WHERE dw.patient_id = p_id
+        ORDER BY d.disease_name;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
+
+--
 /*
-SELECT * FROM get_patient_conditions(4);
+
+SELECT get_patient_conditions(4);
+FETCH ALL FROM v_out;
 */
 
--- get_patient_treatments
+--get_patient_treatments
 CREATE OR REPLACE FUNCTION get_patient_treatments(p_id INT)
-RETURNS TABLE (
-    treatment_id INT,
-    treatment_name VARCHAR,
-    is_ongoing BOOLEAN,
-    patient_id INT
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        t.treatment_id,
-        t.treatment_name,
-        t.is_ongoing,
-        t.patient_id
-    FROM public.treatment t
-    WHERE t.patient_id = p_id
-    ORDER BY t.treatment_id;
+    OPEN v_out FOR
+        SELECT
+            treatment_id,
+            treatment_name,
+            is_ongoing,
+			patient_id
+        FROM public.treatment
+        WHERE patient_id = p_id
+        ORDER BY treatment_id;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
+--
 /*
-SELECT * FROM get_patient_treatments(4);
+SELECT get_patient_treatments(4);
+FETCH ALL FROM v_out;
 */
 
--- get_patient_medical_records
--- NOTE: Fixed self-join bug from original file (mr.medical_record_id = mmr.medical_record_id).
--- Adjust the columns below if public.my_medical_record has additional/different columns.
+--get_patient_medical_records
 CREATE OR REPLACE FUNCTION get_patient_medical_records(p_id INT)
-RETURNS TABLE (
-    patient_id INT,
-    medical_record_id INT,
-    symptoms TEXT,
-    diagnosis TEXT,
-    treatment_provided TEXT,
-    diagnosis_datetime TIMESTAMP
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        mr.patient_id,
-        mmr.medical_record_id,
-        mmr.symptoms,
-        mmr.diagnosis,
-        mmr.treatment_provided,
-        mmr.diagnosis_datetime
-    FROM public.medical_record mr
-    JOIN public.my_medical_record mmr
-        ON mr.medical_record_id = mmr.medical_record_id
-    WHERE mr.patient_id = p_id
-    ORDER BY mmr.diagnosis_datetime DESC;
+    OPEN v_out FOR
+        SELECT
+			medical_record.patient_id,
+			my_medical_record.*
+        FROM public.medical_record
+		join public.my_medical_record
+			on medical_record.medical_record_id = medical_record.medical_record_id
+        WHERE medical_record.patient_id = p_id
+        ORDER BY diagnosis_datetime DESC;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
+--
 /*
-SELECT * FROM get_patient_medical_records(1);
+SELECT get_patient_medical_records(1);
+FETCH ALL FROM v_out;
 */
 
--- get_record_evidence (patient view using public.my_evidence)
-CREATE OR REPLACE FUNCTION get_record_evidence_my(
+--get_record_evidence
+CREATE OR REPLACE FUNCTION get_record_evidence(
     p_medical_record_id INT
 )
-RETURNS TABLE (
-    medical_record_id INT,
-    evidence_no INT,
-    evidence_type VARCHAR,
-    file_path TEXT,
-    recorded_at TIMESTAMP
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        e.medical_record_id,
-        e.evidence_no,
-        e.evidence_type,
-        e.file_path,
-        e.recorded_at
-    FROM public.my_evidence e
-    WHERE e.medical_record_id = p_medical_record_id
-    ORDER BY e.evidence_no;
+    OPEN v_out FOR
+        SELECT
+            medical_record_id,
+            evidence_no,
+            evidence_type,
+            file_path,
+            recorded_at
+        FROM public.my_evidence
+        WHERE medical_record_id = p_medical_record_id
+        ORDER BY evidence_no;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_record_evidence_my(1);
+SELECT get_record_evidence(1);
+FETCH ALL FROM v_out;
 */
 
--- get_record_consents
+--get_record_consents
 CREATE OR REPLACE FUNCTION get_record_consents(
     p_medical_record_id INT
 )
-RETURNS TABLE (
-    medical_record_id INT,
-    consent_type VARCHAR,
-    agreed_by VARCHAR,
-    agreed_at TIMESTAMP,
-    patient_id INT
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        c.medical_record_id,
-        c.consent_type,
-        c.agreed_by,
-        c.agreed_at,
-        m.patient_id
-    FROM public.consent c
-    JOIN public.medical_record m
-        ON c.medical_record_id = m.medical_record_id
-    WHERE c.medical_record_id = p_medical_record_id
-    ORDER BY c.agreed_at;
+    OPEN v_out FOR
+        SELECT
+            c.medical_record_id,
+            c.consent_type,
+            c.agreed_by,
+            c.agreed_at,
+			m.patient_id
+        FROM public.consent c
+        JOIN public.medical_record m
+            ON c.medical_record_id = m.medical_record_id
+        WHERE c.medical_record_id = p_medical_record_id
+        ORDER BY c.agreed_at;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_record_consents(36);
+SELECT get_record_consents(36);
+FETCH ALL FROM v_out;
 */
 
--- get_patient_profile
+--get_patient_profile
+
 CREATE OR REPLACE FUNCTION get_patient_profile(p_id INT)
-RETURNS TABLE (
-    patient_id INT,
-    full_name VARCHAR,
-    identity_number VARCHAR,
-    date_of_birth DATE,
-    contact_phone VARCHAR,
-    contact_email VARCHAR,
-    emergency_contact_name VARCHAR,
-    emergency_contact_phone VARCHAR,
-    current_address TEXT,
-    current_location GEOMETRY(Point, 4326)
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        p.patient_id,
-        p.full_name,
-        p.identity_number,
-        p.date_of_birth,
-        p.contact_phone,
-        p.contact_email,
-        p.emergency_contact_name,
-        p.emergency_contact_phone,
-        p.current_address,
-        p.current_location
-    FROM public.patient p
-    WHERE p.patient_id = p_id;
+    OPEN v_out FOR
+        SELECT
+            patient_id,
+            full_name,
+            identity_number,
+            date_of_birth,
+            contact_phone,
+            contact_email,
+            emergency_contact_name,
+            emergency_contact_phone,
+            current_address,
+            current_location
+        FROM public.patient
+        WHERE patient_id = p_id;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
+
 /*
-SELECT * FROM get_patient_profile(36);
+SELECT get_patient_profile(36);
+FETCH ALL FROM v_out;
 */
 
--- update_patient_profile
+--update_patient_profile
 CREATE OR REPLACE FUNCTION update_patient_profile(
     p_id INT,
     p_phone VARCHAR,
@@ -502,37 +469,37 @@ BEGIN
     RETURN TRUE;
 END;
 $$ LANGUAGE plpgsql;
+
 /*
 SELECT update_patient_profile(36,'1232','123','123','0101000020E6100000753C66A032465E40DECB7D7214B83840');
 */
 
--- get_emergency_locations
+--get_emergency_locations
 CREATE OR REPLACE FUNCTION get_emergency_locations(p_id INT)
-RETURNS TABLE (
-    patient_id INT,
-    location_no INT,
-    location GEOMETRY(Point, 4326),
-    longitude DOUBLE PRECISION,
-    latitude DOUBLE PRECISION
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        el.patient_id,
-        el.location_no,
-        el.location,
-        ST_X(el.location) AS longitude,
-        ST_Y(el.location) AS latitude
-    FROM public.emergency_location el
-    WHERE el.patient_id = p_id
-    ORDER BY el.location_no;
+    OPEN v_out FOR
+        SELECT
+            patient_id,
+            location_no,
+            location,
+            ST_X(location) AS longitude,
+            ST_Y(location) AS latitude
+        FROM public.emergency_location
+        WHERE patient_id = p_id
+        ORDER BY location_no;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_emergency_locations(1);
+SELECT get_emergency_locations(1);
+FETCH ALL FROM v_out;
 */
 
--- save_emergency_location
+--save_emergency_location
 CREATE OR REPLACE FUNCTION save_emergency_location(
     p_id INT,
     p_location_no INT,
@@ -573,7 +540,7 @@ SELECT save_emergency_location(
 );
 */
 
--- delete_emergency_location
+--delete_emergency_location
 CREATE OR REPLACE FUNCTION delete_emergency_location(
     p_id INT,
     p_location_no INT
@@ -592,94 +559,86 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- ============================================================================
--- Doctor Features
--- ============================================================================
-
--- get_doctor_appointments (fixed operator =< to <=)
+--Doctor Features
 CREATE OR REPLACE FUNCTION get_doctor_appointments(
-    p_doctorid INT,
+	p_doctorid int,
     p_start TIMESTAMP,
     p_end TIMESTAMP,
-    p_status VARCHAR DEFAULT NULL::VARCHAR
+	p_status varchar default null::varchar
 )
-RETURNS TABLE (
-    appointment_id INT,
-    patient_id INT,
-    patient_name VARCHAR,
-    scheduled_start TIMESTAMP,
-    scheduled_end TIMESTAMP,
-    priority INT,
-    patrol_car_id INT,
-    doctor_id INT
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        a.appointment_id,
-        a.patient_id,
-        p.full_name AS patient_name,
-        a.scheduled_start,
-        a.scheduled_end,
-        a.priority,
-        a.patrol_car_id,
-        a.doctor_id
-    FROM public.appointment a
-    JOIN public.patient p
-        ON a.patient_id = p.patient_id
-    WHERE a.doctor_id = p_doctorid
-      AND a.scheduled_start <= p_end
-      AND a.scheduled_end >= p_start
-      AND (a.status = p_status OR COALESCE(p_status, '') = '')
-    ORDER BY a.scheduled_start;
+    OPEN v_out FOR
+        SELECT
+            a.appointment_id,
+            a.patient_id,
+            p.full_name AS patient_name,
+            a.scheduled_start,
+            a.scheduled_end,
+            a.priority,
+            a.patrol_car_id,
+			a.doctor_id
+        FROM public.appointment a
+        JOIN public.patient p
+            ON a.patient_id = p.patient_id
+        WHERE a.doctor_id = p_doctorid
+          AND a.scheduled_start =< p_end
+          AND a.scheduled_end >= p_start
+		  and (a.status = p_status or coalesce(p_status,'') = '')
+        ORDER BY a.scheduled_start;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_doctor_appointments(
-    32,
+SELECT get_doctor_appointments(
+	32,
     '2026-01-01 00:00:00',
     '2026-12-31 23:59:59'
 );
+FETCH ALL FROM v_out;
 */
-
--- get_doctor_patients
-CREATE OR REPLACE FUNCTION get_doctor_patients(p_doctorid INT)
-RETURNS TABLE (
-    patient_id INT,
-    full_name VARCHAR,
-    date_of_birth DATE,
-    contact_phone VARCHAR,
-    contact_email VARCHAR
-) AS $$
+---get_doctor_patients
+CREATE OR REPLACE FUNCTION get_doctor_patients(p_doctorid int)
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        p.patient_id,
-        p.full_name,
-        p.date_of_birth,
-        p.contact_phone,
-        p.contact_email
-    FROM public.patient p
-    WHERE EXISTS (
-        SELECT 1
-        FROM public.appointment a
-        WHERE a.patient_id = p.patient_id
-          AND a.doctor_id = p_doctorid
-    )
-    OR EXISTS (
-        SELECT 1
-        FROM public.medical_record m
-        WHERE m.patient_id = p.patient_id
-          AND m.doctor_id = p_doctorid
-    )
-    ORDER BY p.full_name;
+    OPEN v_out FOR
+        SELECT
+            p.patient_id,
+            p.full_name,
+            p.date_of_birth,
+            p.contact_phone,
+            p.contact_email
+        FROM public.patient p
+        WHERE EXISTS (
+            SELECT 1
+            FROM public.appointment a
+            WHERE a.patient_id = p.patient_id
+              AND a.doctor_id = p_doctorid
+        )
+        OR EXISTS (
+            SELECT 1
+            FROM public.medical_record m
+            WHERE m.patient_id = p.patient_id
+              AND m.doctor_id = p_doctorid
+        )
+        ORDER BY p.full_name;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_doctor_patients(32);
+SELECT get_doctor_patients(
+	32
+);
+FETCH ALL FROM v_out;
 */
 
--- add_patient_condition
+--add_patient_condition
 CREATE OR REPLACE FUNCTION add_patient_condition(
     p_patient_id INT,
     p_disease_id INT
@@ -700,10 +659,12 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT add_patient_condition(1, 2);
+SELECT add_patient_condition(
+	1,2
+);
 */
 
--- create_patient_treatment
+--create_patient_treatment
 CREATE OR REPLACE FUNCTION create_patient_treatment(
     p_patient_id INT,
     p_treatment_name VARCHAR,
@@ -729,10 +690,12 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT create_patient_treatment(11111, 'abc', true);
+SELECT create_patient_treatment(
+	11111,'abc',true
+);
 */
 
--- update_patient_treatment
+--update_patient_treatment
 CREATE OR REPLACE FUNCTION update_patient_treatment(
     p_treatment_id INT,
     p_treatment_name VARCHAR,
@@ -743,7 +706,8 @@ BEGIN
     UPDATE public.treatment t
     SET treatment_name = p_treatment_name,
         is_ongoing = p_is_ongoing
-    WHERE t.treatment_id = p_treatment_id;
+    WHERE t.treatment_id = p_treatment_id
+;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Treatment does not exist or doctor is not authorized';
@@ -753,12 +717,14 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT update_patient_treatment(482, 'abcd', false);
+SELECT update_patient_treatment(
+	482,'abcd',false
+);
 */
 
--- create_medical_record
+--create_medical_record
 CREATE OR REPLACE FUNCTION create_medical_record(
-    p_doctor_id INT,
+	p_doctor_id int,
     p_appointment_id INT,
     p_symptoms TEXT,
     p_diagnosis TEXT,
@@ -774,6 +740,7 @@ DECLARE
     v_doctor_id INTEGER;
     v_medical_record_id INTEGER;
 BEGIN
+
     -- Check appointment and doctor ownership
     SELECT patient_id
     INTO v_patient_id
@@ -816,7 +783,7 @@ END;
 $$ LANGUAGE plpgsql;
 /*
 SELECT create_medical_record(
-    1,
+	1,
     1,
     'Patient has a headache and fever',
     'Common cold',
@@ -828,9 +795,9 @@ SELECT create_medical_record(
 );
 */
 
--- update_medical_record
+--update_medical_record
 CREATE OR REPLACE FUNCTION update_medical_record(
-    p_doctor_id INT,
+	p_doctor_id int,
     p_medical_record_id INT,
     p_symptoms TEXT,
     p_diagnosis TEXT,
@@ -865,7 +832,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- add_record_evidence
+--add_record_evidence
 CREATE OR REPLACE FUNCTION add_record_evidence(
     p_medical_record_id INT,
     p_evidence_type VARCHAR,
@@ -923,115 +890,109 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- get_record_evidence (full view using public.evidence)
+--get_record_evidence
 CREATE OR REPLACE FUNCTION get_record_evidence(
     p_medical_record_id INT
 )
-RETURNS TABLE (
-    medical_record_id INT,
-    evidence_no INT,
-    evidence_type VARCHAR,
-    file_path TEXT,
-    file_size BIGINT,
-    file_hash CHAR(64),
-    recorded_at TIMESTAMP,
-    stored_at TIMESTAMP,
-    retention_end_date DATE
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        e.medical_record_id,
-        e.evidence_no,
-        e.evidence_type,
-        e.file_path,
-        e.file_size,
-        e.file_hash,
-        e.recorded_at,
-        e.stored_at,
-        e.retention_end_date
-    FROM public.evidence e
-    WHERE e.medical_record_id = p_medical_record_id
-    ORDER BY e.evidence_no;
+    OPEN v_out FOR
+        SELECT
+            medical_record_id,
+            evidence_no,
+            evidence_type,
+            file_path,
+            file_size,
+            file_hash,
+            recorded_at,
+            stored_at,
+            retention_end_date
+        FROM public.evidence
+        WHERE medical_record_id = p_medical_record_id
+        ORDER BY evidence_no;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_record_evidence(3);
+SELECT get_record_evidence(3);
+fetch all in v_out;
 */
 
--- get_doctor_practice
-CREATE OR REPLACE FUNCTION get_doctor_practice(p_doctor_id INT)
-RETURNS TABLE (
-    doctor_id INT,
-    doctor_name VARCHAR,
-    specialty VARCHAR,
-    clinic_id INT,
-    clinic_address TEXT,
-    clinic_location GEOMETRY(Point, 4326),
-    area_id INT,
-    geographical_area GEOMETRY
-) AS $$
+--get_doctor_practice
+CREATE OR REPLACE FUNCTION get_doctor_practice(p_doctor_id int)
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        d.doctor_id,
-        d.full_name AS doctor_name,
-        d.specialty,
-        c.clinic_id,
-        c.clinic_address,
-        c.clinic_location,
-        a.area_id,
-        a.geographical_area
-    FROM public.doctor d
-    JOIN public.clinic c
-        ON d.clinic_id = c.clinic_id
-    LEFT JOIN public.practices_in pi
-        ON d.doctor_id = pi.doctor_id
-    LEFT JOIN public.area a
-        ON pi.area_id = a.area_id
-    WHERE d.doctor_id = p_doctor_id
-    ORDER BY a.area_id;
+    OPEN v_out FOR
+        SELECT
+            d.doctor_id,
+            d.full_name AS doctor_name,
+            d.specialty,
+            c.clinic_id,
+            c.clinic_address,
+            c.clinic_location,
+            a.area_id,
+            a.geographical_area
+        FROM public.doctor d
+        JOIN public.clinic c
+            ON d.clinic_id = c.clinic_id
+        LEFT JOIN public.practices_in pi
+            ON d.doctor_id = pi.doctor_id
+        LEFT JOIN public.area a
+            ON pi.area_id = a.area_id
+        WHERE d.doctor_id = p_doctor_id
+        ORDER BY a.area_id;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_doctor_practice(3);
+SELECT get_doctor_practice(3);
+fetch all in v_out;
 */
 
--- get_doctor_availability
+--get_doctor_availability
 CREATE OR REPLACE FUNCTION get_doctor_availability(
-    p_doctor_id INT,
+	p_doctor_id int,
     p_start_date DATE DEFAULT NULL,
     p_end_date DATE DEFAULT NULL
 )
-RETURNS TABLE (
-    doctor_id INT,
-    available_day DATE,
-    start_hour TIME,
-    end_hour TIME,
-    availability_type VARCHAR
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        da.doctor_id,
-        da.available_day,
-        da.start_hour,
-        da.end_hour,
-        da.availability_type
-    FROM public.doctor_availability da
-    WHERE da.doctor_id = p_doctor_id
-      AND (p_start_date IS NULL OR da.available_day >= p_start_date)
-      AND (p_end_date IS NULL OR da.available_day <= p_end_date)
-    ORDER BY da.available_day, da.start_hour;
+    OPEN v_out FOR
+        SELECT
+            doctor_id,
+            available_day,
+            start_hour,
+            end_hour,
+            availability_type
+        FROM public.doctor_availability
+        WHERE doctor_id = p_doctor_id
+          AND (p_start_date IS NULL OR available_day >= p_start_date)
+          AND (p_end_date IS NULL OR available_day <= p_end_date)
+        ORDER BY available_day, start_hour;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_doctor_availability(3, '2026-12-01', '2026-12-31');
+SELECT get_doctor_availability(
+3,
+    '2026-12-01',
+    '2026-12-31'
+);
+fetch all in v_out;
 */
 
--- save_doctor_availability
+--save_doctor_availability
 CREATE OR REPLACE FUNCTION save_doctor_availability(
-    p_doctor_id INT,
+	p_doctor_id int,
     p_available_day DATE,
     p_start_hour TIME,
     p_end_hour TIME,
@@ -1039,6 +1000,7 @@ CREATE OR REPLACE FUNCTION save_doctor_availability(
 )
 RETURNS BOOLEAN AS $$
 BEGIN
+
     IF p_end_hour <= p_start_hour THEN
         RAISE EXCEPTION 'End hour must be greater than start hour';
     END IF;
@@ -1069,15 +1031,18 @@ BEGIN
     RETURN TRUE;
 END;
 $$ LANGUAGE plpgsql;
+
 /*
-SELECT save_doctor_availability(3, '2026-12-10', '09:00:00', '12:00:00', 'consultation');
+SELECT save_doctor_availability(
+3,
+    '2026-12-10',
+    '09:00:00',
+    '12:00:00',
+    'consultation'
+);
 */
 
--- ============================================================================
--- Dispatch & Patrol Car Features
--- ============================================================================
-
--- get_appointments
+--get_appointments
 CREATE OR REPLACE FUNCTION get_appointments(
     p_start TIMESTAMP DEFAULT NULL,
     p_end TIMESTAMP DEFAULT NULL,
@@ -1085,92 +1050,91 @@ CREATE OR REPLACE FUNCTION get_appointments(
     p_doctor_id INT DEFAULT NULL,
     p_patrol_car_id INT DEFAULT NULL,
     p_area_id INT DEFAULT NULL,
-    p_status VARCHAR DEFAULT NULL::VARCHAR
+	p_status varchar DEFAULT NULL::Varchar
 )
-RETURNS TABLE (
-    appointment_id INT,
-    patient_id INT,
-    patient_name VARCHAR,
-    doctor_id INT,
-    doctor_name VARCHAR,
-    patrol_car_id INT,
-    scheduled_start TIMESTAMP,
-    scheduled_end TIMESTAMP,
-    priority INT
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        a.appointment_id,
-        a.patient_id,
-        p.full_name AS patient_name,
-        a.doctor_id,
-        d.full_name AS doctor_name,
-        a.patrol_car_id,
-        a.scheduled_start,
-        a.scheduled_end,
-        a.priority
-    FROM public.appointment a
-    JOIN public.patient p
-        ON a.patient_id = p.patient_id
-    JOIN public.doctor d
-        ON a.doctor_id = d.doctor_id
-    WHERE
-        (p_start IS NULL OR a.scheduled_start < p_end)
-        AND (p_end IS NULL OR a.scheduled_end > p_start)
-        AND (p_patient_id IS NULL OR a.patient_id = p_patient_id)
-        AND (p_doctor_id IS NULL OR a.doctor_id = p_doctor_id)
-        AND (p_patrol_car_id IS NULL OR a.patrol_car_id = p_patrol_car_id)
-        AND (COALESCE(p_status, '') = '' OR a.status = p_status)
-        AND (
-            p_area_id IS NULL
-            OR EXISTS (
-                SELECT 1
-                FROM public.covers c
-                WHERE c.patrol_car_id = a.patrol_car_id
-                  AND c.operation_day = a.scheduled_start::DATE
-                  AND c.area_id = p_area_id
-                  AND a.scheduled_start::TIME >= c.start_hour
-                  AND a.scheduled_end::TIME <= c.end_hour
+    OPEN v_out FOR
+        SELECT
+            a.appointment_id,
+            a.patient_id,
+            p.full_name AS patient_name,
+            a.doctor_id,
+            d.full_name AS doctor_name,
+            a.patrol_car_id,
+            a.scheduled_start,
+            a.scheduled_end,
+            a.priority
+        FROM public.appointment a
+        JOIN public.patient p
+            ON a.patient_id = p.patient_id
+        JOIN public.doctor d
+            ON a.doctor_id = d.doctor_id
+        WHERE
+            (p_start IS NULL OR a.scheduled_start < p_end)
+            AND (p_end IS NULL OR a.scheduled_end > p_start)
+            AND (p_patient_id IS NULL OR a.patient_id = p_patient_id)
+            AND (p_doctor_id IS NULL OR a.doctor_id = p_doctor_id)
+            AND (p_patrol_car_id IS NULL OR a.patrol_car_id = p_patrol_car_id)
+			and (coalesce(p_status,'') = '' or a.status = p_status)
+            AND (
+                p_area_id IS NULL
+                OR EXISTS (
+                    SELECT 1
+                    FROM public.covers c
+                    WHERE c.patrol_car_id = a.patrol_car_id
+                      AND c.operation_day = a.scheduled_start::DATE
+                      AND c.area_id = p_area_id
+                      AND a.scheduled_start::TIME >= c.start_hour
+                      AND a.scheduled_end::TIME <= c.end_hour
+                )
             )
-        )
-    ORDER BY a.scheduled_start;
+        ORDER BY a.scheduled_start;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_appointments('2026-12-01 00:00:00', '2026-12-31 23:59:59');
+SELECT get_appointments(
+    '2026-12-01 00:00:00',
+    '2026-12-31 23:59:59'
+);
+fetch all in v_out;
 */
 
--- get_patrol_car_status
+--get_patrol_car_status
+
 CREATE OR REPLACE FUNCTION get_patrol_car_status(
     p_patrol_car_id INT DEFAULT NULL
 )
-RETURNS TABLE (
-    patrol_car_id INT,
-    is_available BOOLEAN,
-    current_location GEOMETRY(Point, 4326),
-    longitude DOUBLE PRECISION,
-    latitude DOUBLE PRECISION
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        pc.patrol_car_id,
-        pc.is_available,
-        pc.current_location,
-        ST_X(pc.current_location) AS longitude,
-        ST_Y(pc.current_location) AS latitude
-    FROM public.patrol_car pc
-    WHERE p_patrol_car_id IS NULL
-       OR pc.patrol_car_id = p_patrol_car_id
-    ORDER BY pc.patrol_car_id;
+    OPEN v_out FOR
+        SELECT
+            patrol_car_id,
+            is_available,
+            current_location,
+            ST_X(current_location) AS longitude,
+            ST_Y(current_location) AS latitude
+        FROM public.patrol_car
+        WHERE p_patrol_car_id IS NULL
+           OR patrol_car_id = p_patrol_car_id
+        ORDER BY patrol_car_id;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_patrol_car_status(1);
+SELECT get_patrol_car_status(1
+);
+fetch all in v_out;
 */
 
--- update_patrol_car_status
+--update_patrol_car_status
 CREATE OR REPLACE FUNCTION update_patrol_car_status(
     p_patrol_car_id INT,
     p_is_available BOOLEAN,
@@ -1198,33 +1162,33 @@ SELECT update_patrol_car_status(
 );
 */
 
--- get_patrol_car_crew
+--get_patrol_car_crew
 CREATE OR REPLACE FUNCTION get_patrol_car_crew(
     p_patrol_car_id INT
 )
-RETURNS TABLE (
-    crew_member_id INT,
-    full_name VARCHAR,
-    is_available BOOLEAN,
-    patrol_car_id INT
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        cm.crew_member_id,
-        cm.full_name,
-        cm.is_available,
-        cm.patrol_car_id
-    FROM public.crew_member cm
-    WHERE cm.patrol_car_id = p_patrol_car_id
-    ORDER BY cm.crew_member_id;
+    OPEN v_out FOR
+        SELECT
+            crew_member_id,
+            full_name,
+            is_available,
+            patrol_car_id
+        FROM public.crew_member
+        WHERE patrol_car_id = p_patrol_car_id
+        ORDER BY crew_member_id;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_patrol_car_crew(1);
+SELECT get_patrol_car_crew(1);
+fetch all in v_out;
 */
 
--- update_crew_availability
+--update_crew_availability
 CREATE OR REPLACE FUNCTION update_crew_availability(
     p_crew_member_id INT,
     p_is_available BOOLEAN
@@ -1243,35 +1207,37 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- get_patrol_car_equipment
+
+--get_patrol_car_equipment
+
 CREATE OR REPLACE FUNCTION get_patrol_car_equipment(
     p_patrol_car_id INT
 )
-RETURNS TABLE (
-    equipment_id INT,
-    equipment_name VARCHAR,
-    equipment_type VARCHAR,
-    is_available BOOLEAN
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        e.equipment_id,
-        e.equipment_name,
-        e.equipment_type,
-        ew.is_available
-    FROM public.equipped_with ew
-    JOIN public.equipment e
-        ON ew.equipment_id = e.equipment_id
-    WHERE ew.patrol_car_id = p_patrol_car_id
-    ORDER BY e.equipment_id;
+    OPEN v_out FOR
+        SELECT
+            e.equipment_id,
+            e.equipment_name,
+            e.equipment_type,
+            ew.is_available
+        FROM public.equipped_with ew
+        JOIN public.equipment e
+            ON ew.equipment_id = e.equipment_id
+        WHERE ew.patrol_car_id = p_patrol_car_id
+        ORDER BY e.equipment_id;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_patrol_car_equipment(1);
+SELECT get_patrol_car_equipment(1);
+fetch all in v_out;
 */
 
--- update_equipment_status
+--update_equipment_status
 CREATE OR REPLACE FUNCTION update_equipment_status(
     p_patrol_car_id INT,
     p_equipment_id INT,
@@ -1292,35 +1258,37 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- get_patrol_car_schedule
+
+--get_patrol_car_schedule
 CREATE OR REPLACE FUNCTION get_patrol_car_schedule(
     p_patrol_car_id INT,
     p_start_date DATE DEFAULT NULL,
     p_end_date DATE DEFAULT NULL
 )
-RETURNS TABLE (
-    patrol_car_id INT,
-    operation_day DATE,
-    hours_available NUMERIC(4,1)
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        os.patrol_car_id,
-        os.operation_day,
-        os.hours_available
-    FROM public.operating_schedule os
-    WHERE os.patrol_car_id = p_patrol_car_id
-      AND (p_start_date IS NULL OR os.operation_day >= p_start_date)
-      AND (p_end_date IS NULL OR os.operation_day <= p_end_date)
-    ORDER BY os.operation_day;
+    OPEN v_out FOR
+        SELECT
+            patrol_car_id,
+            operation_day,
+            hours_available
+        FROM public.operating_schedule
+        WHERE patrol_car_id = p_patrol_car_id
+          AND (p_start_date IS NULL OR operation_day >= p_start_date)
+          AND (p_end_date IS NULL OR operation_day <= p_end_date)
+        ORDER BY operation_day;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_patrol_car_schedule(1);
+SELECT get_patrol_car_schedule(1);
+fetch all in v_out;
 */
 
--- save_patrol_car_schedule
+--save_patrol_car_schedule
 CREATE OR REPLACE FUNCTION save_patrol_car_schedule(
     p_patrol_car_id INT,
     p_operation_day DATE,
@@ -1346,44 +1314,43 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- get_patrol_car_coverage
+
+--get_patrol_car_coverage
 CREATE OR REPLACE FUNCTION get_patrol_car_coverage(
     p_patrol_car_id INT,
     p_operation_day DATE DEFAULT NULL
 )
-RETURNS TABLE (
-    patrol_car_id INT,
-    operation_day DATE,
-    area_id INT,
-    start_hour TIME,
-    end_hour TIME,
-    geographical_area GEOMETRY
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        c.patrol_car_id,
-        c.operation_day,
-        c.area_id,
-        c.start_hour,
-        c.end_hour,
-        a.geographical_area
-    FROM public.covers c
-    JOIN public.area a
-        ON c.area_id = a.area_id
-    WHERE c.patrol_car_id = p_patrol_car_id
-      AND (
-          p_operation_day IS NULL
-          OR c.operation_day = p_operation_day
-      )
-    ORDER BY c.operation_day, c.start_hour;
+    OPEN v_out FOR
+        SELECT
+            c.patrol_car_id,
+            c.operation_day,
+            c.area_id,
+            c.start_hour,
+            c.end_hour,
+            a.geographical_area
+        FROM public.covers c
+        JOIN public.area a
+            ON c.area_id = a.area_id
+        WHERE c.patrol_car_id = p_patrol_car_id
+          AND (
+              p_operation_day IS NULL
+              OR c.operation_day = p_operation_day
+          )
+        ORDER BY c.operation_day, c.start_hour;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_patrol_car_coverage(1);
+SELECT get_patrol_car_coverage(1);
+fetch all in v_out;
 */
 
--- save_patrol_car_coverage
+--save_patrol_car_coverage
 CREATE OR REPLACE FUNCTION save_patrol_car_coverage(
     p_patrol_car_id INT,
     p_operation_day DATE,
@@ -1424,129 +1391,129 @@ EXCEPTION
 END;
 $$ LANGUAGE plpgsql;
 
--- get_dispatch_candidates
+--get_dispatch_candidates
 CREATE OR REPLACE FUNCTION get_dispatch_candidates(
     p_operation_day DATE,
     p_area_id INT,
     p_patrol_car_id INT
 )
-RETURNS TABLE (
-    appointment_id INT,
-    patient_id INT,
-    patient_name VARCHAR,
-    current_location GEOMETRY(Point, 4326),
-    doctor_id INT,
-    doctor_name VARCHAR,
-    scheduled_start TIMESTAMP,
-    scheduled_end TIMESTAMP,
-    priority INT,
-    patrol_car_id INT
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        a.appointment_id,
-        a.patient_id,
-        p.full_name AS patient_name,
-        p.current_location,
-        a.doctor_id,
-        d.full_name AS doctor_name,
-        a.scheduled_start,
-        a.scheduled_end,
-        a.priority,
-        pc.patrol_car_id
-    FROM public.appointment a
-    JOIN public.patient p
-        ON a.patient_id = p.patient_id
-    JOIN public.doctor d
-        ON a.doctor_id = d.doctor_id
-    JOIN public.patrol_car pc
-        ON pc.patrol_car_id = p_patrol_car_id
-    JOIN public.operating_schedule os
-        ON os.patrol_car_id = pc.patrol_car_id
-       AND os.operation_day = p_operation_day
-    JOIN public.covers c
-        ON c.patrol_car_id = pc.patrol_car_id
-       AND c.operation_day = p_operation_day
-       AND c.area_id = p_area_id
-    JOIN public.area ar
-        ON ar.area_id = c.area_id
-    WHERE a.scheduled_start::DATE = p_operation_day
-      AND pc.is_available = TRUE
-      AND p.current_location IS NOT NULL
-      AND ST_Covers(
-          ar.geographical_area,
-          p.current_location
-      )
-      -- Appointment must fit within the coverage time
-      AND a.scheduled_start::TIME >= c.start_hour
-      AND a.scheduled_end::TIME <= c.end_hour
-      -- Appointment must not already be assigned to another car
-      AND (
-          a.patrol_car_id IS NULL
-          OR a.patrol_car_id = p_patrol_car_id
-      )
-      -- The selected car must not have another overlapping appointment
-      AND NOT EXISTS (
-          SELECT 1
-          FROM public.appointment other_a
-          WHERE other_a.patrol_car_id = p_patrol_car_id
-            AND other_a.appointment_id <> a.appointment_id
-            AND other_a.scheduled_start < a.scheduled_end
-            AND other_a.scheduled_end > a.scheduled_start
-      )
-    ORDER BY a.priority DESC, a.scheduled_start;
+    OPEN v_out FOR
+        SELECT
+            a.appointment_id,
+            a.patient_id,
+            p.full_name AS patient_name,
+            p.current_location,
+            a.doctor_id,
+            d.full_name AS doctor_name,
+            a.scheduled_start,
+            a.scheduled_end,
+            a.priority,
+            pc.patrol_car_id
+        FROM public.appointment a
+        JOIN public.patient p
+            ON a.patient_id = p.patient_id
+        JOIN public.doctor d
+            ON a.doctor_id = d.doctor_id
+        JOIN public.patrol_car pc
+            ON pc.patrol_car_id = p_patrol_car_id
+        JOIN public.operating_schedule os
+            ON os.patrol_car_id = pc.patrol_car_id
+           AND os.operation_day = p_operation_day
+        JOIN public.covers c
+            ON c.patrol_car_id = pc.patrol_car_id
+           AND c.operation_day = p_operation_day
+           AND c.area_id = p_area_id
+        JOIN public.area ar
+            ON ar.area_id = c.area_id
+        WHERE a.scheduled_start::DATE = p_operation_day
+          AND pc.is_available = TRUE
+          AND p.current_location IS NOT NULL
+          AND ST_Covers(
+              ar.geographical_area,
+              p.current_location
+          )
+          -- Appointment must fit within the coverage time
+          AND a.scheduled_start::TIME >= c.start_hour
+          AND a.scheduled_end::TIME <= c.end_hour
+          -- Appointment must not already be assigned to another car
+          AND (
+              a.patrol_car_id IS NULL
+              OR a.patrol_car_id = p_patrol_car_id
+          )
+          -- The selected car must not have another overlapping appointment
+          AND NOT EXISTS (
+              SELECT 1
+              FROM public.appointment other_a
+              WHERE other_a.patrol_car_id = p_patrol_car_id
+                AND other_a.appointment_id <> a.appointment_id
+                AND other_a.scheduled_start < a.scheduled_end
+                AND other_a.scheduled_end > a.scheduled_start
+          )
+        ORDER BY a.priority DESC, a.scheduled_start;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_dispatch_candidates('2026-12-10', 2, 1);
+SELECT get_dispatch_candidates(
+    '2026-12-10',
+    2,
+    1
+);
+fetch all in v_out;
 */
 
--- get_traffic_conditions
+--get_traffic_conditions
+
 CREATE OR REPLACE FUNCTION get_traffic_conditions(
     p_start TIMESTAMP DEFAULT NULL,
     p_end TIMESTAMP DEFAULT NULL,
     p_condition_type VARCHAR DEFAULT NULL
 )
-RETURNS TABLE (
-    condition_id INT,
-    condition_type VARCHAR,
-    road_section GEOMETRY(LineString, 4326),
-    travel_time INTERVAL,
-    start_time TIMESTAMP,
-    end_time TIMESTAMP
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        tc.condition_id,
-        tc.condition_type,
-        tc.road_section,
-        tc.travel_time,
-        tc.start_time,
-        tc.end_time
-    FROM public.traffic_condition tc
-    WHERE (
-        p_start IS NULL
-        OR tc.end_time IS NULL
-        OR tc.end_time > p_start
-    )
-      AND (
-        p_end IS NULL
-        OR tc.start_time < p_end
-    )
-      AND (
-        p_condition_type IS NULL
-        OR tc.condition_type = p_condition_type
-    )
-    ORDER BY tc.start_time DESC;
+    OPEN v_out FOR
+        SELECT
+            condition_id,
+            condition_type,
+            road_section,
+            travel_time,
+            start_time,
+            end_time
+        FROM public.traffic_condition
+        WHERE (
+            p_start IS NULL
+            OR end_time IS NULL
+            OR end_time > p_start
+        )
+          AND (
+            p_end IS NULL
+            OR start_time < p_end
+        )
+          AND (
+            p_condition_type IS NULL
+            OR condition_type = p_condition_type
+        )
+        ORDER BY start_time DESC;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_traffic_conditions('2026-11-01');
+SELECT get_traffic_conditions(
+    '2026-11-1'
+);
+fetch all in v_out;
 */
 
--- save_traffic_condition
+--save_traffic_condition
+
 CREATE OR REPLACE FUNCTION save_traffic_condition(
     p_condition_type VARCHAR,
     p_road_section GEOMETRY(LineString, 4326),
@@ -1607,61 +1574,54 @@ SELECT save_traffic_condition(
     ),
     INTERVAL '20 minutes',
     '2026-12-10 08:00:00',
-    NULL,
-    1
+    NULL,1
 );
 */
 
--- ============================================================================
--- Audit / Evidence Access Logs
--- ============================================================================
-
--- get_evidence_access_log
+--get_evidence_access_log
 CREATE OR REPLACE FUNCTION get_evidence_access_log(
     p_medical_record_id INT,
     p_evidence_no INT DEFAULT NULL
 )
-RETURNS TABLE (
-    medical_record_id INT,
-    log_no INT,
-    evidence_no INT,
-    access_type VARCHAR,
-    accessed_at TIMESTAMP,
-    user_id INT,
-    username VARCHAR,
-    user_role VARCHAR
-) AS $$
+RETURNS REFCURSOR AS $$
+DECLARE
+    v_out REFCURSOR := 'v_out';
 BEGIN
-    RETURN QUERY
-    SELECT
-        al.medical_record_id,
-        al.log_no,
-        al.evidence_no,
-        al.access_type,
-        al.accessed_at,
-        al.user_id,
-        u.username,
-        u.user_role
-    FROM public.access_log al
-    JOIN public.app_user u
-        ON al.user_id = u.user_id
-    WHERE al.medical_record_id = p_medical_record_id
-      AND (
-          p_evidence_no IS NULL
-          OR al.evidence_no = p_evidence_no
-      )
-    ORDER BY al.accessed_at DESC, al.log_no DESC;
+    OPEN v_out FOR
+        SELECT
+            al.medical_record_id,
+            al.log_no,
+            al.evidence_no,
+            al.access_type,
+            al.accessed_at,
+            al.user_id,
+            u.username,
+            u.user_role
+        FROM public.access_log al
+        JOIN public.app_user u
+            ON al.user_id = u.user_id
+        WHERE al.medical_record_id = p_medical_record_id
+          AND (
+              p_evidence_no IS NULL
+              OR al.evidence_no = p_evidence_no
+          )
+        ORDER BY al.accessed_at DESC, al.log_no DESC;
+
+    RETURN v_out;
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT * FROM get_evidence_access_log(1);
+SELECT get_evidence_access_log(
+    1
+);
+fetch all in v_out;
 */
 
--- log_evidence_access
+--log_evidence_access
 CREATE OR REPLACE FUNCTION log_evidence_access(
     p_medical_record_id INT,
     p_access_type VARCHAR,
-    p_user_id INTEGER,
+	p_user_id INTEGER,
     p_evidence_no INT DEFAULT NULL
 )
 RETURNS INTEGER AS $$
@@ -1689,5 +1649,11 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 /*
-SELECT log_evidence_access(1, 'viewed', 1, NULL);
+SELECT log_evidence_access(
+    1,
+    'viewed',
+	1,
+    NULL
+);
 */
+
