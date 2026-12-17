@@ -1,13 +1,11 @@
 services:
   healthcare-db:
-    build: .
+    image: adb-final-project-healthcare-db
     container_name: healthcare-db
     restart: unless-stopped
 
-    command:
-      - postgres
-      - -c
-      - shared_preload_libraries=age
+    ports:
+      - "5432:5432"
 
     environment:
       POSTGRES_USER: postgres
@@ -27,3 +25,4 @@ services:
 
 volumes:
   healthcare_data:
+    name: adb-final-project_healthcare_data
