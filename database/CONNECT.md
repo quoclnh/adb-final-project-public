@@ -86,9 +86,9 @@ The initialization script automatically executes:
 
 1. `schema/Schema.sql`
 2. All migration scripts (3 for now) in `migrations/`:
-   - `migrations/001-create-tables.sql`
-   - `migrations/002-add-constraints.sql`
-   - `migrations/003-add-indexes.sql`
+    - `migrations/001-create-tables.sql`
+    - `migrations/002-add-constraints.sql`
+    - `migrations/003-add-indexes.sql`
 3. `imports/seeds/insert-fake-data.sql`
 4. `schema/graph_sql/graph-setup.sql`
 5. `schema/graph_sql/graph-population.sql`
@@ -132,7 +132,7 @@ After creating the `.ssh` directory, move the downloaded key file into that dire
 Open Windows CMD and execute:
 
 ```cmd
-ssh -i "%USERPROFILE%\.ssh\healthcare-vm-key.key" -L 5433:127.0.0.1:5432 ubuntu@129.225.149.58
+ssh -N -o ExitOnForwardFailure=yes -i "%USERPROFILE%\.ssh\healthcare-vm-key.key" -L 5434:172.18.0.2:5432 ubuntu@129.225.149.58
 ```
 
 Keep this terminal open while using pgAdmin.
@@ -153,7 +153,7 @@ Open pgAdmin 4:
 | Field | Value |
 |---|---|
 | Host name/address | `127.0.0.1` |
-| Port | `5433` |
+| Port | `5434` |
 | Maintenance database | `healthcare_db` |
 | Username | `postgres` |
 | Password | Provided by administrator |
