@@ -6,6 +6,7 @@ import { Profile } from './Profile'
 import caseEvents from './caseEvents.json'
 import Relations from './Relations'
 import { Model } from './Model'
+import { PatientMap } from './PatientMap'
 import { useState, useEffect } from 'react'
 import {
   Activity,
@@ -17,6 +18,7 @@ import {
   Plus,
   FileText,
   LayoutDashboard,
+  MapPinned,
   UserRound,
   Check,
   Menu,
@@ -36,6 +38,10 @@ type Visit = {
   mode: string,
   car: number | null,
   patient?: string
+}
+type PatientOption = {
+  patient_id: number
+  full_name: string
 }
 type Note = {
   title: string,
@@ -81,14 +87,52 @@ export default function App() {
   const [role, R] = useState('Patient'), [page, P] = useState('Overview'), [modal, M] = useState(''), [mobile, S] = useState(false), [vis, V] = useState<Visit[]>([]), [notes, N] = useState<Note[]>([]), [ready, Q] = useState(false), [name, A] = useState('Maya Lin'), [addr, B] = useState('18 Guangfu Road, Hsinchu'), [mode, T] = useState('Clinic pickup'), [date, D] = useState(''), [time, H] = useState('09:30'), [doc, J] = useState(doctors[0]), [edit, E] = useState(0), [err, F] = useState(''), [sel, K] = useState<Note | null>(null), [filter, U] = useState('All'), [toast, Z] = useState(''), [confirm, C] = useState(0)
   const [today, setToday] = useState(''), [currentTime, setCurrentTime] = useState('')
   const [restrict, setRestrict] = useState(false)
-  const [pi, PI] = useState(0), [patientFor, PF] = useState(people[0]), [carOwner, CO] = useState('Car 12'), [weekly, W] = useState<Schedule>(defaults), [logs, LG] = useState<{
+  const [patientRecords, setPatientRecords] = useState<PatientOption[]>(people.map((full_name, i) => ({
+    patient_id: i + 1,
+    full_name,
+  }))), [patientLoadError, setPatientLoadError] = useState(false)
+  const [databasePatientVisits, setDatabasePatientVisits] = useState<{
+    patientId: number
+    visits: Visit[]
+  } | null>(null)
+  const [appointmentLoadError, setAppointmentLoadError] = useState<{
+    patientId: number
+    message: string
+  } | null>(null)
+  const [pi, PI] = useState(1), [patientFor, PF] = useState(people[0]), [carOwner, CO] = useState('Car 12'), [weekly, W] = useState<Schedule>(defaults), [logs, LG] = useState<{
     user_id: string,
     actor: string,
     action: string,
     record: string,
     at: string
   }[]>([])
-  const patients = [name, ...people.slice(1)], activePatient = patients[pi]
+  const patients = patientRecords.map(patient => patient.full_name)
+  const activePatient = patientRecords.find(patient => patient.patient_id === pi)?.full_name || patients[0] || name
+  useEffect(() => {
+    const controller = new AbortController()
+
+    fetch('/api/patients', { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error('Patient API returned an error')
+        return response.json() as Promise<PatientOption[]>
+      })
+      .then(rows => {
+        if (!rows.length) throw new Error('No patients were returned')
+        const sortedRows = [...rows].sort((a, b) => a.patient_id - b.patient_id)
+        setPatientRecords(sortedRows)
+        PI(current => sortedRows.some(patient => patient.patient_id === current) ? current : sortedRows[0].patient_id)
+        PF(current => sortedRows.some(patient => patient.full_name === current) ? current : sortedRows[0].full_name)
+        setPatientLoadError(false)
+      })
+      .catch(error => {
+        if (error instanceof Error && error.name !== 'AbortError') {
+          console.warn('Could not load database patients; using demo patients', error)
+          setPatientLoadError(true)
+        }
+      })
+
+    return () => controller.abort()
+  }, [])
   useEffect(() => {
     try {
       W({...defaults(), ...JSON.parse(localStorage.getItem('careway:weekly') || '{}')});
@@ -103,7 +147,7 @@ export default function App() {
   }
   const audit = (record: string, action: string) => {
     const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? physician : role === 'Admin' ? 'Nora Chen' : role;
-    const user_id = role === 'Patient' ? 'P' + (pi + 1) : role === 'Doctor' ? 'D' + (roster.indexOf(physician) + 1) : role === 'Admin' ? '389' : 'M1';
+    const user_id = role === 'Patient' ? 'P' + pi : role === 'Doctor' ? 'D' + (roster.indexOf(physician) + 1) : role === 'Admin' ? '389' : 'M1';
     const data = [{
       actor,
       user_id,
@@ -217,6 +261,55 @@ export default function App() {
     }))
   }, [vis, notes, name, addr, ready])
   useEffect(() => {
+    if (role !== 'Patient') return
+
+    const controller = new AbortController()
+    const patientId = pi
+
+    fetch(`/api/patients/${patientId}/appointments`, { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error('Appointment API returned an error')
+        return response.json()
+      })
+      .then((rows: {
+        appointment_id: number
+        scheduled_start: string
+        scheduled_end: string
+        priority: number
+        status: string | null
+        doctor_id: number
+        doctor_name: string
+        specialty: string
+        patrol_car_id: number | null
+      }[]) => {
+        const databaseVisits: Visit[] = rows.map(row => {
+          const [day, scheduledTime] = row.scheduled_start.split(' ')
+          return {
+            id: row.appointment_id,
+            day,
+            time: scheduledTime.slice(0, 5),
+            doctor: row.doctor_name,
+            mode: row.patrol_car_id ? 'Clinic pickup' : 'Online consultation',
+            car: row.patrol_car_id,
+            patient: activePatient,
+          }
+        })
+        setDatabasePatientVisits({patientId, visits: databaseVisits})
+        setAppointmentLoadError(null)
+      })
+      .catch(error => {
+        if (error instanceof Error && error.name !== 'AbortError') {
+          console.warn('Could not load database appointments', error)
+          setAppointmentLoadError({
+            patientId,
+            message: 'Could not load appointments from the database.',
+          })
+        }
+      })
+
+    return () => controller.abort()
+  }, [role, pi, activePatient])
+  useEffect(() => {
     if (toast) {
       const t = setTimeout(() => Z(''), 3500);
       return () => clearTimeout(t)
@@ -237,7 +330,11 @@ export default function App() {
   const patientName = (v: { patient?: string }) => v.patient || name
 
   const admins = ['Nora Chen', 'Clinic coordinator']
-  const ownVisits = vis.filter(v => role === 'Doctor' ? v.doctor === physician : role === 'Patient' ? patientName(v) === activePatient : true)
+  const ownVisits = role === 'Patient'
+    ? databasePatientVisits?.patientId === pi ? databasePatientVisits.visits : []
+    : vis.filter(v => role === 'Doctor' ? v.doctor === physician : true)
+  const patientAppointmentsLoading = role === 'Patient' && databasePatientVisits?.patientId !== pi &&
+    appointmentLoadError?.patientId !== pi
   const [now, tick] = useState(0)
   useEffect(() => {
     const updateTime = (initialize = false) => {
@@ -272,7 +369,7 @@ export default function App() {
     next = ownVisits.filter(v => today && currentTime && v.day + 'T' + v.time >= today + 'T' + currentTime).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)),
     first = next[0],
     visibleNotes = notes.filter(n => role === 'Manager' ? !n.secret : role === 'Doctor' ? n.doctor === physician : role === 'Patient' && !n.secret && patientName(n) === activePatient)
-  const menus = role === 'Manager' ? ['Overview', 'Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log', 'Care directory'] : role === 'Patient' ? ['Overview', 'Appointments', 'Medical records', 'My profile', 'My health', 'Care details'] : role === 'Doctor' ? ['Overview', 'Appointments', 'Medical records', 'Clinical workspace', 'Weekly availability'] : ['Overview', 'Appointments', 'Pickup dispatch', 'Operations', 'Car schedule', 'Access log'];
+  const menus = role === 'Manager' ? ['Overview', 'Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log', 'Care directory'] : role === 'Patient' ? ['Overview', 'Appointments', 'Medical records', 'My profile', 'Patient map', 'My health', 'Care details'] : role === 'Doctor' ? ['Overview', 'Appointments', 'Medical records', 'Clinical workspace', 'Weekly availability'] : ['Overview', 'Appointments', 'Pickup dispatch', 'Operations', 'Car schedule', 'Access log'];
   const icons = [LayoutDashboard, CalendarDays, role === 'Admin' ? Route : FolderOpen, UserRound, Route, ClipboardList, ShieldCheck, FolderOpen]
   const candidateIndex = Math.max(0, patients.indexOf(patientFor)),
     candidateCar = mode === 'Clinic pickup' ? carFor(candidateIndex) : null
@@ -338,7 +435,7 @@ export default function App() {
       <div className="workspace"><span className="miniCross">✚</span> Care workspace</div>
       <label className="caption">WORKSPACE</label>
       <nav>{menus.map((m, i) => {
-        const I = icons[i];
+        const I = m === 'Patient map' ? MapPinned : icons[i];
         return <button key={m} className={page === m ? 'active' : ''} onClick={() => go(m)}><I size={18}/>{m}</button>
       })}</nav>
       <div className="sideBottom"><label htmlFor="role" className="caption">DEMO WORKSPACE</label><select id="role"
@@ -352,11 +449,17 @@ export default function App() {
                                                                                                             go('Overview')
                                                                                                           }}>{['Patient', 'Doctor', 'Admin', 'Manager'].map(r =>
         <option key={r}>{r}</option>)}</select>{role === 'Patient' &&
-          <label className='demoIdentity'>Demo patient<select value={pi} onChange={e => {
-            PI(+e.target.value);
-            M('');
-            K(null)
-          }}>{patients.map((n, i) => <option value={i} key={i}>{n}</option>)}</select></label>}{role === 'Doctor' &&
+          <label className='demoIdentity'>Demo patient<select value={pi}
+                    onChange={e => {
+                      PI(Number(e.target.value));
+                      M('');
+                      K(null)
+                    }}>
+              {patientRecords.map(patient => <option value={patient.patient_id} key={patient.patient_id}>
+                {patient.patient_id} - {patient.full_name}
+              </option>)}
+            </select></label>}{role === 'Patient' && patientLoadError &&
+          <small role="status">Database unavailable; showing demo patients.</small>}{role === 'Doctor' &&
           <label className="demoIdentity">Demo doctor<select value={physician} onChange={e => {
             chooseDoctor(e.target.value);
             M('');
@@ -384,7 +487,7 @@ export default function App() {
           <div>
             <div className="eyebrow"><i/>{role.toUpperCase()} WORKSPACE</div>
             <h1>{page === 'Overview' ? (role === 'Patient' ? 'Care overview' : role === 'Doctor' ? 'Clinical overview' : role === 'Manager' ? 'Manager overview' : 'Dispatch overview') : page}</h1>
-            <p>{page === 'Overview' ? (role === 'Patient' ? 'Your appointments, records, and care services in one place.' : role === 'Doctor' ? 'Review scheduled consultations and visit records.' : role === 'Manager' ? 'Review people and visits across the entire clinic.' : 'Coordinate clinic pickups and review the visit schedule.') : page === 'Appointments' ? 'Review and manage scheduled visits.' : page === 'Medical records' ? 'Consultation notes and visit summaries.' : page === 'People directory' ? 'Browse every patient, doctor and administrator in the demo clinic.' : page === 'Care details' ? 'Manage your treatments, account and emergency locations.' : page === 'Care directory' ? 'Review treatments, user accounts and emergency locations across patients.' : page === 'Weekly availability' ? 'Set the hours patients can book each week.' : page === 'Car schedule' ? 'Set recurring coverage hours for each district.' : page === 'Access log' ? 'Review actions by account and time.' : page === 'My health' ? 'Your conditions, treatments, visits and linked records.' : page === 'Clinical workspace' ? 'Your assigned patients, clinical encounters and practice schedule.' : page === 'Operations' ? 'Patrol crews, service areas, equipment and transport schedules.' : page === 'Database' ? 'Explore the healthcare ERD and sample data.' : page === 'My profile' ? 'Manage your patient information and pickup location.' : 'Upcoming clinic pickups in scheduled order.'}</p>
+            <p>{page === 'Overview' ? (role === 'Patient' ? 'Your appointments, records, and care services in one place.' : role === 'Doctor' ? 'Review scheduled consultations and visit records.' : role === 'Manager' ? 'Review people and visits across the entire clinic.' : 'Coordinate clinic pickups and review the visit schedule.') : page === 'Appointments' ? 'Review and manage scheduled visits.' : page === 'Medical records' ? 'Consultation notes and visit summaries.' : page === 'People directory' ? 'Browse every patient, doctor and administrator in the demo clinic.' : page === 'Care details' ? 'Manage your treatments, account and emergency locations.' : page === 'Care directory' ? 'Review treatments, user accounts and emergency locations across patients.' : page === 'Weekly availability' ? 'Set the hours patients can book each week.' : page === 'Car schedule' ? 'Set recurring coverage hours for each district.' : page === 'Access log' ? 'Review actions by account and time.' : page === 'My health' ? 'Your conditions, treatments, visits and linked records.' : page === 'Patient map' ? 'View your saved current location on OpenStreetMap.' : page === 'Clinical workspace' ? 'Your assigned patients, clinical encounters and practice schedule.' : page === 'Operations' ? 'Patrol crews, service areas, equipment and transport schedules.' : page === 'Database' ? 'Explore the healthcare ERD and sample data.' : page === 'My profile' ? 'Manage your patient information and pickup location.' : 'Upcoming clinic pickups in scheduled order.'}</p>
           </div>
           {(role !== 'Doctor' && (page === 'Overview' || page === 'Appointments')) &&
               <button className="primary" onClick={() => book()}><Plus size={17}/>Book appointment</button>}</div>
@@ -438,8 +541,10 @@ export default function App() {
           <section className="panel">
               <div className="tabs">{['All', 'Clinic pickup', 'Online consultation'].map(s => <button
                 className={s === filter ? 'chosen' : ''} onClick={() => U(s)} key={s}>{s}</button>)}</div>
-            {ownVisits.filter(v => filter === 'All' || v.mode === filter).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)).map(v => visitCard(v, role !== 'Doctor'))}{!ownVisits.some(v => filter === 'All' || v.mode === filter) &&
-              <p>No matching appointments.</p>}</section>}
+            {appointmentLoadError?.patientId === pi && <p role="alert">{appointmentLoadError.message}</p>}
+            {patientAppointmentsLoading && <p role="status">Loading appointments…</p>}
+            {ownVisits.filter(v => filter === 'All' || v.mode === filter).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)).map(v => visitCard(v, role !== 'Doctor'))}{!patientAppointmentsLoading && appointmentLoadError?.patientId !== pi &&
+              !ownVisits.some(v => filter === 'All' || v.mode === filter) && <p>No matching appointments.</p>}</section>}
         {page === 'Medical records' && <section className="panel">
             <div className="panelTitle"><h2>Visit history</h2>{role === 'Doctor' && <button onClick={() => {
               setRestrict(false);
@@ -462,22 +567,22 @@ export default function App() {
             <strong>{l.user_id} · {l.actor} · {l.action}</strong><span>{l.record} · {l.at}</span></div>) :
           <p>No recorded activity yet.</p>}</section>}
         {(['My health', 'Clinical workspace', 'Operations'].includes(page) || (page === 'Medical records' && ['Doctor', 'Patient'].includes(role))) &&
-            <Relations recordsOnly={page === 'Medical records'} key={role + physician + pi} role={role} name={name}
-                       patientId={String(pi + 1)} onAudit={audit}
+            <Relations recordsOnly={page === 'Medical records'} key={role + physician + pi} role={role} name={activePatient}
+                       patientId={String(pi)} onAudit={audit}
                        doctorId={['48', '97', '3', '4', '5'][doctors.indexOf(physician)]}/>}
         {((page === 'Care directory' && role === 'Manager') || (page === 'Care details' && role === 'Patient')) &&
-            <CareLists key={role + pi} manager={role === 'Manager'} id={String(pi + 1)} names={patients}/>}
+            <CareLists key={role + pi} manager={role === 'Manager'} id={String(pi)} names={patients}/>}
         {page === 'Database' && role === 'Manager' && <Model/>}
         {page === 'My profile' && role === 'Patient' &&
-            <Profile key={pi} patientId={String(pi + 1)} name={activePatient}
-                     address={pi === 0 ? addr : pi + ' Sample Street, Hsinchu'} onSave={(n, a) => {
-              if (pi === 0) {
+            <Profile key={pi} patientId={String(pi)} onSave={(n, a) => {
+              if (pi === 1) {
                 A(n);
                 B(a);
               }
               Z('Profile saved')
             }}/>}
-        <footer><ShieldCheck size={14}/> Synthetic patient data <i/> Careway demo</footer>
+        {page === 'Patient map' && role === 'Patient' && <PatientMap key={pi} patientId={String(pi)}/>}
+        <footer><ShieldCheck size={14}/> {role === 'Patient' && databasePatientVisits?.patientId === pi ? 'Database appointments' : 'Synthetic patient data'} <i/> Careway demo</footer>
       </div>
     </main>
     {modal && <div className="overlay">

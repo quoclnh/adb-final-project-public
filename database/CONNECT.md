@@ -85,10 +85,11 @@ Wait for the database initialization to complete successfully.
 The initialization script automatically executes:
 
 1. `schema/Schema.sql`
-2. All migration scripts (3 for now) in `migrations/`:
+2. All migration scripts (4 for now) in `migrations/`:
     - `migrations/001-create-tables.sql`
     - `migrations/002-add-constraints.sql`
     - `migrations/003-add-indexes.sql`
+    - `migrations/004-fix-spatial-coverage-function.sql`
 3. `imports/seeds/insert-fake-data.sql`
 4. `schema/graph_sql/graph-setup.sql`
 5. `schema/graph_sql/graph-population.sql`
