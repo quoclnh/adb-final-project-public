@@ -132,7 +132,7 @@ After creating the `.ssh` directory, move the downloaded key file into that dire
 Open Windows CMD and execute:
 
 ```cmd
-ssh -N -o ExitOnForwardFailure=yes -i "%USERPROFILE%\.ssh\healthcare-vm-key.key" -L 5434:172.18.0.2:5432 ubuntu@129.225.149.58
+ssh -i "%USERPROFILE%\.ssh\healthcare-vm-key.key" -L 5433:127.0.0.1:5432 ubuntu@129.225.149.58
 ```
 
 Keep this terminal open while using pgAdmin.
@@ -156,7 +156,7 @@ Open pgAdmin 4:
 | Port | `5433` |
 | Maintenance database | `healthcare_db` |
 | Username | `postgres` |
-| Password | your_local_password_here |
+| Password | Provided by administrator |
 
 4. Enable **Save password** if desired.
 5. Click **Save**.
