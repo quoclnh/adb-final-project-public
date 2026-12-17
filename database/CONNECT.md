@@ -156,7 +156,7 @@ Open pgAdmin 4:
 | Port | `5434` |
 | Maintenance database | `healthcare_db` |
 | Username | `postgres` |
-| Password | your_local_password_here |
+| Password | Provided by administrator |
 
 4. Enable **Save password** if desired.
 5. Click **Save**.
