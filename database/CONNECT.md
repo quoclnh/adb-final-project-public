@@ -153,7 +153,7 @@ Open pgAdmin 4:
 | Field | Value |
 |---|---|
 | Host name/address | `127.0.0.1` |
-| Port | `5433` |
+| Port | `5434` |
 | Maintenance database | `healthcare_db` |
 | Username | `postgres` |
 | Password | your_local_password_here |
