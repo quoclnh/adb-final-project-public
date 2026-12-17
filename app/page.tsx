@@ -533,38 +533,8 @@ export default function App() {
         const I = m === 'Patient map' ? MapPinned : icons[i];
         return <button key={m} className={page === m ? 'active' : ''} onClick={() => go(m)}><I size={18}/>{m}</button>
       })}</nav>
-      <div className="sideBottom"><label htmlFor="role" className="caption">DEMO WORKSPACE</label>
-        <select id="role"
-                value={role}
-                onChange={e => {
-                  R(e.target.value);
-                  M('');
-                  K(null);
-                  setPeriod('All periods');
-                  setQuery('');
-                  go('Overview')
-                }}>{['Patient', 'Doctor', 'Admin', 'Manager'].map(r =>
-          <option key={r}>{r}</option>)}</select>{role === 'Patient' &&
-          <label className='demoIdentity'>Demo patient<select value={pi}
-                    onChange={e => {
-                      PI(Number(e.target.value));
-                      M('');
-                      K(null)
-                    }}>
-              {patientRecords.map(patient => <option value={patient.patient_id} key={patient.patient_id}>
-                {patient.patient_id} - {patient.full_name}
-              </option>)}
-            </select></label>}{role === 'Patient' && patientLoadError &&
-          <small role="status">Database unavailable; showing demo patients.</small>}{role === 'Doctor' &&
-                <label className="demoIdentity">Doctor<select value={doctorId ?? ''} onChange={e => {
-                  const id = Number(e.target.value)
-                  const selected = doctorRecords.find(row => row.doctor_id === id)
-                  setDoctorId(id)
-                  chooseDoctor(selected?.full_name || '')
-                  M('');
-                  K(null)
-                }}>{doctorRecords.map(row => <option key={row.doctor_id} value={row.doctor_id}>{row.full_name}</option>)}</select></label>}
-              <div className="account"><span
+      <div className="sideBottom">
+        <div className="account"><span
                 className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Care manager' : 'Nora Chen'}</strong><small>{role} account</small></span>
         </div>
       </div>
@@ -575,12 +545,44 @@ export default function App() {
         <div>
           <button className="mobileBtn" aria-label="Open menu" onClick={() => S(true)}><Menu/></button>
           <span>{role} portal</span><ChevronRight size={14}/><b>{page}</b></div>
-        <span className="date"><CalendarDays size={16}/>{today ? fmt(today, {
-          weekday: 'short',
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric'
-        }) : ''}</span></header>
+        <div className="headerControls">
+          <span className="date"><CalendarDays size={16}/>{today ? fmt(today, {
+            weekday: 'short',
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric'
+          }) : ''}</span>
+          <select aria-label="Demo workspace role"
+                  value={role}
+                  onChange={e => {
+                    R(e.target.value);
+                    M('');
+                    K(null);
+                    setPeriod('All periods');
+                    setQuery('');
+                    go('Overview')
+                  }}>{['Patient', 'Doctor', 'Admin', 'Manager'].map(r =>
+            <option key={r}>{r}</option>)}</select>{role === 'Patient' &&
+            <select aria-label="Demo patient" value={pi}
+                    onChange={e => {
+                      PI(Number(e.target.value));
+                      M('');
+                      K(null)
+                    }}>
+              {patientRecords.map(patient => <option value={patient.patient_id} key={patient.patient_id}>
+                {patient.patient_id} - {patient.full_name}
+              </option>)}
+            </select>}{role === 'Patient' && patientLoadError &&
+            <small role="status">Database unavailable; showing demo patients.</small>}{role === 'Doctor' &&
+            <select aria-label="Doctor" value={doctorId ?? ''} onChange={e => {
+              const id = Number(e.target.value)
+              const selected = doctorRecords.find(row => row.doctor_id === id)
+              setDoctorId(id)
+              chooseDoctor(selected?.full_name || '')
+              M('');
+              K(null)
+            }}>{doctorRecords.map(row => <option key={row.doctor_id} value={row.doctor_id}>{row.full_name}</option>)}</select>}
+        </div></header>
       <div className="content">
         <div className="heading">
           <div>

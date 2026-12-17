@@ -156,14 +156,6 @@ nav button {
   gap: 7px
 }
 
-.sideBottom select {
-  background: #223f55;
-  color: white;
-  border: 1px solid #476272;
-  border-radius: 7px;
-  padding: 9px
-}
-
 .account {
   gap: 12px;
   border-top: 1px solid #41576b;
@@ -184,10 +176,6 @@ nav button {
   margin-top: 5px
 }
 
-.account small {
-  color: #b6cad7
-}
-
 main {
   margin-left: 224px
 }
@@ -206,10 +194,36 @@ header {
   color: var(--role-text)
 }
 
+.shell header .date {
+  margin-right: 24px;
+}
+
 header > div, .date {
   display: flex;
   align-items: center;
   gap: 11px
+}
+
+.headerControls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0
+}
+
+.headerControls select {
+  max-width: 140px;
+  padding: 8px;
+  border: 1px solid var(--role-button);
+  border-radius: 7px;
+  background: var(--role-button);
+  color: white
+}
+
+.headerControls [role="status"] {
+  max-width: 160px;
+  font-size: 11px
 }
 
 header span, .date, p, small {
@@ -872,9 +886,26 @@ footer i {
   header {
     padding: 0 14px
   }
+
+  .headerControls {
+    gap: 5px
+  }
 }
 
 @media (max-width: 500px) {
+  .headerControls {
+    gap: 5px
+  }
+
+  .headerControls select {
+    max-width: 105px;
+    padding: 7px 5px
+  }
+
+  .headerControls .date {
+    display: none
+  }
+
   .heading {
     flex-wrap: wrap
   }
@@ -954,17 +985,6 @@ footer i {
 .timelineRow span {
   color: #526b78;
   font-size: 14px
-}
-
-.demoIdentity {
-  color: white;
-  font-size: 13px
-}
-
-.demoIdentity select {
-  display: block;
-  width: 100%;
-  margin-top: 4px
 }
 
 .profileGrid, .modelControls {
