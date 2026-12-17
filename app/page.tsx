@@ -1,929 +1,568 @@
-"use client";
-import { useState, useEffect } from "react";
+'use client'
+import { Week, defaults, slot, roster, people, carFor, district, Schedule } from './Week'
+import { Dispatch } from './Dispatch'
+import { CareLists } from './CareLists'
+import { Profile } from './Profile'
+import caseEvents from './caseEvents.json'
+import Relations from './Relations'
+import { Model } from './Model'
+import { useState, useEffect } from 'react'
 import {
   Activity,
-  ArrowRight,
-  LogOut,
-  ShieldCheck,
   CalendarDays,
-  Navigation,
-  Stethoscope,
-  FolderHeart,
-  Users,
-  Settings,
-  MapPin,
-  Car,
-  KeyRound,
-} from "lucide-react";
-import spatial from "@/lib/spatial.json";
-import defaults from "@/lib/defaults.json";
-import "./portal.css";
-const nav: any = {
-  Visits: [
-    CalendarDays,
-    "pdam",
-    "Appointments",
-    "appointments",
-    "",
-    "Assign pickup car",
-    "assign",
-    "appointment_id car",
-    "Schedule & priority",
-    "status",
-    "appointment_id priority status",
-    "Cancel visit",
-    "cancel",
-    "appointment_id",
-  ],
-  Booking: [
-    CalendarDays,
-    "pam",
-    "Find available times",
-    "slots",
-    "patient_id doctor_id day mode",
-    "Change time",
-    "retime",
-    "appointment_id day mode",
-    "Find alternatives",
-    "alternatives",
-    "appointment_id day mode",
-  ],
-  Consent: [
-    ShieldCheck,
-    "p",
-    "Consent before a visit",
-    "consent",
-    "appointment_id kind agree",
-    "Consent to recording for a released record",
-    "agreeRecord",
-    "medical_record_id agree",
-  ],
-  Patients: [Users, "dam", "Directory", "directory", ""],
-  Profile: [
-    Users,
-    "pdm",
-    "Patient details",
-    "profile",
-    "patient_id",
-    "Edit contact details",
-    "editProfile",
-    "phone email address contact emergency lon lat",
-    "Save emergency point",
-    "location",
-    "location_no lon lat",
-    "Remove emergency point",
-    "removeLocation",
-    "location_no",
-    "Add condition",
-    "condition",
-    "patient_id disease_id",
-    "Start treatment",
-    "treatment",
-    "patient_id treatment",
-    "Update treatment",
-    "changeTreatment",
-    "patient_id treatment_id treatment ongoing",
-  ],
-  Practice: [
-    Stethoscope,
-    "d",
-    "My schedule and clinic",
-    "practice",
-    "day until",
-    "Set weekly session",
-    "schedule",
-    "day start end kind weeks until",
-  ],
-  Records: [
-    FolderHeart,
-    "pdm",
-    "Consultation history",
-    "records",
-    "patient_id remote",
-    "Sign consultation",
-    "createRecord",
-    "appointment_id verified symptoms diagnosis provided secret reason",
-    "Update record",
-    "editRecord",
-    "medical_record_id symptoms diagnosis provided",
-    "Release diagnosis",
-    "release",
-    "medical_record_id",
-  ],
-  Evidence: [
-    ShieldCheck,
-    "pdm",
-    "Download verified file",
-    "download",
-    "medical_record_id evidence_no",
-    "Verify integrity",
-    "verify",
-    "medical_record_id evidence_no file",
-    "Upload evidence",
-    "upload",
-    "medical_record_id recorded file",
-  ],
-  Audit: [
-    ShieldCheck,
-    "dm",
-    "Review access history",
-    "audit",
-    "medical_record_id",
-  ],
-  Fleet: [
-    Car,
-    "am",
-    "Car details",
-    "fleet",
-    "car",
-    "Update car",
-    "vehicle",
-    "car available lon lat",
-    "Crew availability",
-    "crew",
-    "car crew_member_id available",
-    "Equipment availability",
-    "equipment",
-    "car equipment_id available",
-    "Operating hours",
-    "hours",
-    "car day hours weeks",
-    "Area coverage",
-    "coverage",
-    "car day area_id start end weeks",
-  ],
-  Traffic: [
-    Navigation,
-    "am",
-    "Traffic conditions",
-    "traffic",
-    "",
-    "Record an incident",
-    "incident",
-    "condition_type road_section minutes from_time to_time",
-  ],
-  Trips: [
-    Navigation,
-    "am",
-    "Find pickup groups",
-    "groups",
-    "day",
-    "Plan pickups",
-    "plan",
-    "day area_id clinic_id car departure seats speed",
-    "Saved routes",
-    "plans",
-    "car",
-  ],
-  Spatial: [MapPin, "am", "Spatial queries", "spatial", ""],
-  Accounts: [
-    Users,
-    "m",
-    "Account directory",
-    "accounts",
-    "",
-    "Classroom sign-in code",
-    "classCode",
-    "user_id",
-    "Enable or disable account",
-    "toggle",
-    "user_id",
-  ],
-  Settings: [Settings, "pdam", "Change password", "password", "password"],
-};
-const permission: any = {
-  assign: "am",
-  status: "dam",
-  cancel: "pam",
-  editProfile: "p",
-  location: "p",
-  removeLocation: "p",
-  condition: "d",
-  treatment: "d",
-  changeTreatment: "d",
-  createRecord: "d",
-  release: "d",
-  editRecord: "d",
-  verify: "dm",
-  upload: "d",
-};
-const initial: any = {
-  ...defaults,
-  appointment_id: 516,
-  car: 26,
-  departure: "00:00",
-  speed: 35,
-  seats: 8,
-  until: "2026-12-31",
-  start: "09:00",
-  end: "12:00",
-  medical_record_id: "",
-  location_no: 1,
-  evidence_no: 1,
-  priority: 1,
-  hours: 8,
-  minutes: 15,
-  road_section: "LINESTRING(120.997 24.795,121.000 24.795)",
-  mode: "Online",
-  weeks: 1,
-  available: "true",
-  ongoing: "true",
-  status: "Scheduled",
-  condition_type: "heavy traffic",
-  name: Object.keys(spatial)[0],
-  remote: "no",
-  secret: "no",
-};
-const tips: any = {
-  Visits:
-    "Select an appointment row to reuse its ID. Dates are shown in Taiwan time.",
-  Booking:
-    "Pick a free half hour or use an existing appointment ID to search for another doctor with the same specialty and practice area. Replacing a visit cancels the original and requires fresh consent.",
-  Consent:
-    "Give diagnosis consent before consultation. Recording is optional and separate. Confirm only if you agree to the selected use.",
-  Records:
-    "Choose a row to reuse its ID. Secret visits and their attachments are visible only to the treating doctor.",
-  Evidence:
-    "Use the record ID and evidence number from Records. Files from the original dataset may have metadata only.",
-  Trips:
-    "Group by date, area and clinic. Estimates use straight lines, assumed speed and traffic at departure. Check vehicle assignments and schedules before dispatch.",
-  Profile:
-    "Select a row to reuse its ID. Locations use longitude, then latitude (WGS 84).",
-  Practice:
-    "Repeats are saved as dated sessions. Use the same start time to update a session.",
-  Spatial:
-    "Run any of the 29 PostGIS queries. Distances are in metres. Empty optional filters are ignored.",
-  Fleet:
-    "Save operating hours before assigning coverage. Weekly repeats create dated entries.",
-  Audit: "Leave the record ID empty for all authorized records.",
-  Patients: "Select a patient to use their ID in other tabs.",
-  Settings:
-    "Changing your password replaces the classroom code for this account.",
-};
-const human = (s: string) =>
-  s
-    .replaceAll("_", " ")
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/^./, (m) => m.toUpperCase());
-async function api(action: string, data: any = {}) {
-  const res = await fetch("/api/care", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...data, action }),
-  });
-  const body = await res.json();
-  if (!res.ok) throw Error(body.error);
-  return body;
+  CalendarPlus,
+  Video,
+  CarFront,
+  ChevronRight,
+  Plus,
+  FileText,
+  LayoutDashboard,
+  UserRound,
+  Check,
+  Menu,
+  X,
+  ClipboardList,
+  HeartPulse,
+  FolderOpen,
+  ShieldCheck,
+  Route,
+} from 'lucide-react'
+
+type Visit = {
+  id: number,
+  day: string,
+  time: string,
+  doctor: string,
+  mode: string,
+  car: number | null,
+  patient?: string
 }
-function PathView({ rows }: { rows: any[] }) {
-  const points = rows.flatMap(
-    (r) =>
-      r.path
-        ?.match(/-?[\d.]+ -?[\d.]+/g)
-        ?.map((s: string) => s.split(" ").map(Number)) || [],
-  );
-  if (!points.length) return null;
-  const scale = (n: number, i: number) => {
-    const vals = points.map((v) => v[i]);
-    return (
-      (n - Math.min(...vals)) / (Math.max(...vals) - Math.min(...vals) || 1)
-    );
-  };
-  const line = points.map(([x, y]) => [
-    30 + scale(x, 0) * 540,
-    210 - scale(y, 1) * 180,
-  ]);
-  return (
-    <svg
-      viewBox="0 0 600 240"
-      role="img"
-      aria-label="Pickup order diagram"
-      className="cw-path"
-    >
-      <polyline
-        points={line.join(" ")}
-        fill="none"
-        stroke="#098574"
-        strokeWidth="3"
-      />
-      {line.map(([x, y], i) =>
-        i > 0 && i % 2 === 0 ? null : (
-          <g key={i}>
-            <circle cx={x} cy={y} r="13" fill="#14394b" />
-            <text
-              x={x}
-              y={y + 4}
-              fill="white"
-              fontSize="11"
-              textAnchor="middle"
-            >
-              {i === 0 ? "Car" : i === line.length - 1 ? "End" : (i + 1) / 2}
-            </text>
-          </g>
-        ),
-      )}
-    </svg>
-  );
+type Note = {
+  title: string,
+  day: string,
+  doctor: string,
+  body: string,
+  reason?: string,
+  symptoms?: string,
+  secret?: boolean,
+  patient?: string
 }
-function Grid({ name, rows, choose, book }: any) {
-  const [filter, F] = useState(""),
-    [page, P] = useState(0);
-  const cols = Object.keys(rows[0] || {}),
-    shown = rows.filter((r: any) =>
-      JSON.stringify(r).toLowerCase().includes(filter.toLowerCase()),
-    );
-  return (
-    <section className="cw-card">
-      <div className="cw-row">
-        <h2>
-          {human(name)} <small>{shown.length}</small>
-        </h2>
-        {rows.length > 8 && (
-          <input
-            placeholder="Search rows"
-            value={filter}
-            onChange={(e) => {
-              F(e.target.value);
-              P(0);
-            }}
-          />
-        )}
-      </div>
-      {name === "legs" && <PathView rows={rows} />}
-      {!shown.length ? (
-        <p>No matching entries.</p>
-      ) : (
-        <div className="cw-scroll">
-          <table>
-            <thead>
-              <tr>
-                {name === "slots" && <th>Action</th>}
-                {cols.map((k) => (
-                  <th key={k}>{human(k)}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {shown
-                .slice(page * 15, page * 15 + 15)
-                .map((r: any, i: number) => (
-                  <tr key={i} onClick={() => choose(r)}>
-                    {name === "slots" && (
-                      <td>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            book(r);
-                          }}
-                        >
-                          {book.label}
-                        </button>
-                      </td>
-                    )}
-                    {cols.map((k) => (
-                      <td key={k}>
-                        {r[k] == null
-                          ? "—"
-                          : typeof r[k] === "object"
-                            ? JSON.stringify(r[k])
-                            : String(r[k])}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {shown.length > 15 && (
-        <div className="cw-row">
-          <button disabled={!page} onClick={() => P(page - 1)}>
-            Previous
-          </button>
-          {page + 1} / {Math.ceil(shown.length / 15)}
-          <button
-            disabled={(page + 1) * 15 >= shown.length}
-            onClick={() => P(page + 1)}
-          >
-            Next
-          </button>
-        </div>
-      )}
-    </section>
-  );
+const localDay = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+const fmt = (s: string, opt: Intl.DateTimeFormatOptions) => new Date(s + 'T12:00:00').toLocaleDateString('en-US', opt)
+const doctors = roster;
+const clinic = 'Hsinchu Community Clinic';
+
+function Town() {
+  return <div className="town" aria-hidden="true">
+    <div className="sun"/>
+    <div className="cloud"/>
+    <div className="cloud second"/>
+    <div className="hill"/>
+    <div className="hill two"/>
+    <div className="ground"/>
+    <div className="building left">{Array.from({length: 9}, (_, i) => <i key={i}/>)}</div>
+    <div className="building right">{Array.from({length: 6}, (_, i) => <i key={i}/>)}</div>
+    <div className="clinic"><b>✚</b>
+      <div className="awning"/>
+      <div className="door"/>
+    </div>
+    <div className="tree"/>
+    <div className="tree small"/>
+    <div className="van"><i/><b>✚</b></div>
+  </div>
 }
-export default function Portal() {
-  const [u, U] = useState<any>(),
-    [tab, T] = useState("Visits"),
-    [op, O] = useState("appointments"),
-    [v, V] = useState<any>(initial),
-    [result, B] = useState<any>({}),
-    [busy, L] = useState(false),
-    [message, M] = useState(""),
-    [error, E] = useState(""),
-    [signup, S] = useState(false),
-    [serial, N] = useState(0);
-  const role = u?.role?.[0],
-    ops = (t: string) =>
-      nav[t].slice(2).reduce((ar: any[], s: string, i: number, z: string[]) => {
-        if (
-          i % 3 === 0 &&
-          (!permission[z[i + 1]] || permission[z[i + 1]].includes(role))
-        )
-          ar.push([s, z[i + 1], z[i + 2]]);
-        return ar;
-      }, []);
-  async function run(action: string, data: any = v) {
-    if (busy) return;
-    L(true);
-    M("");
-    E("");
+
+export default function App() {
+  const addDays = (base: string, n: number) => {
+    const x = new Date(base + 'T12:00:00');
+    x.setDate(x.getDate() + n);
+    return [x.getFullYear(), String(x.getMonth() + 1).padStart(2, '0'), String(x.getDate()).padStart(2, '0')].join('-')
+  }
+  const [role, R] = useState('Patient'), [page, P] = useState('Overview'), [modal, M] = useState(''), [mobile, S] = useState(false), [vis, V] = useState<Visit[]>([]), [notes, N] = useState<Note[]>([]), [ready, Q] = useState(false), [name, A] = useState('Maya Lin'), [addr, B] = useState('18 Guangfu Road, Hsinchu'), [mode, T] = useState('Clinic pickup'), [date, D] = useState(''), [time, H] = useState('09:30'), [doc, J] = useState(doctors[0]), [edit, E] = useState(0), [err, F] = useState(''), [sel, K] = useState<Note | null>(null), [filter, U] = useState('All'), [toast, Z] = useState(''), [confirm, C] = useState(0)
+  const [today, setToday] = useState(''), [currentTime, setCurrentTime] = useState('')
+  const [restrict, setRestrict] = useState(false)
+  const [pi, PI] = useState(0), [patientFor, PF] = useState(people[0]), [carOwner, CO] = useState('Car 12'), [weekly, W] = useState<Schedule>(defaults), [logs, LG] = useState<{
+    user_id: string,
+    actor: string,
+    action: string,
+    record: string,
+    at: string
+  }[]>([])
+  const patients = [name, ...people.slice(1)], activePatient = patients[pi]
+  useEffect(() => {
     try {
-      const b = await api(action, {
-        ...data,
-        file: ["upload", "verify"].includes(action) ? data.file : undefined,
-        password: ["login", "signup", "password"].includes(action)
-          ? data.password
-          : undefined,
-      });
-      if (action === "password") V({ ...v, password: "" });
-      if (["login", "signup", "logout"].includes(action)) {
-        const user = (await api("me")).user;
-        U(user);
-        V(initial);
-        B({});
-        T("Visits");
-        O("appointments");
-        S(false);
-        if (user) B(await api("appointments"));
-      } else if (b.download) {
-        const link = document.createElement("a");
-        link.href = "data:" + b.mime + ";base64," + b.download;
-        link.download =
-          "evidence-" +
-          data.medical_record_id +
-          "-" +
-          data.evidence_no +
-          "." +
-          b.mime.split("/")[1];
-        link.click();
-        M("Integrity verified. Download requested.");
-      } else {
-        B(b);
-        N((n) => n + 1);
-        if (
-          ![
-            "classCode",
-            "appointments",
-            "slots",
-            "alternatives",
-            "retime",
-            "directory",
-            "profile",
-            "records",
-            "audit",
-            "fleet",
-            "groups",
-            "plan",
-            "plans",
-            "accounts",
-            "traffic",
-            "spatial",
-            "practice",
-            "verify",
-          ].includes(action)
-        )
-          M("Saved to this laptop.");
-        if (b.saved)
-          V({ ...v, medical_record_id: b.saved[0].medical_record_id });
-        if (action === "profile" && b.profile?.[0]) {
-          const p = b.profile[0];
-          V({
-            ...v,
-            phone: p.contact_phone,
-            email: p.contact_email,
-            address: p.current_address,
-            contact: p.emergency_contact_name,
-            emergency: p.emergency_contact_phone,
-            lon: p.lon,
-            lat: p.lat,
-          });
-        }
-      }
-    } catch (e: any) {
-      E(e.message);
-      if (e.message.includes("sign in again")) U(null);
-    } finally {
-      L(false);
+      W({...defaults(), ...JSON.parse(localStorage.getItem('careway:weekly') || '{}')});
+      LG(JSON.parse(localStorage.getItem('careway:audit') || '[]'))
+    } catch {
     }
+  }, [])
+  const setWeek = (owner: string, values: string[]) => {
+    const updated = {...weekly, [owner]: values};
+    W(updated);
+    localStorage.setItem('careway:weekly', JSON.stringify(updated))
+  }
+  const audit = (record: string, action: string) => {
+    const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? physician : role === 'Admin' ? 'Nora Chen' : role;
+    const user_id = role === 'Patient' ? 'P' + (pi + 1) : role === 'Doctor' ? 'D' + (roster.indexOf(physician) + 1) : role === 'Admin' ? '389' : 'M1';
+    const data = [{
+      actor,
+      user_id,
+      action,
+      record,
+      at: new Date().toISOString()
+    }, ...JSON.parse(localStorage.getItem('careway:audit') || '[]')];
+    LG(data);
+    localStorage.setItem('careway:audit', JSON.stringify(data))
   }
   useEffect(() => {
-    api("me")
-      .then((r) => {
-        U(r.user);
-        if (r.user) run("appointments");
-      })
-      .catch((e) => {
-        E(e.message);
-        U(null);
-      });
-  }, []);
-  function change(t: string, o = ops(t)[0][1]) {
-    T(t);
-    O(o);
-    E("");
-    M("");
-    B({});
-    const next = {
-      ...v,
-      ...(o === "vehicle" ? { lon: "", lat: "" } : {}),
-      agree: "",
-      verified: "",
-      ...(o === "spatial"
-        ? {
-            doctor_id: v.doctor_id || 48,
-            lon: v.lon || 120.99,
-            lat: v.lat || 24.8,
-          }
-        : {}),
-      kind: o === "schedule" ? "consultation" : "diagnosis",
-      file: null,
-      password: "",
-      ...(o === "slots" ? { doctor_id: "" } : {}),
+    if (!today || ready) return;
+    try {
+      const a = JSON.parse(localStorage.getItem('careway:v1') || 'null');
+      const seedExtra: Visit[] = [{
+        id: -31,
+        day: addDays(today, -4),
+        time: '10:30',
+        doctor: doctors[1],
+        mode: 'Clinic pickup',
+        car: 14,
+        patient: 'Kai Huang'
+      }, {
+        id: -32,
+        day: addDays(today, 2),
+        time: '11:30',
+        doctor: doctors[0],
+        mode: 'Online consultation',
+        car: null,
+        patient: 'Mei Wu'
+      }];
+      V([...(a?.caseHistoryAdded ? [] : [{
+        id: -5001,
+        day: "2026-11-30",
+        time: "09:00",
+        doctor: doctors[0],
+        mode: "Clinic pickup",
+        car: 12
+      }]), ...(a?.vis ?? [{
+        id: 1,
+        day: addDays(today, 1),
+        time: '09:30',
+        doctor: doctors[0],
+        mode: 'Clinic pickup',
+        car: 12
+      }, {
+        id: 2,
+        day: addDays(today, 5),
+        time: '14:00',
+        doctor: doctors[1],
+        mode: 'Online consultation',
+        car: null
+      }]), ...(a?.directorySeeded ? [] : seedExtra), ...(a?.fiveSeeded ? [] : [{
+        id: -41,
+        day: addDays(today, 1),
+        time: '14:00',
+        doctor: doctors[2],
+        mode: 'Clinic pickup',
+        car: 12,
+        patient: 'Mei Wu'
+      }, {
+        id: -42,
+        day: addDays(today, 2),
+        time: '10:00',
+        doctor: doctors[3],
+        mode: 'Clinic pickup',
+        car: 14,
+        patient: 'An Chen'
+      }, {
+        id: -43,
+        day: addDays(today, 2),
+        time: '11:00',
+        doctor: doctors[4],
+        mode: 'Online consultation',
+        car: null,
+        patient: 'Yu Kao'
+      }])]);
+      N([...(a?.caseHistoryAdded ? [] : [{
+        "title": "Hypertension follow-up",
+        "day": "2026-11-30",
+        "doctor": "Dr. Lin Wei",
+        "body": "Clinic follow-up assessment"
+      }, {
+        "title": "Blood pressure 170/100 mmHg, not well controlled",
+        "day": "2022-11-24",
+        "doctor": "Dr. Lin Wei",
+        "body": "Increase amlodipine to 10 mg once a day, check again in 2 weeks"
+      }]), ...(a?.notes ?? [{
+        title: 'Consultation summary',
+        day: addDays(today, -3),
+        doctor: doctors[0],
+        body: 'Synthetic visit record. Routine follow-up discussion completed. A follow-up appointment was requested.'
+      }])]);
+      if (a) {
+        A(a.name);
+        B(a.addr)
+      }
+    } finally {
+      Q(true)
+    }
+  }, [today, ready])
+  useEffect(() => {
+    if (ready) localStorage.setItem('careway:v1', JSON.stringify({
+      vis,
+      notes,
+      name,
+      addr,
+      directorySeeded: true,
+      fiveSeeded: true,
+      caseHistoryAdded: true
+    }))
+  }, [vis, notes, name, addr, ready])
+  useEffect(() => {
+    if (toast) {
+      const t = setTimeout(() => Z(''), 3500);
+      return () => clearTimeout(t)
+    }
+  }, [toast])
+  useEffect(() => {
+    function esc(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        M('');
+        S(false)
+      }
+    }
+
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc)
+  }, [])
+  const [physician, chooseDoctor] = useState(doctors[0]), [period, setPeriod] = useState('All periods'), [query, setQuery] = useState('')
+  const patientName = (v: { patient?: string }) => v.patient || name
+
+  const admins = ['Nora Chen', 'Clinic coordinator']
+  const ownVisits = vis.filter(v => role === 'Doctor' ? v.doctor === physician : role === 'Patient' ? patientName(v) === activePatient : true)
+  const [now, tick] = useState(0)
+  useEffect(() => {
+    const updateTime = (initialize = false) => {
+      const current = new Date();
+      tick(current.getTime());
+      setToday(localDay(current));
+      setCurrentTime(current.toTimeString().slice(0, 5));
+      if (initialize) D(addDays(localDay(current), 1))
     };
-    V(next);
-    if (
-      [
-        "appointments",
-        "profile",
-        "practice",
-        "directory",
-        "accounts",
-        "traffic",
-        "fleet",
-        "groups",
-        "plans",
-        "audit",
-        "records",
-      ].includes(o)
-    )
-      run(o, next);
+    updateTime(true);
+    const t = setInterval(updateTime, 15000);
+    return () => clearInterval(t)
+  }, [])
+  const phase = (v: Visit) => {
+    const start = new Date(v.day + 'T' + v.time).getTime();
+    return now < start ? 'Planned' : now < start + 30 * 60000 ? 'Current' : 'Past'
   }
-  const book = Object.assign(
-    (row: any) => {
-      const alt = ["alternatives", "retime"].includes(op);
-      if (
-        confirm(
-          (alt ? "Replace this appointment with" : "Book") +
-            " " +
-            row.full_name +
-            " · " +
-            row.start_at +
-            " · " +
-            v.mode +
-            "?",
-        )
-      )
-        run(op === "retime" ? "move" : alt ? "replace" : "book", {
-          ...v,
-          when: row.start_at,
-          chosen: row.doctor_id,
-        });
+  const go = (p: string) => {
+      P(p);
+      S(false);
+      U('All')
+    }, book = (m = 'Clinic pickup', v?: Visit) => {
+      T(m);
+      PF(v ? patientName(v) : activePatient);
+      D('');
+      H('');
+      J(v?.doctor || doctors[0]);
+      E(v?.id || 0);
+      F('');
+      M('book')
     },
-    { label: ["alternatives", "retime"].includes(op) ? "Replace" : "Book" },
-  );
-  const brand = (
-    <div className="cw-brand">
-      <Activity /> Careway
-    </div>
-  );
-  if (u === undefined) return <div className="cw">Opening Careway…</div>;
-  if (!u)
-    return (
-      <div className="cw cw-auth">
-        <div>
-          {brand}
-          <h1>Care in one place.</h1>
-          <p>Appointments, consultations and clinic transport.</p>
-          <p>Local teaching database · Taiwan</p>
-        </div>
-        <form
-          className="cw-card"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(
-              signup ? "signup" : "login",
-              Object.fromEntries(new FormData(e.currentTarget)),
-            );
-          }}
-        >
-          <KeyRound />
-          <h2>{signup ? "Create a patient account" : "Sign in"}</h2>
-          {(signup
-            ? ["name", "identity", "birth", "username", "password"]
-            : ["username", "password"]
-          ).map((k) => (
-            <label key={k}>
-              {(
-                {
-                  name: "Full name",
-                  identity: "Identity number",
-                  birth: "Date of birth",
-                } as any
-              )[k] || human(k)}
-              <input
-                required
-                type={
-                  k === "password"
-                    ? "password"
-                    : k === "birth"
-                      ? "date"
-                      : "text"
-                }
-                name={k}
-              />
-            </label>
-          ))}
-          <button disabled={busy}>
-            {signup ? "Create account" : "Continue"} <ArrowRight size={15} />
-          </button>
-          <button type="button" className="cw-link" onClick={() => S(!signup)}>
-            {signup ? "Return to sign in" : "Register as a patient"}
-          </button>
-          {error && <p role="alert">{error}</p>}
-          <p>
-            Classroom users: patient1, doctor48, care.dispatch or care.manager.
-            Use your account’s code printed in the launch terminal. Use
-            fictional data only.
-          </p>
-          <a href="/demo">Open separate browser demo</a>
-        </form>
-      </div>
-    );
-  const fields: string[] =
-    op === "spatial"
-      ? ["name", ...spatial[v.name]]
-      : ops(tab)
-          .find((r: any) => r[1] === op)[2]
-          .split(" ")
-          .filter(Boolean);
-  const options: any = {
-    mode: ["Online", "Pickup"],
-    kind:
-      op === "schedule"
-        ? ["consultation", "emergency"]
-        : ["diagnosis", "recording"],
-    agree: ["", "yes"],
-    verified: ["", "yes"],
-    secret: ["no", "yes"],
-    remote: ["no", "yes"],
-    available: ["true", "false"],
-    ongoing: ["true", "false"],
-    weeks: [1, 4, 8, 12],
-    condition_type: ["heavy traffic", "accident", "roadblock"],
-    status: ["Requested", "Scheduled", "In progress", "Completed"],
-    name: Object.keys(spatial),
-  };
-  const labels: any = {
-    remote: "Remote visits only",
-    kind: op === "schedule" ? "Session type" : "Consent type",
-    verified: "I verified patient identity",
-    agree: "I agree to this use",
-    secret: "Keep diagnosis confidential",
-    provided: "Treatment provided",
-    speed: "Speed (km/h)",
-    name: "PostGIS query",
-    file: op === "verify" ? "Optional comparison file" : "Evidence file",
-    recorded: "Recorded at (Taiwan)",
-    contact: "Emergency contact",
-    emergency: "Emergency phone",
-    until: "Show through",
-    password: "New password",
-    doctor_id: "Doctor ID (optional)",
-  };
-  function field(k: string) {
-    const type =
-      k === "password"
-        ? "password"
-        : k === "file"
-          ? "file"
-          : ["start", "end", "departure"].includes(k)
-            ? "time"
-            : ["day", "until"].includes(k)
-              ? "date"
-              : ["recorded", "at_time", "from_time", "to_time"].includes(k)
-                ? "datetime-local"
-                : "text";
-    const optional =
-      [
-        "route_id",
-        "equipment_type",
-        "reason",
-        "phone",
-        "email",
-        "address",
-        "contact",
-        "emergency",
-        "doctor_id",
-      ].includes(k) ||
-      (op === "verify" && k === "file") ||
-      op === "audit" ||
-      (["vehicle", "editProfile"].includes(op) && ["lon", "lat"].includes(k)) ||
-      (op === "incident" && ["minutes", "to_time"].includes(k));
-    const update = (value: any) => {
-      V({ ...v, [k]: value });
-      if (["slots", "alternatives", "retime", "plan", "classCode"].includes(op))
-        B({});
-    };
-    return (
-      <label key={k}>
-        {labels[k] || human(k)}
-        {options[k] ? (
-          <select
-            required
-            value={v[k] ?? ""}
-            onChange={(e) => update(e.target.value)}
-          >
-            {options[k].map((s: any) => (
-              <option value={s} key={s}>
-                {s === "" ? "Choose…" : human(String(s))}
-              </option>
-            ))}
-          </select>
-        ) : type === "file" ? (
-          <input
-            type="file"
-            required={!optional}
-            accept="image/png,image/jpeg,video/mp4"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (!f) return;
-              if (f.size > 5242880) {
-                E("Maximum 5 MB");
-                e.target.value = "";
-                return;
-              }
-              const reader = new FileReader();
-              reader.onload = () => update(String(reader.result).split(",")[1]);
-              reader.readAsDataURL(f);
-            }}
-          />
-        ) : (
-          <input
-            required={!optional}
-            step={type === "datetime-local" ? 1 : undefined}
-            type={type}
-            value={v[k] ?? ""}
-            onChange={(e) => update(e.target.value)}
-          />
-        )}
-      </label>
-    );
+    next = ownVisits.filter(v => today && currentTime && v.day + 'T' + v.time >= today + 'T' + currentTime).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)),
+    first = next[0],
+    visibleNotes = notes.filter(n => role === 'Manager' ? !n.secret : role === 'Doctor' ? n.doctor === physician : role === 'Patient' && !n.secret && patientName(n) === activePatient)
+  const menus = role === 'Manager' ? ['Overview', 'Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log', 'Care directory'] : role === 'Patient' ? ['Overview', 'Appointments', 'Medical records', 'My profile', 'My health', 'Care details'] : role === 'Doctor' ? ['Overview', 'Appointments', 'Medical records', 'Clinical workspace', 'Weekly availability'] : ['Overview', 'Appointments', 'Pickup dispatch', 'Operations', 'Car schedule', 'Access log'];
+  const icons = [LayoutDashboard, CalendarDays, role === 'Admin' ? Route : FolderOpen, UserRound, Route, ClipboardList, ShieldCheck, FolderOpen]
+  const candidateIndex = Math.max(0, patients.indexOf(patientFor)),
+    candidateCar = mode === 'Clinic pickup' ? carFor(candidateIndex) : null
+  const available = (d: string, t: string) => {
+    if (!d || !t || new Date(d + 'T' + t).getTime() <= Date.now()) return false;
+    const key = slot(d, t);
+    return weekly[doc]?.includes(key) && (!candidateCar || weekly['Car ' + candidateCar]?.includes(key)) && !vis.some(v => v.id !== edit && v.day === d && Math.abs(new Date(d + 'T' + v.time).getTime() - new Date(d + 'T' + t).getTime()) < 1800000 && (v.doctor === doc || patientName(v) === patientFor || (candidateCar !== null && candidateCar === v.car)))
   }
-  return (
-    <div className="cw cw-app">
-      <div className="cw-side">
-        {brand}
-        <div className="cw-links">
-          {Object.entries(nav)
-            .filter(([, r]: any) => r[1].includes(role))
-            .map(([t, [Icon]]: any) => (
-              <button
-                key={t}
-                disabled={busy}
-                aria-current={tab === t}
-                onClick={() => change(t)}
-              >
-                <Icon size={17} />
-                {t}
-              </button>
-            ))}
-        </div>
-        {role === "m" && <a href="/operations">Query console ↗</a>}
-        <button onClick={() => run("logout", {})}>
-          <LogOut size={16} /> Sign out
-        </button>
-      </div>
-      <div className="cw-main">
-        <div className="cw-row">
-          <h1>{tab}</h1>
-          <span>
-            {human(u.role)} · {u.username}
-          </span>
-        </div>
-        <p>{tips[tab] || "Local teaching dataset · Taiwan time"}</p>
-        <section className="cw-card">
-          <div className="cw-tabs">
-            {ops(tab).map(([label, id]: any) => (
-              <button
-                key={id}
-                disabled={busy}
-                aria-current={op === id}
-                onClick={() => change(tab, id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (
-                [
-                  "assign",
-                  "cancel",
-                  "release",
-                  "toggle",
-                  "createRecord",
-                  "removeLocation",
-                ].includes(op) &&
-                !confirm("Confirm this action for the selected ID?")
-              )
-                return;
-              run(op);
-            }}
-          >
-            {fields
-              .filter(
-                (k) =>
-                  !(role === "p" && k === "patient_id") &&
-                  (k !== "reason" || v.secret === "yes"),
-              )
-              .map(field)}
-            <button disabled={busy}>
-              {busy
-                ? "Working…"
-                : (
-                    {
-                      slots: "Find times",
-                      alternatives: "Find matches",
-                      createRecord: "Sign & save",
-                      consent: "Give consent",
-                      spatial: "Run query",
-                      plan: "Calculate",
-                      cancel: "Cancel appointment",
-                      upload: "Upload",
-                      release: "Release diagnosis",
-                    } as any
-                  )[op] ||
-                  ([
-                    "appointments",
-                    "audit",
-                    "groups",
-                    "traffic",
-                    "directory",
-                    "accounts",
-                    "profile",
-                    "records",
-                    "fleet",
-                    "practice",
-                    "plans",
-                  ].includes(op)
-                    ? "Refresh"
-                    : human(op))}
-            </button>
-            {op === "plan" && result.legs && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => run("savePlan")}
-              >
-                Save plan
-              </button>
-            )}
-          </form>
-        </section>
-        {error && <p role="alert">{error}</p>}
-        {message && <p role="status">{message}</p>}
-        {Object.entries(result).map(([name, rows]) => (
-          <Grid
-            key={name + serial}
-            name={name}
-            rows={rows}
-            book={book}
-            choose={(r: any) => {
-              const ids = Object.fromEntries(
-                Object.entries(r).filter(
-                  ([k, n]) =>
-                    n != null &&
-                    (k.endsWith("_id") ||
-                      ["evidence_no", "location_no", "priority"].includes(k)),
-                ),
-              );
-              V({
-                ...v,
-                ...ids,
-                ...(r.patrol_car_id ? { car: r.patrol_car_id } : {}),
-              });
-              M(
-                Object.entries(ids)
-                  .map(([k, n]) => human(k) + " " + n)
-                  .join(" · "),
-              );
-            }}
-          />
-        ))}
-      </div>
+  const save = () => {
+    if (!available(date, time)) {
+      F('Select an available time from the weekly calendar.');
+      return
+    }
+    V([...vis.filter(v => v.id !== edit), {
+      id: edit || Date.now(),
+      day: date,
+      time,
+      doctor: doc,
+      mode,
+      patient: patientFor === name ? undefined : patientFor,
+      car: candidateCar
+    }]);
+    M('');
+    Z(edit ? 'Appointment updated' : 'Appointment confirmed')
+  }
+  const managerTimeline = <section className="panel managerTime">
+    <div className="panelTitle"><h2>Clinic visit timeline</h2></div>
+    <div className="tabs">{['All periods', 'Planned', 'Current', 'Past'].map(t => <button key={t}
+                                                                                          className={period === t ? 'chosen' : ''}
+                                                                                          onClick={() => setPeriod(t)}>{t} ({vis.filter(v => t === 'All periods' || phase(v) === t).length})</button>)}</div>
+    {vis.filter(v => period === 'All periods' || phase(v) === period).sort((a, b) => (b.day + b.time).localeCompare(a.day + a.time)).map(v =>
+      <div className="timelineRow" key={v.id}>
+        <strong>{patientName(v)} · {v.doctor}</strong><span>{v.day} · {v.time} · {v.mode} · {phase(v)}</span>
+      </div>)}{!vis.some(v => period === 'All periods' || phase(v) === period) && <p>No visits in this period.</p>}
+  </section>
+  const showNote = (n: Note) => {
+    audit(n.secret ? 'Restricted assessment' : n.title, 'viewed');
+    K(n);
+    M('note')
+  };
+  const recordList = <div>{visibleNotes.map((n, i) => <button className="record" key={i} onClick={() => showNote(n)}>
+    <span
+      className="fileIcon"><FileText/></span><span><strong>{n.secret && role !== 'Doctor' ? 'Restricted assessment' : n.title}</strong><small>{n.doctor} · {fmt(n.day, {
+    month: 'short',
+    day: 'numeric'
+  })}</small></span><ChevronRight size={16}/></button>)}</div>
+  const visitCard = (v: Visit, actions = false) => <div className="visit" key={v.id}>
+    <div className="datebox"><small>{fmt(v.day, {month: 'short'})}</small><b>{fmt(v.day, {day: 'numeric'})}</b></div>
+    <div className="vinfo">
+      <strong>{v.mode}</strong><small>{v.doctor} · {v.time}</small><small>{v.car ? clinic : 'Online appointment'}</small>
     </div>
-  );
+    {actions && <div className="actions">
+        <button onClick={() => book(v.mode, v)}>Reschedule</button>
+        <button onClick={() => {
+          C(v.id);
+          M('cancel')
+        }}>Cancel
+        </button>
+    </div>}</div>
+  return <div className="shell">
+    <aside className={mobile ? 'open' : ''}>
+      <div className="brand"><span className="brandIcon"><Activity size={26}/></span>Careway</div>
+      <div className="workspace"><span className="miniCross">✚</span> Care workspace</div>
+      <label className="caption">WORKSPACE</label>
+      <nav>{menus.map((m, i) => {
+        const I = icons[i];
+        return <button key={m} className={page === m ? 'active' : ''} onClick={() => go(m)}><I size={18}/>{m}</button>
+      })}</nav>
+      <div className="sideBottom"><label htmlFor="role" className="caption">DEMO WORKSPACE</label><select id="role"
+                                                                                                          value={role}
+                                                                                                          onChange={e => {
+                                                                                                            R(e.target.value);
+                                                                                                            M('');
+                                                                                                            K(null);
+                                                                                                            setPeriod('All periods');
+                                                                                                            setQuery('');
+                                                                                                            go('Overview')
+                                                                                                          }}>{['Patient', 'Doctor', 'Admin', 'Manager'].map(r =>
+        <option key={r}>{r}</option>)}</select>{role === 'Patient' &&
+          <label className='demoIdentity'>Demo patient<select value={pi} onChange={e => {
+            PI(+e.target.value);
+            M('');
+            K(null)
+          }}>{patients.map((n, i) => <option value={i} key={i}>{n}</option>)}</select></label>}{role === 'Doctor' &&
+          <label className="demoIdentity">Demo doctor<select value={physician} onChange={e => {
+            chooseDoctor(e.target.value);
+            M('');
+            K(null)
+          }}>{doctors.map(d => <option key={d}>{d}</option>)}</select></label>}
+        <div className="account"><span
+          className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? physician : role === 'Manager' ? 'Care manager' : 'Nora Chen'}</strong><small>{role} account</small></span>
+        </div>
+      </div>
+    </aside>
+    {mobile && <button aria-label="Close menu" className="scrim" onClick={() => S(false)}/>}
+    <main>
+      <header>
+        <div>
+          <button className="mobileBtn" aria-label="Open menu" onClick={() => S(true)}><Menu/></button>
+          <span>{role} portal</span><ChevronRight size={14}/><b>{page}</b></div>
+        <span className="date"><CalendarDays size={16}/>{today ? fmt(today, {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric'
+        }) : ''}</span></header>
+      <div className="content">
+        <div className="heading">
+          <div>
+            <div className="eyebrow"><i/>{role.toUpperCase()} WORKSPACE</div>
+            <h1>{page === 'Overview' ? (role === 'Patient' ? 'Care overview' : role === 'Doctor' ? 'Clinical overview' : role === 'Manager' ? 'Manager overview' : 'Dispatch overview') : page}</h1>
+            <p>{page === 'Overview' ? (role === 'Patient' ? 'Your appointments, records, and care services in one place.' : role === 'Doctor' ? 'Review scheduled consultations and visit records.' : role === 'Manager' ? 'Review people and visits across the entire clinic.' : 'Coordinate clinic pickups and review the visit schedule.') : page === 'Appointments' ? 'Review and manage scheduled visits.' : page === 'Medical records' ? 'Consultation notes and visit summaries.' : page === 'People directory' ? 'Browse every patient, doctor and administrator in the demo clinic.' : page === 'Care details' ? 'Manage your treatments, account and emergency locations.' : page === 'Care directory' ? 'Review treatments, user accounts and emergency locations across patients.' : page === 'Weekly availability' ? 'Set the hours patients can book each week.' : page === 'Car schedule' ? 'Set recurring coverage hours for each district.' : page === 'Access log' ? 'Review actions by account and time.' : page === 'My health' ? 'Your conditions, treatments, visits and linked records.' : page === 'Clinical workspace' ? 'Your assigned patients, clinical encounters and practice schedule.' : page === 'Operations' ? 'Patrol crews, service areas, equipment and transport schedules.' : page === 'Database' ? 'Explore the healthcare ERD and sample data.' : page === 'My profile' ? 'Manage your patient information and pickup location.' : 'Upcoming clinic pickups in scheduled order.'}</p>
+          </div>
+          {(role !== 'Doctor' && (page === 'Overview' || page === 'Appointments')) &&
+              <button className="primary" onClick={() => book()}><Plus size={17}/>Book appointment</button>}</div>
+        {page === 'People directory' && role === 'Manager' &&
+            <section className="panel form"><label>Search people<input value={query}
+                                                                       onChange={e => setQuery(e.target.value)}
+                                                                       placeholder="Name or role"/></label>{[['Patients', patients], ['Doctors', doctors], ['Administrators', admins]].map(([group, list]) =>
+              <section key={String(group)}>
+                <h2>{group} ({list.length})</h2>{(list as string[]).filter(x => (group + ' ' + x).toLowerCase().includes(query.toLowerCase())).map(x =>
+                <div className="timelineRow" key={x}>
+                  <strong>{x}</strong><span>{group === 'Administrators' ? 'Clinic administration' : vis.filter(v => group === 'Doctors' ? v.doctor === x : patientName(v) === x).length + ' appointment(s)'}</span>
+                </div>)}</section>)}</section>}
+        {page === 'Overview' && <>{role === 'Manager' && managerTimeline}
+            <section className="hero"><Town/>
+                <div className="heroText"><span className="heroLabel"><CalendarDays size={15}/>NEXT APPOINTMENT</span>
+                    <h2>{first ? first.mode : 'No upcoming visits'}</h2>
+                    <div className="heroMeta">{first ? <>{fmt(first.day, {
+                      weekday: 'long',
+                      month: 'short',
+                      day: 'numeric'
+                    })} <b>·</b> {first.time}</> : 'Your next appointment will appear here.'}</div>
+                  {first && <button className="heroLink" onClick={() => {
+                    E(first.id);
+                    M('detail')
+                  }}>View appointment <ChevronRight size={15}/></button>}</div>
+            </section>
+            <div className="sectionTitle"><h2>Quick actions</h2></div>
+            <div
+                className="quick">{(role === 'Patient' ? [[CarFront, 'Clinic pickup', 'Arrange a ride to your clinic', () => book()], [Video, 'Online consultation', 'Schedule a remote visit', () => book('Online consultation')], [HeartPulse, 'My health', 'View conditions and treatments', () => go('My health')]] : role === 'Doctor' ? [[CalendarDays, 'Visit schedule', 'See upcoming appointments', () => go('Appointments')], [ClipboardList, 'New assessment', 'Document a consultation', () => {
+              setRestrict(false);
+              M('newnote')
+            }], [FolderOpen, 'Medical records', 'Review visit history', () => go('Medical records')]] : [[CarFront, 'Pickup dispatch', 'Review assigned vehicles', () => go('Pickup dispatch')], [CalendarPlus, 'Book a visit', 'Reserve a time slot', () => book()], [CalendarDays, 'Visit schedule', 'Review appointments', () => go('Appointments')]]).map(([Icon, title, sub, fn]: any, i) =>
+              <button key={title} className="quickCard" onClick={fn}>
+                <div className={'tileIcon i' + i}><Icon size={23}/></div>
+                <strong>{title}</strong><small>{sub}</small><ChevronRight className="edge" size={16}/></button>)}</div>
+            <div className="lower">
+                <section className="panel">
+                    <div className="panelTitle"><h2>Upcoming visits</h2>
+                        <button onClick={() => go('Appointments')}>View all</button>
+                    </div>
+                  {next.slice(0, 2).map(v => visitCard(v))}{!next.length && <p>No upcoming appointments.</p>}</section>
+                <section className="panel">
+                    <div className="panelTitle"><h2>{role === 'Admin' ? 'Pickup queue' : 'Recent records'}</h2>
+                        <button onClick={() => go(role === 'Admin' ? 'Pickup dispatch' : 'Medical records')}>View all
+                        </button>
+                    </div>
+                  {role === 'Admin' ? next.filter(v => v.car).slice(0, 2).map(v => visitCard(v)) : recordList}</section>
+            </div>
+        </>}
+        {role === 'Manager' && page === 'Appointments' && managerTimeline}{page === 'Appointments' &&
+          <section className="panel">
+              <div className="tabs">{['All', 'Clinic pickup', 'Online consultation'].map(s => <button
+                className={s === filter ? 'chosen' : ''} onClick={() => U(s)} key={s}>{s}</button>)}</div>
+            {ownVisits.filter(v => filter === 'All' || v.mode === filter).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)).map(v => visitCard(v, role !== 'Doctor'))}{!ownVisits.some(v => filter === 'All' || v.mode === filter) &&
+              <p>No matching appointments.</p>}</section>}
+        {page === 'Medical records' && <section className="panel">
+            <div className="panelTitle"><h2>Visit history</h2>{role === 'Doctor' && <button onClick={() => {
+              setRestrict(false);
+              M('newnote')
+            }}>New assessment</button>}</div>
+          {recordList}</section>}
+        {page === 'Pickup dispatch' && <Dispatch vis={vis} names={patients}/>}
+        {page === 'Weekly availability' &&
+            <section className="panel"><Week key={physician} owner={physician} schedule={weekly}
+                                             onSave={v => setWeek(physician, v)}/></section>}
+        {page === 'Car schedule' && <section className="panel form"><label>Patrol car<select value={carOwner}
+                                                                                             onChange={e => CO(e.target.value)}>
+            <option>Car 12</option>
+            <option>Car 14</option>
+        </select></label><p>{carOwner === 'Car 12' ? 'East District' : 'North District'} coverage</p><Week
+            key={carOwner} owner={carOwner} schedule={weekly} onSave={v => setWeek(carOwner, v)}/></section>}
+        {page === 'Access log' && <section className="panel"><h2>Demo
+            activity</h2>{[...logs, ...caseEvents].length ? [...logs, ...caseEvents].map((l, i) => <div
+            className="timelineRow" key={i}>
+            <strong>{l.user_id} · {l.actor} · {l.action}</strong><span>{l.record} · {l.at}</span></div>) :
+          <p>No recorded activity yet.</p>}</section>}
+        {(['My health', 'Clinical workspace', 'Operations'].includes(page) || (page === 'Medical records' && ['Doctor', 'Patient'].includes(role))) &&
+            <Relations recordsOnly={page === 'Medical records'} key={role + physician + pi} role={role} name={name}
+                       patientId={String(pi + 1)} onAudit={audit}
+                       doctorId={['48', '97', '3', '4', '5'][doctors.indexOf(physician)]}/>}
+        {((page === 'Care directory' && role === 'Manager') || (page === 'Care details' && role === 'Patient')) &&
+            <CareLists key={role + pi} manager={role === 'Manager'} id={String(pi + 1)} names={patients}/>}
+        {page === 'Database' && role === 'Manager' && <Model/>}
+        {page === 'My profile' && role === 'Patient' &&
+            <Profile key={pi} patientId={String(pi + 1)} name={activePatient}
+                     address={pi === 0 ? addr : pi + ' Sample Street, Hsinchu'} onSave={(n, a) => {
+              if (pi === 0) {
+                A(n);
+                B(a);
+              }
+              Z('Profile saved')
+            }}/>}
+        <footer><ShieldCheck size={14}/> Synthetic patient data <i/> Careway demo</footer>
+      </div>
+    </main>
+    {modal && <div className="overlay">
+        <section className={modal === 'book' ? 'dialog booking' : 'dialog'} role="dialog" aria-modal="true"
+                 aria-label="Care details">
+            <button className="close" aria-label="Close dialog" onClick={() => M('')}><X size={19}/></button>
+          {modal === 'book' ? <form className="form" onSubmit={e => {
+            e.preventDefault();
+            save()
+          }}><h2>{edit ? 'Reschedule visit' : 'Book appointment'}</h2><label>Appointment type<select value={mode}
+                                                                                                     onChange={e => {
+                                                                                                       T(e.target.value);
+                                                                                                       D('');
+                                                                                                       H('')
+                                                                                                     }}>
+            <option>Clinic pickup</option>
+            <option>Online consultation</option>
+          </select></label>{role !== 'Patient' && <label>Patient<select value={patientFor} onChange={e => {
+            PF(e.target.value);
+            D('')
+          }}>{patients.map(n => <option key={n}>{n}</option>)}</select></label>}<label>Doctor<select value={doc}
+                                                                                                     onChange={e => {
+                                                                                                       J(e.target.value);
+                                                                                                       D('')
+                                                                                                     }}>{doctors.map(d =>
+            <option key={d}>{d}</option>)}</select></label><Week key={doc} owner={doc} schedule={weekly}
+                                                                 allowed={available} selected={date + time}
+                                                                 onPick={(d, t) => {
+                                                                   D(d);
+                                                                   H(t);
+                                                                   F('')
+                                                                 }}/>
+            <p>{date ? date + ' · ' + time + ' · ' : ''}{candidateCar ? 'Car ' + candidateCar + ' · ' + district(candidateIndex) + ' to ' + clinic : 'Online consultation'}</p>{err &&
+                  <p role="alert">{err}</p>}
+            <button className="primary">Confirm appointment</button>
+          </form> : modal === 'cancel' ? <><h2>Cancel this visit?</h2><p>The reserved time will become available
+            again.</p>
+            <button className="primary" onClick={() => {
+              V(vis.filter(v => v.id !== confirm));
+              M('');
+              Z('Appointment cancelled')
+            }}>Cancel appointment
+            </button>
+          </> : modal === 'detail' ? <><h2>Appointment details</h2>{ownVisits.filter(v => v.id === edit).map(v => <div
+            key={v.id}>{visitCard(v)}
+            <p>{v.car ? 'Pickup address: ' + addr + ' · Car ' + v.car : 'Online consultation'}</p>
+          </div>)}</> : modal === 'newnote' ? <form className="form" onSubmit={e => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            N([{
+              title: String(f.get('title')),
+              doctor: physician,
+              patient: String(f.get('patient')) === name ? undefined : String(f.get('patient')),
+              body: String(f.get('body')),
+              day: today,
+              secret: f.has('secret'),
+              reason: String(f.get('reason') || ''),
+              symptoms: String(f.get('symptoms'))
+            }, ...notes]);
+            audit(f.has('secret') ? 'Restricted assessment' : String(f.get('title')), 'changed');
+            M('');
+            Z('Assessment saved')
+          }}><h2>New assessment</h2><label>Patient<select name="patient"
+                                                          required>{Array.from(new Set(ownVisits.map(patientName))).map(n =>
+            <option key={n}>{n}</option>)}</select></label><label>Symptoms<textarea name="symptoms"
+                                                                                    required/></label><label>Record
+            title<input name="title" required/></label><label>Diagnosis and treatment<textarea name="body"
+                                                                                               required/></label><label><input
+            type="checkbox" name="secret" checked={restrict} onChange={e => setRestrict(e.target.checked)}/> Restrict
+            diagnosis to treating doctor</label>{restrict &&
+              <label>Reason for restriction<textarea name="reason" required/></label>}
+            <button className="primary">Save assessment</button>
+          </form> : <><h2>{sel?.secret && role !== 'Doctor' ? 'Restricted assessment' : sel?.title}</h2>
+            <p>{sel?.doctor} · {sel?.day}</p><p>{sel?.symptoms}</p>
+            <p>{sel?.secret && role !== 'Doctor' ? 'Diagnosis restricted to treating doctor' : sel?.body}</p>{sel?.secret && role === 'Doctor' &&
+                  <p>Reason for restriction
+                      · {sel.reason || 'No reason recorded in this older note.'}</p>}{sel?.secret && role === 'Doctor' && sel.doctor === physician &&
+                  <form onSubmit={e => {
+                    e.preventDefault();
+                    const released = {...sel, secret: false, reason: undefined};
+                    N(notes.map(n => n === sel ? released : n));
+                    K(released);
+                    audit('Restricted assessment', 'released to patient')
+                  }}><label><input type="checkbox" required/> I have discussed this diagnosis with the patient.</label>
+                      <button>Release diagnosis to patient</button>
+                  </form>}</>}</section>
+    </div>}{toast && <div role="status" className="toast"><Check size={16}/>{toast}</div>}</div>
 }

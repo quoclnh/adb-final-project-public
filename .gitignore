@@ -42,8 +42,3 @@ next-env.d.ts
 
 # idea
 /.idea/
-
-.env.local
-.env.*.local
-
-.careway*

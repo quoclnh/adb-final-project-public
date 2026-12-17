@@ -1,13 +1,48 @@
--- Exact minimum estimated time from car (0) via all pickups to clinic ($2).
--- For small groups, enumerate valid orders, tie-breaking by distance.
-WITH RECURSIVE edges AS MATERIALIZED (
- SELECT * FROM jsonb_to_recordset($1::jsonb) AS e(src int,dst int,seconds int,metres int)
- WHERE seconds IS NOT NULL AND dst>0
-), tour(at_node,visited,elapsed,dist) AS (
- SELECT 0,array[0],0::bigint,0::bigint
- UNION ALL
- SELECT e.dst,t.visited||e.dst,t.elapsed+e.seconds,t.dist+e.metres
- FROM tour t JOIN edges e ON e.src=t.at_node
- WHERE NOT e.dst=ANY(t.visited) AND (e.dst=$2::int)=(cardinality(t.visited)=$2::int)
+-- route.sql
+-- Retrieve one route plan and its ordered stops.
+-- This reads persisted route data; it does not calculate or optimize a route.
+
+CREATE OR REPLACE FUNCTION get_route_plan(
+    p_route_plan_id BIGINT
 )
-SELECT visited FROM tour WHERE at_node=$2::int ORDER BY elapsed,dist,visited LIMIT 1;
+RETURNS TABLE (
+    route_plan_id BIGINT,
+    patrol_car_id BIGINT,
+    planned_start_time TIMESTAMPTZ,
+    planned_end_time TIMESTAMPTZ,
+    route_path_geojson TEXT,
+    total_distance DOUBLE PRECISION,
+    estimated_travel_time INTEGER,
+    route_status VARCHAR,
+    calculated_at TIMESTAMPTZ,
+    stop_order INTEGER,
+    appointment_id BIGINT,
+    estimated_arrival TIMESTAMPTZ,
+    estimated_departure TIMESTAMPTZ
+)
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT
+        rp.route_plan_id,
+        rp.patrol_car_id,
+        rp.planned_start_time,
+        rp.planned_end_time,
+        CASE
+            WHEN rp.route_path IS NULL THEN NULL
+            ELSE ST_AsGeoJSON(rp.route_path)
+        END AS route_path_geojson,
+        rp.total_distance,
+        rp.estimated_travel_time,
+        rp.status AS route_status,
+        rp.calculated_at,
+        rs.stop_order,
+        rs.appointment_id,
+        rs.estimated_arrival,
+        rs.estimated_departure
+    FROM route_plan AS rp
+    LEFT JOIN route_stop AS rs
+        ON rs.route_plan_id = rp.route_plan_id
+    WHERE rp.route_plan_id = p_route_plan_id
+    ORDER BY rs.stop_order NULLS LAST;
+$$;
