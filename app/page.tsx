@@ -526,26 +526,25 @@ export default function App() {
         }}>Cancel
         </button>
     </div>}</div>
-  return <div className="shell">
+  return <div className={`shell role-${role.toLowerCase()}`}>
     <aside className={mobile ? 'open' : ''}>
       <div className="brand"><span className="brandIcon"><Activity size={26}/></span>Careway</div>
-      <div className="workspace"><span className="miniCross">✚</span> Care workspace</div>
-      <label className="caption">WORKSPACE</label>
       <nav>{menus.map((m, i) => {
         const I = m === 'Patient map' ? MapPinned : icons[i];
         return <button key={m} className={page === m ? 'active' : ''} onClick={() => go(m)}><I size={18}/>{m}</button>
       })}</nav>
-      <div className="sideBottom"><label htmlFor="role" className="caption">DEMO WORKSPACE</label><select id="role"
-                                                                                                          value={role}
-                                                                                                          onChange={e => {
-                                                                                                            R(e.target.value);
-                                                                                                            M('');
-                                                                                                            K(null);
-                                                                                                            setPeriod('All periods');
-                                                                                                            setQuery('');
-                                                                                                            go('Overview')
-                                                                                                          }}>{['Patient', 'Doctor', 'Admin', 'Manager'].map(r =>
-        <option key={r}>{r}</option>)}</select>{role === 'Patient' &&
+      <div className="sideBottom"><label htmlFor="role" className="caption">DEMO WORKSPACE</label>
+        <select id="role"
+                value={role}
+                onChange={e => {
+                  R(e.target.value);
+                  M('');
+                  K(null);
+                  setPeriod('All periods');
+                  setQuery('');
+                  go('Overview')
+                }}>{['Patient', 'Doctor', 'Admin', 'Manager'].map(r =>
+          <option key={r}>{r}</option>)}</select>{role === 'Patient' &&
           <label className='demoIdentity'>Demo patient<select value={pi}
                     onChange={e => {
                       PI(Number(e.target.value));
@@ -585,9 +584,7 @@ export default function App() {
       <div className="content">
         <div className="heading">
           <div>
-            <div className="eyebrow"><i/>{role.toUpperCase()} WORKSPACE</div>
             <h1>{page === 'Overview' ? (role === 'Patient' ? 'Care overview' : role === 'Doctor' ? 'Clinical overview' : role === 'Manager' ? 'Manager overview' : 'Dispatch overview') : page}</h1>
-            <p>{page === 'Overview' ? (role === 'Patient' ? 'Your appointments, records, and care services in one place.' : role === 'Doctor' ? 'Review scheduled consultations and visit records.' : role === 'Manager' ? 'Review people and visits across the entire clinic.' : 'Coordinate clinic pickups and review the visit schedule.') : page === 'Appointments' ? 'Review and manage scheduled visits.' : page === 'Medical records' ? 'Consultation notes and visit summaries.' : page === 'People directory' ? 'Browse every patient, doctor and administrator in the demo clinic.' : page === 'Care details' ? 'Manage your treatments, account and emergency locations.' : page === 'Care directory' ? 'Review treatments, user accounts and emergency locations across patients.' : page === 'Weekly availability' ? 'Set the hours patients can book each week.' : page === 'Car schedule' ? 'Set recurring coverage hours for each district.' : page === 'Access log' ? 'Review actions by account and time.' : page === 'My health' ? 'Your conditions, treatments, visits and linked records.' : page === 'Patient map' ? 'View your saved current location on OpenStreetMap.' : page === 'Clinical workspace' ? 'Your assigned patients, clinical encounters and practice schedule.' : page === 'Operations' ? 'Patrol crews, service areas, equipment and transport schedules.' : page === 'Database' ? 'Explore the healthcare ERD and sample data.' : page === 'My profile' ? 'Manage your patient information and pickup location.' : 'Upcoming clinic pickups in scheduled order.'}</p>
           </div>
           {(role !== 'Doctor' && (page === 'Overview' || page === 'Appointments')) &&
               <button className="primary" onClick={() => book()}><Plus size={17}/>Book appointment</button>}</div>

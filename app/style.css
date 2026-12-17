@@ -30,16 +30,54 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   min-height: 100vh
 }
 
+.shell.role-patient {
+  --role-primary: #B8DDD3;
+  --role-light: #E8F5F2;
+  --role-text: #245C50;
+  --role-button: #0F766E
+}
+
+.shell.role-doctor {
+  --role-primary: #BFD3F5;
+  --role-light: #EAF1FC;
+  --role-text: #294B7A;
+  --role-button: #2563EB
+}
+
+.shell.role-manager {
+  --role-primary: #D6C5EF;
+  --role-light: #F1EBFA;
+  --role-text: #563A7D;
+  --role-button: #7C3AED
+}
+
+.shell.role-admin {
+  --role-primary: #EED5B2;
+  --role-light: #FBF1E4;
+  --role-text: #795126;
+  --role-button: #B45309
+}
+
 aside {
   position: fixed;
   inset: 0 auto 0 0;
   width: 224px;
-  background: #142e46;
+  background: var(--role-primary);
   color: white;
   display: flex;
   flex-direction: column;
   padding: 32px 18px;
   z-index: 4
+}
+
+.shell aside {
+  color: var(--role-text);
+}
+
+.shell aside button:active,
+.shell aside select {
+  background: var(--role-button);
+  color: white
 }
 
 .brand, .workspace, .account, header, header > div, .heading, .primary, .heroLabel, .heroLink, .panelTitle, .record, .visit, .tabs, footer, .toast {
@@ -52,7 +90,8 @@ aside {
   font-size: 30px;
   font-weight: 750;
   letter-spacing: -1.4px;
-  padding-left: 8px
+  padding-left: 8px;
+  margin-bottom: 33px;
 }
 
 .brandIcon {
@@ -78,7 +117,7 @@ aside {
   color: #9de1cd
 }
 
-.caption, .eyebrow, .heroLabel {
+.caption, .heroLabel {
   font-size: 11px;
   font-weight: 750;
   letter-spacing: 1.7px
@@ -98,7 +137,6 @@ nav button {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #d4e0e9;
   width: 100%;
   padding: 13px 14px;
   margin: 3px 0;
@@ -108,7 +146,7 @@ nav button {
 }
 
 .active {
-  background: #304f67;
+  background: var(--role-button);
   color: white
 }
 
@@ -156,11 +194,16 @@ main {
 
 header {
   height: 66px;
-  background: #fff;
+  background: var(--role-light);
+  color: var(--role-text);
   border-bottom: 1px solid #dce3e9;
   justify-content: space-between;
   padding: 0 4%;
   font-size: 14px
+}
+
+.shell header span, .shell header .date {
+  color: var(--role-text)
 }
 
 header > div, .date {
@@ -183,19 +226,6 @@ header span, .date, p, small {
   justify-content: space-between;
   gap: 18px;
   margin-bottom: 24px
-}
-
-.eyebrow {
-  color: #397062;
-  display: flex;
-  align-items: center;
-  gap: 8px
-}
-
-.eyebrow i {
-  width: 18px;
-  height: 2px;
-  background: #609a88
 }
 
 h1 {
@@ -437,7 +467,8 @@ footer {
   gap: 7px;
   margin: 22px 0;
   color: #647988;
-  font-size: 12px
+  font-size: 12px;
+  display: none;
 }
 
 footer i {
