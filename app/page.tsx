@@ -14,6 +14,7 @@ import { PatientMap } from './PatientMap'
 import { CareOperationsWorkspace } from './CareOperationsWorkspace'
 import { DoctorVisitHistory } from './DoctorVisitHistory'
 import { AppointmentRouteMap } from './AppointmentRouteMap'
+import { ManagerCancelButton } from './ManagerCancel'
 import { DatabaseConsole } from './DatabaseConsole'
 import { useEffect, useState } from 'react'
 import type {
@@ -833,6 +834,7 @@ export default function App() {
                 disabled={assignmentSavingId !== null}
                 onClick={() => void saveUnassignedAssignment(appointment)}
               >{assignmentSavingId === appointment.id ? 'Saving…' : 'Assign'}</button>
+              <ManagerCancelButton appointmentId={appointment.id} onCancelled={() => { setUnassignedLoading(true); setManagerAppointmentsLoading(true); reloadCalendar(current => current + 1) }}/>
             </div>
           })}
           {!unassignedLoading && !unassignedError && unassignedAppointments.length === 0 &&
@@ -963,6 +965,7 @@ export default function App() {
                       setManagerEditDoctorId(v.doctorId ?? null)
                       setManagerEditError('')
                     }}>Edit</button>
+                    <ManagerCancelButton appointmentId={v.id} onCancelled={() => { setUnassignedLoading(true); setManagerAppointmentsLoading(true); reloadCalendar(current => current + 1) }}/>
                   </div>}
               {routeMapAppointmentId === v.id && <AppointmentRouteMap appointmentId={v.id}/>}
             </div>)}

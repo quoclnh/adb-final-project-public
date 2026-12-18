@@ -242,6 +242,10 @@ export async function GET(request: NextRequest) {
         clinic_id: number | null
         clinic_address: string | null
         patrol_car_id: number | null
+        appointment_type: string | null
+        cancelled_by_role: string | null
+        cancel_reason: string | null
+        cancelled_at: string | null
       }>`
         SELECT
           a.appointment_id,
@@ -256,10 +260,15 @@ export async function GET(request: NextRequest) {
           d.full_name AS doctor_name,
           c.clinic_id,
           c.clinic_address,
-          a.patrol_car_id
+          a.patrol_car_id,
+          a.appointment_type,
+          ac.cancelled_by_role,
+          ac.reason AS cancel_reason,
+          to_char(ac.cancelled_at, 'YYYY-MM-DD HH24:MI') AS cancelled_at
         FROM public.appointment a
         LEFT JOIN public.doctor d ON d.doctor_id = a.doctor_id
         LEFT JOIN public.clinic c ON c.clinic_id = d.clinic_id
+        LEFT JOIN public.appointment_cancellation ac ON ac.appointment_id = a.appointment_id
         WHERE a.patient_id = ${actor}::integer
         ORDER BY a.scheduled_start DESC, a.appointment_id DESC
       `.execute(db)
@@ -334,10 +343,21 @@ export async function GET(request: NextRequest) {
               COALESCE(a.pickup_address, p.current_address) AS pickup_address,
               c.clinic_id,
               c.clinic_address,
-              a.patrol_car_id
+              a.patrol_car_id,
+              a.appointment_type,
+              ari.document_type AS identity_document_type,
+              ari.documents_verified_at IS NOT NULL AS documents_verified,
+              COALESCE((
+                SELECT json_agg(json_build_object(
+                  'file_no', f.file_no, 'file_kind', f.file_kind, 'content_type', f.content_type
+                ) ORDER BY f.file_no)
+                FROM public.appointment_request_file f
+                WHERE f.appointment_id = a.appointment_id
+              ), '[]'::json) AS request_files
             FROM public.appointment a
             JOIN public.patient p ON p.patient_id = a.patient_id
             JOIN public.doctor d ON d.doctor_id = a.doctor_id
+            LEFT JOIN public.appointment_request_identity ari ON ari.appointment_id = a.appointment_id
             LEFT JOIN public.clinic c ON c.clinic_id = d.clinic_id
             WHERE a.doctor_id = ${actor}::integer
               AND (
@@ -581,6 +601,29 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    if (action === 'cancel' && (role === 'Patient' || role === 'Manager')) {
+      const appointmentId = positiveId(body.appointmentId)
+      const reason = String(body.reason || '').trim()
+      if (reason.length < 3) throw new TypeError('Write a cancellation reason of at least 3 characters.')
+      if (reason.length > 1000) throw new TypeError('The cancellation reason must be 1000 characters or fewer.')
+      const actorId = role === 'Patient' ? positiveId(body.actor) : null
+      try {
+        await sql`
+          SELECT public.cancel_appointment_with_reason(
+            ${appointmentId}::integer, ${role}::varchar, ${actorId}::integer, ${reason}
+          )
+        `.execute(db)
+      } catch (error) {
+        // the SQL function explains why a cancel is refused
+        const message = (error as { message?: string }).message || ''
+        if ((error as { code?: string }).code === 'P0001') {
+          return NextResponse.json({ error: message }, { status: 409 })
+        }
+        throw error
+      }
+      return NextResponse.json({ appointment_id: appointmentId, status: 'cancelled' })
+    }
+
     if (role !== 'Manager' && role !== 'Doctor') {
       return NextResponse.json({ error: 'This action is not available for this role.' }, { status: 403 })
     }
@@ -615,6 +658,14 @@ export async function POST(request: NextRequest) {
       if (!ownsAppointment.rows[0].user_id) {
         return NextResponse.json({ error: 'An active doctor account is required to save this consultation.' }, { status: 403 })
       }
+      const identity = await sql<{ appointment_id: number }>`
+        SELECT appointment_id FROM public.appointment_request_identity
+        WHERE appointment_id = ${appointmentId}::integer
+      `.execute(db)
+      const documentsVerified = body.documentsVerified === true || body.documentsVerified === 'true'
+      if (identity.rows.length && !documentsVerified) {
+        throw new TypeError('Confirm that the identity documents are valid before saving the consultation.')
+      }
       const preparedEvidence = await prepareEvidence(evidenceFiles)
       const storedEvidence: string[] = []
       try {
@@ -639,6 +690,15 @@ export async function POST(request: NextRequest) {
           `.execute(transaction)
           const medicalRecordId = completed.rows[0]?.complete_appointment_consultation
           if (!medicalRecordId) throw new Error('Consultation did not return a medical record ID.')
+
+          if (identity.rows.length) {
+            await sql`
+              UPDATE public.appointment_request_identity
+              SET documents_verified_by = ${doctorId}::integer,
+                  documents_verified_at = LOCALTIMESTAMP
+              WHERE appointment_id = ${appointmentId}::integer
+            `.execute(transaction)
+          }
 
           await sql`
             UPDATE public.medical_record
