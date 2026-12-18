@@ -10,7 +10,7 @@ export async function GET(
   if (!Number.isInteger(id) || id < 1) return NextResponse.json({ error: 'Invalid patient ID' }, { status: 400 })
   try {
     const result = await sql`
-      SELECT patient_id, location_no, longitude, latitude
+      SELECT patient_id, location_no, longitude, latitude, emergency_address
       FROM get_emergency_locations(${id})
     `.execute(db)
     return NextResponse.json(result.rows)
