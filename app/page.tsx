@@ -4,7 +4,6 @@ import {
   ConsentButtons,
   Fleet,
   History,
-  label,
   useFleet,
   useVisits,
   type Visit as BoardVisit,
@@ -17,11 +16,6 @@ import { Model } from './Model'
 import { PatientMap } from './PatientMap'
 import { CareOperationsWorkspace } from './CareOperationsWorkspace'
 import { useEffect, useState } from 'react'
-import { PatientDashboard } from './components/patient-dashboard'
-import { DoctorDashboard } from './components/doctor-dashboard'
-import { AdminDashboard } from './components/admin-dashboard'
-import { ManagerDashboard } from './components/manager-dashboard'
-import { Town } from './components/dashboard-ui'
 import { managerDirectory } from './components/dashboard-data'
 import type {
   Visit,
@@ -34,23 +28,19 @@ import type {
 import {
   Activity,
   CalendarDays,
-  CarFront,
   Check,
   ChevronRight,
   ClipboardList,
   FolderOpen,
-  HeartPulse,
   LayoutDashboard,
   MapPinned,
   Menu,
   Route,
   ShieldCheck,
   UserRound,
-  Video,
   X,
 } from 'lucide-react'
 
-const visitLabel = (visit: Visit) => label(visit as unknown as BoardVisit)
 const localDay = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 const fmt = (s: string, opt: Intl.DateTimeFormatOptions) => new Date(s + 'T12:00:00').toLocaleDateString('en-US', opt)
 
@@ -65,7 +55,7 @@ export default function App() {
   const [filter, U] = useState('All');
   const [toast, Z] = useState('');
   const [confirm, C] = useState(0)
-  const [today, setToday] = useState(''), [currentTime, setCurrentTime] = useState('')
+  const [today, setToday] = useState('')
   const [revision, reloadCalendar] = useState(0)
   const [patientRecords, setPatientRecords] = useState<PatientOption[]>([]), [patientLoadError, setPatientLoadError] = useState(false)
   const [databasePatientVisits, setDatabasePatientVisits] = useState<{
@@ -551,7 +541,7 @@ export default function App() {
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc)
   }, [])
-  const [period, setPeriod] = useState('All periods'), [query, setQuery] = useState('')
+  const [query, setQuery] = useState('')
   const patientName = (v: { patient?: string }) => v.patient || name
 
   const managers = managerDirectory
@@ -613,7 +603,6 @@ export default function App() {
       const current = new Date();
       tick(current.getTime());
       setToday(localDay(current));
-      setCurrentTime(current.toTimeString().slice(0, 5));
     };
     updateTime();
     const t = setInterval(updateTime, 15000);
@@ -730,33 +719,36 @@ export default function App() {
         setUnassignedLoading(true);
         setUnassignedError('')
       }
-    }, reschedule = (v: Visit) => {
-      E(v.id);
-      M('book')
-    },
-    next = ownVisits.filter(v => v.status!=='completed' && today && currentTime && v.day + 'T' + v.time >= today + 'T' + currentTime).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)),
-    first = next[0]
+  }
+  const reschedule = (v: Visit) => {
+    E(v.id)
+    M('book')
+  }
   const menus =
-    role === 'Manager' ? ['Overview', 'Appointments', 'Pickup dispatch', 'Resource availability', 'Traffic and route disruption'] :
-    role === 'Patient' ? ['Request appointment', 'My appointments', 'Medical records', 'My profile', 'Patient map', 'My health'] :
-    role === 'Doctor' ? ['My appointments', 'Consultation', 'Appointments', 'Medical records', 'Clinical workspace']
-        : ['Overview', 'Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log']
+    role === 'Manager' ? ['Appointments', 'Pickup dispatch', 'Resource availability', 'Traffic and route disruption'] :
+    role === 'Patient' ? ['Request appointment', 'My appointments', 'Medical records', 'My profile', 'Patient map'] :
+    role === 'Doctor' ? ['Consultation', 'Appointments', 'Medical records', 'Clinical workspace']
+        : ['Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log']
   const showCareOperationsWorkspace =
     (role === 'Patient' && ['Request appointment', 'My appointments'].includes(page)) ||
-    (role === 'Doctor' && ['My appointments', 'Consultation', 'Appointments'].includes(page)) ||
-    (role === 'Manager' && ['Overview', 'Pickup dispatch', 'Resource availability', 'Traffic and route disruption'].includes(page))
-  const icons = [LayoutDashboard, CalendarDays, role === 'Admin' ? Route : FolderOpen, UserRound, Route, ClipboardList, ShieldCheck, FolderOpen]
-  const editing = ownVisits.find(v=>v.id===edit)
-  const managerTimeline = <section className="panel managerTime">
-    <div className="panelTitle"><h2>Clinic visit timeline</h2></div>
-    <div className="tabs">{['All periods', 'Planned', 'Current', 'Past'].map(t => <button key={t}
-                                                                                          className={period === t ? 'chosen' : ''}
-                                                                                          onClick={() => setPeriod(t)}>{t} ({ownVisits.filter(v => t === 'All periods' || phase(v) === t).length})</button>)}</div>
-    {ownVisits.filter(v => period === 'All periods' || phase(v) === period).sort((a, b) => (b.day + b.time).localeCompare(a.day + a.time)).slice(0,12).map(v =>
-      <div className="timelineRow" key={v.id}>
-        <strong>{patientName(v)} · {v.doctor}</strong><span>{v.day} · {v.time} · {v.mode} · {phase(v)} · {visitLabel(v)}</span>
-      </div>)}{!ownVisits.some(v => period === 'All periods' || phase(v) === period) && <p>No visits in this period.</p>}
-  </section>
+    (role === 'Doctor' && ['Consultation', 'Appointments'].includes(page)) ||
+    (role === 'Manager' && ['Pickup dispatch', 'Resource availability', 'Traffic and route disruption'].includes(page))
+  const pageIcons = {
+    'Request appointment': CalendarDays,
+    'My appointments': CalendarDays,
+    Consultation: ClipboardList,
+    Appointments: CalendarDays,
+    'Medical records': FolderOpen,
+    'My profile': UserRound,
+    'Patient map': MapPinned,
+    'Pickup dispatch': Route,
+    'Resource availability': UserRound,
+    'Traffic and route disruption': Route,
+    'Clinical workspace': ClipboardList,
+    'People directory': UserRound,
+    Database: LayoutDashboard,
+    'Access log': ShieldCheck,
+  }
   const recordList = <History key={role+actor} {...live} compact={page!=="Medical records"}/>
   const visitCard = (v: Visit, actions = false) => <div className="visit" key={v.id}>
     <div className="datebox"><small>{fmt(v.day, {month: 'short'})}</small><b>{fmt(v.day, {day: 'numeric'})}</b></div>
@@ -776,8 +768,8 @@ export default function App() {
   return <div className={`shell role-${role.toLowerCase()}`}>
     <aside className={mobile ? 'open' : ''}>
       <div className="brand"><span className="brandIcon"><Activity size={26}/></span>Careway</div>
-      <nav>{menus.map((m, i) => {
-        const I = m === 'Patient map' ? MapPinned : icons[i];
+      <nav>{menus.map(m => {
+        const I = pageIcons[m as keyof typeof pageIcons] || FolderOpen;
         return <button key={m} className={page === m ? 'active' : ''} onClick={() => go(m)}><I size={18}/>{m}</button>
       })}</nav>
       <div className="sideBottom">
@@ -805,9 +797,8 @@ export default function App() {
                     const selectedRole = e.target.value
                     R(selectedRole);
                     M('');
-                    setPeriod('All periods');
                     setQuery('');
-                    go('Overview')
+                    go(selectedRole === 'Patient' ? 'Request appointment' : selectedRole === 'Doctor' ? 'Consultation' : 'Appointments')
                   }}>{['Patient', 'Doctor', 'Manager', 'Admin'].map(r =>
             <option key={r}>{r}</option>)}</select>{role === 'Patient' &&
             <select aria-label="Demo patient" value={pi}
@@ -834,7 +825,7 @@ export default function App() {
       <div className="content">
         <div className="heading">
           <div>
-            <h1>{page === 'Overview' ? (role === 'Patient' ? 'Care overview' : role === 'Doctor' ? 'Clinical overview' : role === 'Admin' ? 'Admin overview' : 'Dispatch overview') : page}</h1>
+            <h1>{page}</h1>
           </div>
         </div>
         {page === 'People directory' && role === 'Admin' &&
@@ -847,57 +838,9 @@ export default function App() {
                   <strong>{x}</strong><span>{group === 'Manageristrators' ? 'Clinic manageristration' : ownVisits.filter(v => group === 'Doctors' ? v.doctor === x : patientName(v) === x).length + ' appointment(s)'}</span>
                 </div>)}</section>)}</section>}
         {loadError&&<p role="alert">{loadError}</p>}
-        {role!=='Patient'&&!(role==='Manager'&&page==='Appointments')&&['Overview','Appointments','Pickup dispatch','Clinical workspace'].includes(page)&&<VisitBoard key={role+actor} {...live} visits={ownVisits as unknown as BoardVisit[]} page={page}/>}
+        {role!=='Patient'&&!(role==='Manager'&&page==='Appointments')&&['Appointments','Pickup dispatch','Clinical workspace'].includes(page)&&<VisitBoard key={role+actor} {...live} visits={ownVisits as unknown as BoardVisit[]} page={page}/>}
         {role==='Manager'&&page==='People directory'&&<Fleet cars={fleet.rows}/>}
         {fleet.error&&<p role="alert">{fleet.error}</p>}
-        {page === 'Overview' && role === 'Patient' &&
-          <PatientDashboard
-            town={<Town/>}
-            nextAppointment={<h2>{first ? first.mode : 'No upcoming visits'}</h2>}
-            firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
-            onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
-            onHealth={() => go('My health')}
-            onAppointments={() => go('Appointments')}
-            upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
-            recentRecords={recordList}
-            onMedicalRecords={() => go('Medical records')}
-          />}
-        {page === 'Overview' && role === 'Doctor' &&
-          <DoctorDashboard
-            town={<Town/>}
-            nextAppointment={<h2>{first ? first.mode : 'No upcoming visits'}</h2>}
-            firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
-            onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
-            onAppointments={() => go('Appointments')}
-            onMedicalRecords={() => go('Medical records')}
-            upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
-            recentRecords={recordList}
-            onNewAssessment={() => go('Appointments')}
-          />}
-        {page === 'Overview' && role === 'Admin' &&
-          <AdminDashboard
-            town={<Town/>}
-            nextAppointment={<h2>{first ? first.mode : 'No upcoming visits'}</h2>}
-            firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
-            onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
-            onDispatch={() => go('Pickup dispatch')}
-            onAppointments={() => go('Appointments')}
-            upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
-            pickupHistory={next.filter(v=>v.mode==='Clinic pickup').slice(0,2).map(v=>visitCard(v))}
-            onPickupDispatch={() => go('Pickup dispatch')}
-          />}
-        {page === 'Overview' && role === 'Manager' &&
-          <ManagerDashboard
-            town={<Town/>}
-            timeline={managerTimeline}
-            nextAppointment={<h2>{first ? first.mode : 'No upcoming visits'}</h2>}
-            firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
-            onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
-            onDispatch={() => go('Pickup dispatch')}
-            onAppointments={() => go('Appointments')}
-            upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
-            pickupQueue={next.filter(v=>v.car).slice(0,2).map(v=>visitCard(v))}
-          />}
         {role === 'Manager' && page === 'Appointments' && <section className="panel managerTime managerUnassignedPanel">
           <div className="panelTitle">
             <h2>Appointments awaiting assignment ({unassignedTotal})</h2>
@@ -1188,7 +1131,7 @@ export default function App() {
         </select></label><Week
             key={carOwner} owner={carOwner} schedule={weekly} onSave={v => setWeek(carOwner, v)}/></section>}
         {page==='Access log'&&<AuditTrail role={role}/>}
-        {['My health','Clinical workspace','Operations'].includes(page) &&
+        {['Clinical workspace','Operations'].includes(page) &&
             <Relations recordsOnly={page === 'Medical records'} key={role + doctor + pi} role={role} name={activePatient}
                        patientId={String(pi)} onAudit={audit}
                        doctorId={doctorId ? String(doctorId) : ''}/>}
