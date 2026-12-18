@@ -830,7 +830,7 @@ export default function App() {
                   <strong>{x}</strong><span>{group === 'Manageristrators' ? 'Clinic manageristration' : ownVisits.filter(v => group === 'Doctors' ? v.doctor === x : patientName(v) === x).length + ' appointment(s)'}</span>
                 </div>)}</section>)}</section>}
         {loadError&&<p role="alert">{loadError}</p>}
-        {role!=='Patient'&&['Overview','Appointments','Pickup dispatch','Clinical workspace'].includes(page)&&<VisitBoard key={role+actor} {...live} visits={ownVisits as unknown as BoardVisit[]} page={page}/>}
+        {role!=='Patient'&&!(role==='Manager'&&page==='Appointments')&&['Overview','Appointments','Pickup dispatch','Clinical workspace'].includes(page)&&<VisitBoard key={role+actor} {...live} visits={ownVisits as unknown as BoardVisit[]} page={page}/>}
         {role==='Manager'&&page==='People directory'&&<Fleet cars={fleet.rows}/>}
         {fleet.error&&<p role="alert">{fleet.error}</p>}
         {page === 'Overview' && role === 'Patient' &&
@@ -885,7 +885,7 @@ export default function App() {
             upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
             pickupQueue={next.filter(v=>v.car).slice(0,2).map(v=>visitCard(v))}
           />}
-        {role === 'Admin' && page === 'Appointments' && <section className="panel managerTime managerUnassignedPanel">
+        {role === 'Manager' && page === 'Appointments' && <section className="panel managerTime managerUnassignedPanel">
           <div className="panelTitle">
             <h2>Appointments awaiting assignment ({unassignedTotal})</h2>
           </div>
@@ -1143,7 +1143,7 @@ export default function App() {
               Z('Profile saved')
             }}/>}
         {page === 'Patient map' && role === 'Patient' && <PatientMap key={pi} patientId={String(pi)}/>}
-        <WorkflowWorkspace
+        {!(role === 'Manager' && page === 'Appointments') && <WorkflowWorkspace
           key={`${role}-${actor}`}
           role={role as 'Patient' | 'Doctor' | 'Manager'}
           page={page}
@@ -1151,7 +1151,7 @@ export default function App() {
           revision={revision}
           refresh={() => reloadCalendar(value => value + 1)}
           notify={Z}
-        />
+        />}
         <footer><ShieldCheck size={14}/> Database-backed care workspace <i/> PostgreSQL</footer>
       </div>
     </main>
