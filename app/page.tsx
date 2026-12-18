@@ -7,7 +7,7 @@ import {
   label,
   useFleet,
   useVisits,
-  type Visit,
+  type Visit as BoardVisit,
   VisitBoard
 } from './VisitBoard'
 import { Availability } from './Availability'
@@ -48,8 +48,14 @@ type Visit = { patientId?:number; doctorId?:number;
   doctor: string,
   mode: string,
   car: number | null,
-  patient?: string
+  patient?: string,
+  ended?: string,
+  status?: string,
+  stage?: string,
+  address?: string,
+  symptoms?: string
 }
+const visitLabel = (visit: Visit) => label(visit as unknown as BoardVisit)
 type PatientOption = {
   patient_id: number
   full_name: string
@@ -598,6 +604,17 @@ export default function App() {
   const ownVisits = role === 'Patient'
     ? databasePatientVisits?.patientId === pi ? databasePatientVisits.visits : []
     : databaseRoleVisits
+  const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Nora Chen' : role
+  const liveActor = role === 'Patient' ? pi : role === 'Doctor' ? (doctorId || 0) : role === 'Manager' ? 389 : 1
+  const live = {
+    ...useVisits(role, pi, doctorId, revision),
+    role,
+    actor: liveActor,
+    revision,
+    refresh: () => reloadCalendar(value => value + 1),
+  }
+  const loadError = live.error
+  const clinic = 'Central clinic'
   const sortedManagerAppointments = [...managerAppointments].sort((a, b) =>
     (a.day + a.time).localeCompare(b.day + b.time) ||
     (a.priority ?? 1) - (b.priority ?? 1) ||
@@ -777,7 +794,7 @@ export default function App() {
                                                                                           onClick={() => setPeriod(t)}>{t} ({ownVisits.filter(v => t === 'All periods' || phase(v) === t).length})</button>)}</div>
     {ownVisits.filter(v => period === 'All periods' || phase(v) === period).sort((a, b) => (b.day + b.time).localeCompare(a.day + a.time)).slice(0,12).map(v =>
       <div className="timelineRow" key={v.id}>
-        <strong>{patientName(v)} · {v.doctor}</strong><span>{v.day} · {v.time} · {v.mode} · {phase(v)} · {label(v)}</span>
+        <strong>{patientName(v)} · {v.doctor}</strong><span>{v.day} · {v.time} · {v.mode} · {phase(v)} · {visitLabel(v)}</span>
       </div>)}{!ownVisits.some(v => period === 'All periods' || phase(v) === period) && <p>No visits in this period.</p>}
   </section>
   const recordList = <History key={role+actor} {...live} compact={page!=="Medical records"}/>
@@ -787,8 +804,8 @@ export default function App() {
       <strong>{v.mode}</strong><small>{v.doctor} · {v.time}</small><small>{v.mode === 'Clinic pickup' ? clinic : 'Online appointment'}</small>
       {role === 'Doctor' && <small>Appointment ID: {v.id}</small>}
     </div>
-    {actions && role==="Patient" && <ConsentButtons visit={v} refresh={live.refresh}/>}
-    {actions && !['transport','arrived','completed'].includes(v.stage) && <div className="actions">
+    {actions && role==="Patient" && <ConsentButtons visit={v as unknown as BoardVisit} refresh={live.refresh}/>}
+    {actions && !['transport','arrived','completed'].includes(v.stage || '') && <div className="actions">
         <button onClick={() => book(v.mode, v)}>Reschedule</button>
         <button onClick={() => {
           C(v.id);
@@ -871,7 +888,7 @@ export default function App() {
                   <strong>{x}</strong><span>{group === 'Manageristrators' ? 'Clinic manageristration' : ownVisits.filter(v => group === 'Doctors' ? v.doctor === x : patientName(v) === x).length + ' appointment(s)'}</span>
                 </div>)}</section>)}</section>}
         {loadError&&<p role="alert">{loadError}</p>}
-        {role!=='Patient'&&['Overview','Appointments','Pickup dispatch','Clinical workspace'].includes(page)&&<VisitBoard key={role+actor} {...live} visits={ownVisits} page={page}/>}
+        {role!=='Patient'&&['Overview','Appointments','Pickup dispatch','Clinical workspace'].includes(page)&&<VisitBoard key={role+actor} {...live} visits={ownVisits as unknown as BoardVisit[]} page={page}/>}
         {role==='Manager'&&page==='People directory'&&<Fleet cars={fleet.rows}/>}
         {fleet.error&&<p role="alert">{fleet.error}</p>}
         {page === 'Overview' && <>{role === 'Manager' && managerTimeline}
@@ -882,7 +899,7 @@ export default function App() {
                       weekday: 'long',
                       month: 'short',
                       day: 'numeric'
-                    })} <b>·</b> {first.time} · {label(first)}</> : 'Your next appointment will appear here.'}</div>
+                    })} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}</div>
                   {first && <button className="heroLink" onClick={() => {
                     E(first.id);
                     M('detail')
@@ -1172,7 +1189,7 @@ export default function App() {
           key={`${role}-${actor}`}
           role={role as 'Patient' | 'Doctor' | 'Manager'}
           page={page}
-          actor={actor}
+          actor={liveActor}
           revision={revision}
           refresh={() => reloadCalendar(value => value + 1)}
           notify={Z}
@@ -1184,7 +1201,7 @@ export default function App() {
         <section className={modal === 'book' ? 'dialog booking' : 'dialog'} role="dialog" aria-modal="true"
                  aria-label="Care details">
             <button className="close" aria-label="Close dialog" onClick={() => M('')}><X size={19}/></button>
-          {modal==='book'?<Availability role={role} doctors={doctorRecords} patients={patientRecords} mode={mode} doctorId={editing?.doctorId??doctorId} patientId={editing?.patientId??pi} initial={editing?.day} symptoms={editing?.symptoms} duration={editing&&new Date(editing.ended.replace(' ','T')).getTime()-new Date(editing.day+'T'+editing.time).getTime()===3600000?60:30} edit={edit} done={()=>{reloadCalendar(x=>x+1);M('');go('Appointments');Z(edit?'Appointment updated':'Appointment confirmed')}}/> : modal==='cancel'?<><h2>Cancel this visit?</h2><p>The reserved time will become available
+          {modal==='book'?<Availability role={role} doctors={doctorRecords} patients={patientRecords} mode={mode} doctorId={editing?.doctorId??doctorId} patientId={editing?.patientId??pi} initial={editing?.day} symptoms={editing?.symptoms} duration={editing&&editing.ended?new Date(editing.ended.replace(' ','T')).getTime()-new Date(editing.day+'T'+editing.time).getTime()===3600000?60:30:30} edit={edit} done={()=>{reloadCalendar(x=>x+1);M('');go('Appointments');Z(edit?'Appointment updated':'Appointment confirmed')}}/> : modal==='cancel'?<><h2>Cancel this visit?</h2><p>The reserved time will become available
             again.</p>
             <button className="primary" onClick={async () => {
               const response=await fetch('/api/pickup?role='+role+'&id='+actor,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancel',visit:confirm})})
@@ -1197,7 +1214,7 @@ export default function App() {
             </button>
           </> : modal === 'detail' ? <><h2>Appointment details</h2>{ownVisits.filter(v => v.id === edit).map(v => <div
             key={v.id}>{visitCard(v)}
-            <p>{v.mode==='Clinic pickup'?v.address+' · '+label(v):'Online consultation'}</p>
+            <p>{v.mode==='Clinic pickup'?(v.address || 'Clinic pickup')+' · '+visitLabel(v):'Online consultation'}</p>
           </div>)}</> : null}</section>
     </div>}{toast && <div role="status" className="toast"><Check size={16}/>{toast}</div>}</div>
 }
