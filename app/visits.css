@@ -1,0 +1,69 @@
+.live,
+.liveActions,
+.liveActions form,
+.liveActions label {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.live {
+  margin-bottom: 18px;
+}
+.liveActions,
+.live .entry {
+  border: 1px solid #d3e4e2;
+  padding: 15px;
+  border-radius: 13px;
+  background: #f7fbfa;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.liveActions {
+  margin: 0;
+}
+.live .fleet {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+  gap: 10px;
+  max-height: 430px;
+  overflow: auto;
+}
+.live select,
+.live input:not([type="checkbox"]),
+.live textarea {
+  background: white;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px;
+  border: 1px solid #bcd2ce;
+  border-radius: 9px;
+  color: #173b3a;
+  font: inherit;
+}
+.live input[type="checkbox"] {
+  width: auto;
+}
+.live button:not(.primary) {
+  background: #e2f1ee;
+  color: #114e47;
+  padding: 10px;
+  border: 0;
+  border-radius: 9px;
+}
+.live button:disabled {
+  opacity: 0.55;
+}
+.live p {
+  margin: 2px 0;
+  line-height: 1.5;
+}
+.live summary {
+  cursor: pointer;
+}
+.live [role="alert"] {
+  color: #98322b;
+}
+.liveActions label {
+  gap: 6px;
+}

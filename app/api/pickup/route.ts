@@ -1,0 +1,76 @@
+import { db } from "@/lib/db";
+import { sql } from "kysely";
+import { NextRequest, NextResponse } from "next/server";
+const json = NextResponse.json;
+function positive(n: unknown) {
+  if (!Number.isSafeInteger(Number(n)) || Number(n) < 1) throw new TypeError();
+  return Number(n);
+}
+async function handle(req: NextRequest) {
+  try {
+    const q = req.nextUrl.searchParams,
+      role = q.get("role");
+    if (!["Patient", "Doctor", "Manager", "Admin"].includes(role || ""))
+      throw new TypeError();
+    const actor =
+      role === "Patient" || role === "Doctor" ? positive(q.get("id")) : 0;
+    if (req.method === "GET") {
+      if (q.has("logs") && ["Manager", "Admin"].includes(role!))
+        return json((await sql`select * from cw_log_list()`.execute(db)).rows);
+      if (q.has("records"))
+        return json(
+          (
+            await sql`select * from cw_clinical_history(${role}::text,${actor}::int)`.execute(
+              db,
+            )
+          ).rows,
+        );
+      if (q.has("fleet") && ["Manager", "Admin"].includes(role!))
+        return json((await sql`select * from cw_fleet()`.execute(db)).rows);
+      if (role !== "Manager") throw new TypeError();
+      return json(
+        (
+          await sql`select * from cw_eligible_cars(${positive(q.get("visit"))}::int)`.execute(
+            db,
+          )
+        ).rows,
+      );
+    }
+    const { action, visit, data } = await req.json();
+    if (action === "consent" && role === "Patient")
+      await sql`select cw_consent(${actor}::int,${positive(visit)}::int,${data.kind}::text)`.execute(
+        db,
+      );
+    else if (action === "view")
+      await sql`select cw_log_record_view(${role}::text,${actor}::int,${positive(visit)}::int)`.execute(
+        db,
+      );
+    else if (action === "release" && role === "Doctor")
+      await sql`select cw_release_record(${actor}::int,${positive(visit)}::int)`.execute(
+        db,
+      );
+    else
+      await sql`select cw_visit_action(${positive(visit)}::int,${role}::text,${actor}::int,${action}::text,${JSON.stringify(data || {})}::jsonb)`.execute(
+        db,
+      );
+    return json({ ok: true });
+  } catch (e) {
+    const err = e as { code?: string; message: string };
+    console.error("Visit API", err.code);
+    return json(
+      {
+        error:
+          e instanceof TypeError
+            ? "Check role or visit ID."
+            : err.code === "P0001"
+              ? err.message
+              : err.code?.startsWith("23")
+                ? "A booking or record conflicts with this update. Refresh and retry."
+                : "Check the database, AGE graph and installed visit functions.",
+      },
+      { status: 409 },
+    );
+  }
+}
+export const GET = handle;
+export const POST = handle;
