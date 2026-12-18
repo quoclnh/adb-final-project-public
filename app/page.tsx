@@ -97,7 +97,7 @@ export default function App() {
   useEffect(() => {
     const controller = new AbortController()
 
-    fetch('/api/patients', { signal: controller.signal })
+    fetch('/api/patients', {signal: controller.signal})
       .then(response => {
         if (!response.ok) throw new Error('Patient API returned an error')
         return response.json() as Promise<PatientOption[]>
@@ -151,7 +151,7 @@ export default function App() {
     Promise.all([carOwner.slice(4)].map(async patrolCarId => {
       const response = await fetch(`/api/patrol-cars/${patrolCarId}/schedule`, {signal: controller.signal})
       if (!response.ok) throw new Error('Unable to load patrol car schedule')
-      const rows = await response.json() as {operation_day: string; hours_available: number}[]
+      const rows = await response.json() as { operation_day: string; hours_available: number }[]
       const slots = rows.flatMap(row => {
         const date = new Date(row.operation_day + 'T12:00:00')
         const weekday = (date.getDay() + 6) % 7
@@ -198,8 +198,8 @@ export default function App() {
     }
   }
   const audit = (record: string, action: string) => {
-    const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Admin' ? 'Nora Chen' : role;
-    const user_id = role === 'Patient' ? 'P' + pi : role === 'Doctor' && doctorId ? 'D' + doctorId : role === 'Admin' ? '389' : 'M1';
+    const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Nora Chen' : role;
+    const user_id = role === 'Patient' ? 'P' + pi : role === 'Doctor' && doctorId ? 'D' + doctorId : role === 'Manager' ? '389' : 'M1';
     const data = [{
       actor,
       user_id,
@@ -300,12 +300,12 @@ export default function App() {
     <aside className={mobile ? 'open' : ''}>
       <div className="brand"><span className="brandIcon"><Activity size={26}/></span>Careway</div>
       <nav>{menus.map((m, i) => {
-        const I = m === 'Patient map' ? MapPinned : m==='Weekly availability'?CalendarDays:icons[i];
+        const I = m === 'Patient map' ? MapPinned : m === 'Weekly availability' ? CalendarDays : icons[i];
         return <button key={m} className={page === m ? 'active' : ''} onClick={() => go(m)}><I size={18}/>{m}</button>
       })}</nav>
       <div className="sideBottom">
         <div className="account"><span
-                className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Care manager' : 'Nora Chen'}</strong><small>{role} account</small></span>
+          className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Admin' ? 'Care admin' : 'Nora Chen'}</strong><small>{role} account</small></span>
         </div>
       </div>
     </aside>
@@ -331,7 +331,7 @@ export default function App() {
                     setPeriod('All periods');
                     setQuery('');
                     go('Overview')
-                  }}>{['Patient', 'Doctor', 'Admin', 'Manager'].map(r =>
+                  }}>{['Patient', 'Doctor', 'Manager', 'Admin'].map(r =>
             <option key={r}>{r}</option>)}</select>{role === 'Patient' &&
             <select aria-label="Demo patient" value={pi}
                     onChange={e => {
@@ -351,23 +351,25 @@ export default function App() {
               chooseDoctor(selected?.full_name || '')
               M('');
               K(null)
-            }}>{doctorRecords.map(row => <option key={row.doctor_id} value={row.doctor_id}>{row.full_name}</option>)}</select>}
-        </div></header>
+            }}>{doctorRecords.map(row => <option key={row.doctor_id}
+                                                 value={row.doctor_id}>{row.full_name}</option>)}</select>}
+        </div>
+      </header>
       <div className="content">
         <div className="heading">
           <div>
-            <h1>{page === 'Overview' ? (role === 'Patient' ? 'Care overview' : role === 'Doctor' ? 'Clinical overview' : role === 'Manager' ? 'Manager overview' : 'Dispatch overview') : page}</h1>
+            <h1>{page === 'Overview' ? (role === 'Patient' ? 'Care overview' : role === 'Doctor' ? 'Clinical overview' : role === 'Admin' ? 'Admin overview' : 'Dispatch overview') : page}</h1>
           </div>
           {(role !== 'Doctor' && (page === 'Overview' || page === 'Appointments')) &&
               <button className="primary" onClick={() => book()}><Plus size={17}/>Book appointment</button>}</div>
-        {page === 'People directory' && role === 'Manager' &&
+        {page === 'People directory' && role === 'Admin' &&
             <section className="panel form"><label>Search people<input value={query}
                                                                        onChange={e => setQuery(e.target.value)}
-                                                                       placeholder="Name or role"/></label>{[['Patients', patients], ['Doctors', doctors], ['Administrators', admins]].map(([group, list]) =>
+                                                                       placeholder="Name or role"/></label>{[['Patients', patients], ['Doctors', doctors], ['Manageristrators', managers]].map(([group, list]) =>
               <section key={String(group)}>
                 <h2>{group} ({list.length})</h2>{(list as string[]).filter(x => (group + ' ' + x).toLowerCase().includes(query.toLowerCase())).map(x =>
                 <div className="timelineRow" key={x}>
-                  <strong>{x}</strong><span>{group === 'Administrators' ? 'Clinic administration' : ownVisits.filter(v => group === 'Doctors' ? v.doctor === x : patientName(v) === x).length + ' appointment(s)'}</span>
+                  <strong>{x}</strong><span>{group === 'Manageristrators' ? 'Clinic manageristration' : ownVisits.filter(v => group === 'Doctors' ? v.doctor === x : patientName(v) === x).length + ' appointment(s)'}</span>
                 </div>)}</section>)}</section>}
         {loadError&&<p role="alert">{loadError}</p>}
         {role!=='Patient'&&['Overview','Appointments','Pickup dispatch','Clinical workspace'].includes(page)&&<VisitBoard key={role+actor} {...live} visits={ownVisits} page={page}/>}
@@ -402,14 +404,14 @@ export default function App() {
                     </div>
                   {next.slice(0, 2).map(v => visitCard(v))}{!next.length && <p>No upcoming appointments.</p>}</section>
                 <section className="panel">
-                    <div className="panelTitle"><h2>{role === 'Admin' ? 'Pickup queue' : 'Recent records'}</h2>
-                        <button onClick={() => go(role === 'Admin' ? 'Pickup dispatch' : 'Medical records')}>View all
+                    <div className="panelTitle"><h2>{role === 'Manager' ? 'Pickup queue' : 'Recent records'}</h2>
+                        <button onClick={() => go(role === 'Manager' ? 'Pickup dispatch' : 'Medical records')}>View all
                         </button>
                     </div>
-                  {role === 'Admin' ? next.filter(v => v.car).slice(0, 2).map(v => visitCard(v)) : recordList}</section>
+                  {role === 'Manager' ? next.filter(v => v.car).slice(0, 2).map(v => visitCard(v)) : recordList}</section>
             </div>
         </>}
-        {role === 'Manager' && page === 'Appointments' && managerTimeline}{page === 'Appointments' &&
+        {role === 'Admin' && page === 'Appointments' && adminTimeline}{page === 'Appointments' &&
           <section className="panel">
               <div className="tabs">{['All', 'Clinic pickup', 'Online consultation'].map(s => <button
                 className={s === filter ? 'chosen' : ''} onClick={() => U(s)} key={s}>{s}</button>)}</div>
@@ -431,9 +433,9 @@ export default function App() {
             <Relations recordsOnly={page === 'Medical records'} key={role + doctor + pi} role={role} name={activePatient}
                        patientId={String(pi)} onAudit={audit}
                        doctorId={doctorId ? String(doctorId) : ''}/>}
-        {((page === 'Care directory' && role === 'Manager') || (page === 'Care details' && role === 'Patient')) &&
-            <CareLists key={role + pi} manager={role === 'Manager'} id={String(pi)} names={patients}/>}
-        {page === 'Database' && role === 'Manager' && <Model/>}
+        {((page === 'Care directory' && role === 'Admin') || (page === 'Care details' && role === 'Patient')) &&
+            <CareLists key={role + pi} admin={role === 'Admin'} id={String(pi)} names={patients}/>}
+        {page === 'Database' && role === 'Admin' && <Model/>}
         {page === 'My profile' && role === 'Patient' &&
             <Profile key={pi} patientId={String(pi)} onSave={(n, a) => {
               if (pi === 1) {
@@ -457,7 +459,7 @@ export default function App() {
                 const response=await fetch('/api/pickup?role='+role+'&id='+actor,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancel',visit:confirm})})
                 const result = await response.json().catch(() => null)
                 if (!response.ok) throw new Error(result?.error || 'Unable to cancel appointment')
-                reloadCalendar(x=>x+1)
+                reloadCalendar(x => x + 1)
                 M('');
                 Z('Appointment cancelled')
               } catch (error) {

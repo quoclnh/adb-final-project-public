@@ -34,8 +34,8 @@ async function verifier(password: string, salt: string) {
   return Array.from(new Uint8Array(bytes), v => v.toString(16).padStart(2, '0')).join('')
 }
 
-export function CareLists({manager, id, names, initial = 'Treatments'}: {
-  manager: boolean;
+export function CareLists({admin, id, names, initial = 'Treatments'}: {
+  admin: boolean;
   id: string;
   names: string[];
   initial?: Kind
@@ -127,7 +127,7 @@ export function CareLists({manager, id, names, initial = 'Treatments'}: {
     Status: r.is_active === 't' ? 'Active' : 'Inactive',
     Linked: r.patient_id ? label(r.patient_id) : r.doctor_id ? 'Doctor ' + r.doctor_id : '—'
   }))
-  const rows = (records as Row[]).filter(r => (manager || r.patient_id === id) && Object.values(r).join(' ').toLowerCase().includes(query.toLowerCase()))
+  const rows = (records as Row[]).filter(r => (admin || r.patient_id === id) && Object.values(r).join(' ').toLowerCase().includes(query.toLowerCase()))
   const cols = kind === 'Treatments' ? ['Patient', 'Treatment', 'Status'] : kind === 'Emergency locations' ? ['Patient', 'Number', 'Location'] : ['User ID', 'Username', 'Role', 'Status', 'Linked']
   return <div className="rel">
     <div className="tabs">{kinds.map(k => <button key={k} className={kind === k ? 'chosen' : ''} onClick={() => {
@@ -136,9 +136,9 @@ export function CareLists({manager, id, names, initial = 'Treatments'}: {
       L(20);
       M('');
       E('')
-    }}>{!manager && k === 'User accounts' ? 'My account' : k}</button>)}</div>
+    }}>{!admin && k === 'User accounts' ? 'My account' : k}</button>)}</div>
     <section className="panel model form">
-      <h2>{!manager && kind === 'User accounts' ? 'My account' : kind}</h2>{manager &&
+      <h2>{!admin && kind === 'User accounts' ? 'My account' : kind}</h2>{admin &&
         <label>Search by name, ID, role or status<input value={query} onChange={e => {
           Q(e.target.value);
           L(20)
@@ -146,10 +146,10 @@ export function CareLists({manager, id, names, initial = 'Treatments'}: {
       <div className="gridScroll">
         <table>
           <thead>
-          <tr>{cols.map(k => <th key={k}>{k}</th>)}{!manager && kind === 'Emergency locations' && <th>Actions</th>}</tr>
+          <tr>{cols.map(k => <th key={k}>{k}</th>)}{!admin && kind === 'Emergency locations' && <th>Actions</th>}</tr>
           </thead>
           <tbody>{rows.slice(0, limit).map((r, i) => <tr key={i}>{cols.map(k => <td
-            key={k}>{r[k]}</td>)}{!manager && kind === 'Emergency locations' && <td>
+            key={k}>{r[k]}</td>)}{!admin && kind === 'Emergency locations' && <td>
               <button onClick={() => {
                 const p = r.Location.match(/POINT\s*\(\s*([\d.+-]+)\s+([\d.+-]+)/i);
                 X(p?.[1] || '');
@@ -170,7 +170,7 @@ export function CareLists({manager, id, names, initial = 'Treatments'}: {
       </div>
       {!rows.length && <p>No matching entries.</p>}{rows.length > limit &&
         <button onClick={() => L(limit + 50)}>Show more</button>}</section>
-    {!manager && kind === 'Emergency locations' && <form className="panel form" onSubmit={e => {
+    {!admin && kind === 'Emergency locations' && <form className="panel form" onSubmit={e => {
       e.preventDefault();
       const no = editing || String(Math.max(0, ...own.map(r => +r.location_no)) + 1);
       persistLocations([...own.filter(r => r.location_no !== no), {
@@ -190,7 +190,7 @@ export function CareLists({manager, id, names, initial = 'Treatments'}: {
         </div>
         <button className="primary">Save location</button>
     </form>}
-    {!manager && kind === 'User accounts' && account &&
+    {!admin && kind === 'User accounts' && account &&
         <form key={account.user_id} className="panel form" onSubmit={async e => {
           e.preventDefault();
           const form = e.currentTarget, f = new FormData(form),
