@@ -492,6 +492,14 @@ export async function POST(request: NextRequest) {
         || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
         throw new TypeError('Choose a valid pickup location on the map.')
       }
+      // the requested slot must be in the future and within one year (server side check)
+      const slotCheck = await sql<{ ok: boolean }>`
+        SELECT (${String(body.start || '')}::timestamp > (now() AT TIME ZONE 'Asia/Taipei')
+            AND ${String(body.start || '')}::timestamp <= (now() AT TIME ZONE 'Asia/Taipei') + INTERVAL '1 year') AS ok
+      `.execute(db)
+      if (!slotCheck.rows[0]?.ok) {
+        throw new TypeError('Choose a date and time later than now and within one year.')
+      }
       const submissionKey = String(body.submissionKey || '')
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(submissionKey)) {
         throw new TypeError('A valid request submission key is required.')
