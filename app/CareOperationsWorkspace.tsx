@@ -11,7 +11,7 @@ import {
   MAX_EVIDENCE_TOTAL_SIZE_BYTES,
   MAX_EVIDENCE_TOTAL_SIZE_MB,
 } from '@/lib/evidence-limits'
-import { OnlineConsultationFields, emptyOnlineConsultation, onlineConsultationProblem, type OnlineConsultationValue } from './OnlineConsultationFields'
+import { OnlineConsultationFields, emptyOnlineConsultation, onlineConsultationProblems, type OnlineConsultationValue } from './OnlineConsultationFields'
 import './care-operations.css'
 
 type PickupLocation = {
@@ -167,6 +167,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   const [pickupLocationsLoading, setPickupLocationsLoading] = useState(false)
   const [submissionKey, setSubmissionKey] = useState('')
   const [onlineConsultation, setOnlineConsultation] = useState<OnlineConsultationValue>(emptyOnlineConsultation)
+  const [requestProblems, setRequestProblems] = useState<string[]>([])
   const [priority, setPriority] = useState(3)
   const [doctorChoice, setDoctorChoice] = useState('')
   const [carChoice, setCarChoice] = useState('')
@@ -413,21 +414,24 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
 
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!start) return setError('Choose a requested date and time.')
     const isOnline = appointmentType === 'Online consultation'
     // An online consultation uses the saved current location for clinic comparison
     const location = isOnline
       ? pickupLocations.find(item => item.id === 'current')
       : pickupLocations.find(item => item.id === selectedPickupLocationId)
+    const problems: string[] = []
+    if (!symptoms.trim()) problems.push('Symptoms')
+    if (!start) problems.push('Date and time')
     if (!location) {
-      return setError(isOnline
-        ? 'Add a current location in your patient profile first.'
-        : 'Choose one of your saved pickup locations.')
+      problems.push(isOnline
+        ? 'A current location in your patient profile'
+        : 'Pickup location')
+    } else if (!isOnline && !pickupAddress.trim()) {
+      problems.push('Pickup address')
     }
-    if (isOnline) {
-      const problem = onlineConsultationProblem(onlineConsultation)
-      if (problem) return setError(problem)
-    }
+    if (isOnline) problems.push(...onlineConsultationProblems(onlineConsultation))
+    setRequestProblems(problems)
+    if (problems.length || !location || !start) return
     const requestedStart = new Date(start)
     const requestedEnd = new Date(requestedStart.getTime() + 30 * 60000)
     const requestKey = submissionKey || crypto.randomUUID()
@@ -458,6 +462,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
       setStart('')
       setSubmissionKey('')
       setOnlineConsultation(emptyOnlineConsultation)
+      setRequestProblems([])
       setNotice('Request submitted. You can follow it under My appointment.')
     }
   }
@@ -511,7 +516,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   if (role === 'Patient') {
     if (page === 'Request appointment') return <div className="careOperationsStack">
       <section className="panel form careOperationsForm">
-        <form className="form" onSubmit={submitRequest}>
+        <form className="form" noValidate onSubmit={submitRequest}>
           <label>Appointment type
             <select required value={appointmentType} onChange={event => {
               const value = event.target.value
@@ -622,8 +627,14 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
                 setLongitude(location.longitude)
               }}/>
           </div>}
-          <button className="primary" disabled={busy || pickupLocationsLoading || !start
-            || (appointmentType === 'Clinic pickup' && !selectedPickupLocationId)}>{busy ? 'Submitting…' : 'Submit request'}</button>
+          {requestProblems.length > 0 &&
+            <div role="alert" style={{ border: '1px solid #fecaca', background: '#fef2f2', color: '#991b1b', borderRadius: 10, padding: '10px 14px' }}>
+              <b>Please complete these required fields:</b>
+              <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
+                {requestProblems.map(problem => <li key={problem}>{problem}</li>)}
+              </ul>
+            </div>}
+          <button className="primary" disabled={busy || pickupLocationsLoading}>{busy ? 'Submitting…' : 'Submit request'}</button>
         </form>
       </section>
       <CareOperationsFeedback error={error} notice={notice}/>
