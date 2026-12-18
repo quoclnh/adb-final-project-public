@@ -131,6 +131,14 @@ function formattedSlot(start?: string, end?: string) {
   return `${start.replace('T', ' ').slice(0, 16)}${end ? ` – ${end.replace('T', ' ').slice(11, 16)}` : ''}`
 }
 
+// Requests can be made from today up to one year ahead
+function requestDateBounds() {
+  const today = new Date()
+  const last = new Date(today)
+  last.setFullYear(today.getFullYear() + 1)
+  return { min: dayKey(today), max: dayKey(last) }
+}
+
 function dayKey(value: Date) {
   const year = value.getFullYear()
   const month = String(value.getMonth() + 1).padStart(2, '0')
@@ -168,6 +176,9 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   const [submissionKey, setSubmissionKey] = useState('')
   const [onlineConsultation, setOnlineConsultation] = useState<OnlineConsultationValue>(emptyOnlineConsultation)
   const [requestProblems, setRequestProblems] = useState<string[]>([])
+  // read the clock after the page loads, not while the page is prerendered
+  const [dateBounds, setDateBounds] = useState<{ min: string; max: string } | null>(null)
+  useEffect(() => { setDateBounds(requestDateBounds()) }, [])
   const [priority, setPriority] = useState(3)
   const [doctorChoice, setDoctorChoice] = useState('')
   const [carChoice, setCarChoice] = useState('')
@@ -421,7 +432,16 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
       : pickupLocations.find(item => item.id === selectedPickupLocationId)
     const problems: string[] = []
     if (!symptoms.trim()) problems.push('Symptoms')
-    if (!start) problems.push('Date and time')
+    if (!start) {
+      problems.push('Date and time')
+    } else {
+      const bounds = requestDateBounds()
+      const chosen = new Date(start)
+      if (Number.isNaN(chosen.getTime()) || chosen.getTime() <= Date.now()
+        || start.slice(0, 10) < bounds.min || start.slice(0, 10) > bounds.max) {
+        problems.push(`Date and time must be later than now and no later than ${bounds.max}`)
+      }
+    }
     if (!location) {
       problems.push(isOnline
         ? 'A current location in your patient profile'
@@ -534,7 +554,8 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
                 aria-label="Requested date"
                 required
                 type="date"
-                min={requestDate || undefined}
+                min={dateBounds?.min}
+                max={dateBounds?.max}
                 value={requestDate}
                 onChange={event => {
                   setRequestDate(event.target.value)
@@ -552,9 +573,13 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
                   const minutes = String(totalMinutes % 60).padStart(2, '0')
                   const time = `${hours}:${minutes}`
                   const value = `${requestDate}T${time}`
+                  // a slot that has already started today cannot be chosen
+                  const past = new Date(value).getTime() <= Date.now()
                   return <button
                     type="button"
                     key={value}
+                    disabled={past}
+                    title={past ? 'This time has passed' : undefined}
                     aria-pressed={start === value}
                     onClick={() => setStart(value)}
                   >{time}</button>
