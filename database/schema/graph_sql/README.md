@@ -27,7 +27,7 @@ From `psql`, connected to `healthcare_db`:
 ```sql
 \i graph-setup.sql
 \i graph-population.sql
-\i graph_functions.sql
+\i ../../queries/demo_queries/graph-functions.sql
 ```
 
 Or execute each file using your PostgreSQL GUI's SQL editor.
@@ -89,17 +89,15 @@ These functions return AGE `agtype` results and can be called directly from Post
 ### Example calls
 
 ```sql
--- Find doctor/car combinations for area 1 on a date, or on every coming Thursday, at 10:00
+-- Find doctor/car combinations for area 1 on 24 December, 10:00 to 10:30
 SELECT *
-FROM public.find_doctor_car_combinations(1, '2026-12-24', '10:00:00');
-SELECT *
-FROM public.find_doctor_car_combinations(1, 'THURSDAY', '10:00:00');
+FROM public.find_doctor_car_combinations(1, '2026-12-24', '2026-12-24 10:00', '2026-12-24 10:30');
 
--- Find alternative doctors for patient 1
+-- Find alternative doctors for appointment 1
 SELECT *
 FROM public.find_alternative_doctors(1);
 
--- Find alternative patrol cars for car 1
+-- Find alternative patrol cars for appointment 1
 SELECT *
 FROM public.find_alternative_patrol_cars(1);
 ```
