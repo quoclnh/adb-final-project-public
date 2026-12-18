@@ -1,53 +1,43 @@
--- graph-setup.sql
--- Run while connected to healthcare_db. Requires Apache AGE installed on the server.
--- Creates the healthcare_graph and its vertex/edge labels. Safe to rerun.
+-- graph-setup.sql (same as 05-graph-setup.sql of the SQL kit)
+-- Run with psql while connected to healthcare_db. Then run graph-population.sql.
+-- The graph of the project with Apache AGE. It keeps the scheduling part of the ER, which the
+-- new request query walks through. Labels use the names of the ER and properties use the
+-- column names, so every node can be found again in its table (Patient.patient_id = patient.patient_id).
+-- Running it again drops the graph and creates it empty. 09-graph-load.sql fills it.
 
-CREATE EXTENSION IF NOT EXISTS age;
-LOAD 'age';
+-- AGE must be loaded once per session. Where it is preloaded (shared_preload_libraries, as on Azure)
+-- a user who is not a superuser may not run LOAD and does not need it, so that error is skipped.
+DO $$
+BEGIN
+    LOAD 'age';
+EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'LOAD skipped (%), AGE must be in shared_preload_libraries', SQLERRM;
+END $$;
 SET search_path = ag_catalog, "$user", public;
 
-DO $$
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM ag_catalog.ag_graph WHERE name = 'healthcare_graph') THEN
-        PERFORM ag_catalog.create_graph('healthcare_graph');
-    END IF;
-END $$;
+-- start from an empty graph
+SELECT drop_graph('healthcare_graph', true)
+WHERE EXISTS (SELECT 1 FROM ag_graph WHERE name = 'healthcare_graph');
+SELECT create_graph('healthcare_graph');
 
-DO $$
-DECLARE label_name TEXT;
-BEGIN
-    FOREACH label_name IN ARRAY ARRAY['Patient','Doctor','Appointment','PatrolCar','Area','Clinic'] LOOP
-        IF NOT EXISTS (
-            SELECT 1 FROM ag_catalog.ag_label l
-            JOIN ag_catalog.ag_graph g ON l.graph = g.graphid
-            WHERE g.name='healthcare_graph' AND l.name=label_name
-        ) THEN
-            PERFORM ag_catalog.create_vlabel('healthcare_graph'::cstring, label_name::cstring);
-        END IF;
-    END LOOP;
-END $$;
+-- Vertex labels: entities of the ER
+SELECT create_vlabel('healthcare_graph', 'Patient');
+SELECT create_vlabel('healthcare_graph', 'Doctor');
+SELECT create_vlabel('healthcare_graph', 'Clinic');
+SELECT create_vlabel('healthcare_graph', 'Area');
+SELECT create_vlabel('healthcare_graph', 'Patrol_Car');
+SELECT create_vlabel('healthcare_graph', 'Appointment');
+SELECT create_vlabel('healthcare_graph', 'Doctor_Availability');   -- one session of a doctor on one date
+SELECT create_vlabel('healthcare_graph', 'Operating_Schedule');    -- one date on which a car operates
 
-DO $$
-DECLARE label_name TEXT;
-BEGIN
-    FOREACH label_name IN ARRAY ARRAY[
-        'HAS_APPOINTMENT','ASSIGNED_DOCTOR','ASSIGNED_CAR',
-        'SERVES_AREA','PRACTICES_IN','WORKS_AT'
-    ] LOOP
-        IF NOT EXISTS (
-            SELECT 1 FROM ag_catalog.ag_label l
-            JOIN ag_catalog.ag_graph g ON l.graph = g.graphid
-            WHERE g.name='healthcare_graph' AND l.name=label_name
-        ) THEN
-            PERFORM ag_catalog.create_elabel('healthcare_graph'::cstring, label_name::cstring);
-        END IF;
-    END LOOP;
-END $$;
-
--- Graph model:
--- Patient -[:HAS_APPOINTMENT]-> Appointment
--- Appointment -[:ASSIGNED_DOCTOR]-> Doctor
--- Appointment -[:ASSIGNED_CAR]-> PatrolCar (only if assigned)
--- PatrolCar -[:SERVES_AREA]-> Area (properties: operation_day, start_hour, end_hour)
--- Doctor -[:PRACTICES_IN]-> Area
--- Doctor -[:WORKS_AT]-> Clinic
+-- Edge labels: relationships of the ER, pointing the way the sentence reads
+SELECT create_elabel('healthcare_graph', 'schedules');      -- (Patient)-[:schedules]->(Appointment)
+SELECT create_elabel('healthcare_graph', 'assigned_to');    -- (Appointment)-[:assigned_to]->(Doctor)
+SELECT create_elabel('healthcare_graph', 'allocated_to');   -- (Appointment)-[:allocated_to]->(Patrol_Car)
+SELECT create_elabel('healthcare_graph', 'works_at');       -- (Doctor)-[:works_at]->(Clinic)
+SELECT create_elabel('healthcare_graph', 'practices_in');   -- (Doctor)-[:practices_in]->(Area)
+SELECT create_elabel('healthcare_graph', 'has');            -- (Doctor)-[:has]->(Doctor_Availability)
+                                                            -- (Patrol_Car)-[:has]->(Operating_Schedule)
+SELECT create_elabel('healthcare_graph', 'covers');         -- (Operating_Schedule)-[:covers]->(Area), with start_hour, end_hour
+SELECT create_elabel('healthcare_graph', 'located_in');     -- (Patient)-[:located_in]->(Area), found with ST_Contains,
+                                                            -- like the area of a patient in the tables
