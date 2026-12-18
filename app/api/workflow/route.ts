@@ -97,7 +97,14 @@ function demoRole(value: unknown): DemoRole {
 }
 
 function databaseError(error: unknown) {
-  const err = error as { code?: string; message?: string }
+  const err = error as {
+    code?: string
+    message?: string
+    schema?: string
+    table?: string
+    column?: string
+    constraint?: string
+  }
   if (error instanceof TypeError || err.code?.startsWith('22')) {
     return NextResponse.json({ error: err.message || 'Check the submitted values.' }, { status: 400 })
   }
@@ -107,9 +114,39 @@ function databaseError(error: unknown) {
       { status: 409 },
     )
   }
-  console.error('Careway workflow API failed', err.code)
+  if (['EROFS', 'EACCES', 'EPERM', 'ENOSPC'].includes(err.code || '')) {
+    console.error('Careway evidence storage is unavailable', {
+      code: err.code,
+      message: err.message,
+    })
+    return NextResponse.json(
+      { error: 'Evidence cannot be saved on this deployment because its file storage is not writable. Configure persistent storage for uploads.' },
+      { status: 503 },
+    )
+  }
+  if (['42883', '42P01', '42703'].includes(err.code || '')) {
+    console.error('Careway workflow database setup is incomplete', {
+      code: err.code,
+      message: err.message,
+      schema: err.schema,
+      table: err.table,
+      column: err.column,
+    })
+    return NextResponse.json(
+      { error: 'The live database is missing a required workflow function, table, or column. Apply migration 005 and 007, then install the demo relational SQL functions.' },
+      { status: 503 },
+    )
+  }
+  console.error('Careway workflow API failed', {
+    code: err.code,
+    message: err.message,
+    schema: err.schema,
+    table: err.table,
+    column: err.column,
+    constraint: err.constraint,
+  })
   return NextResponse.json(
-    { error: 'Workflow unavailable. Check that migration 005 and the demo SQL functions are installed.' },
+    { error: 'Workflow unavailable. Check the server logs for the database or storage error.' },
     { status: 503 },
   )
 }
@@ -379,6 +416,12 @@ export async function POST(request: NextRequest) {
       }
       if (evidenceFiles.length && body.recordingConsentConfirmed !== 'true') {
         throw new TypeError('Patient or guardian recording consent is required before uploading evidence.')
+      }
+      if (evidenceFiles.length && process.env.NETLIFY === 'true') {
+        return NextResponse.json(
+          { error: 'Evidence cannot be saved to public/uploads on Netlify. Configure persistent storage for uploads.' },
+          { status: 503 },
+        )
       }
       const ownsAppointment = await sql<{ scheduled_start: string; user_id: number | null }>`
         SELECT to_char(a.scheduled_start, 'YYYY-MM-DD HH24:MI:SS.US') AS scheduled_start,
