@@ -402,6 +402,7 @@ export function History({
               Evidence #{f.number} · {f.kind} · {f.size} bytes · {f.date}
             </p>
           ))}
+          {role === "Patient" && <RecordMedia patientId={actor} recordId={r.id} />}
           {r.secret && role === "Doctor" && (
             <>
               <p>Private reason · {r.reason}</p>
@@ -831,5 +832,73 @@ export function AuditTrail({ role }: { role: string }) {
         </>
       )}
     </section>
+  );
+}
+
+type Media = { kind: "image" | "video"; label: string; url: string };
+
+// Two buttons on a patient medical record: the patient's own uploads and the doctor's files
+function RecordMedia({ patientId, recordId }: { patientId: number; recordId: number }) {
+  const [media, setMedia] = useState<{ request: Media[]; doctor: Media[] } | null>(null);
+  const [open, setOpen] = useState<"request" | "doctor" | null>(null);
+  const [problem, setProblem] = useState("");
+
+  async function show(which: "request" | "doctor") {
+    if (open === which) return setOpen(null);
+    setProblem("");
+    if (!media) {
+      try {
+        const response = await fetch(
+          `/api/patients/${patientId}/medical-records/${recordId}/media`,
+          { cache: "no-store" },
+        );
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Unable to load pictures and videos.");
+        setMedia(result);
+      } catch (e) {
+        setProblem((e as Error).message);
+        return;
+      }
+    }
+    setOpen(which);
+  }
+
+  const items = media && open ? media[open] : [];
+  return (
+    <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button type="button" aria-pressed={open === "request"} onClick={() => void show("request")}>
+          {open === "request" ? "Hide my uploads" : "My pictures and videos"}
+        </button>
+        <button type="button" aria-pressed={open === "doctor"} onClick={() => void show("doctor")}>
+          {open === "doctor" ? "Hide doctor files" : "Doctor's pictures and videos"}
+        </button>
+      </div>
+      {problem && <p role="alert">{problem}</p>}
+      {open && !items.length && (
+        <p>
+          {open === "request"
+            ? "You did not upload a picture or video with this request."
+            : "The doctor did not add pictures or videos to this record."}
+        </p>
+      )}
+      {open && items.length > 0 && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 12 }}>
+          {items.map((m) => (
+            <figure key={m.url} style={{ margin: 0, border: "1px solid #e2e8f0", borderRadius: 10, padding: 8, background: "#fff" }}>
+              {m.kind === "video" ? (
+                <video src={m.url} controls preload="metadata" style={{ width: "100%", maxHeight: 200, borderRadius: 6 }} />
+              ) : (
+                <a href={m.url} target="_blank" rel="noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={m.url} alt={m.label} style={{ width: "100%", maxHeight: 200, objectFit: "contain", borderRadius: 6 }} />
+                </a>
+              )}
+              <figcaption style={{ fontSize: 13, marginTop: 6 }}>{m.label}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
