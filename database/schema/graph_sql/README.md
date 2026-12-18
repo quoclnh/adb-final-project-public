@@ -8,7 +8,7 @@ PostgreSQL relational tables are the **source of truth**. Apache AGE maintains a
 
 - `graph-setup.sql` — creates the `healthcare_graph` and its vertex/edge labels. Run once during initial setup.
 - `graph-population.sql` — performs a full refresh from the current relational tables. It **deletes existing graph edges and nodes and rebuilds them**. Run after inserting or updating relational data whenever the graph needs refreshing.
-- `../../queries/graph_functions.sql` — creates three SQL functions that wrap the AGE Cypher queries. Run once during setup, or again after modifying the function definitions. Application code can call these functions through Kysely without embedding Cypher queries.
+- `../../queries/demo_queries/graph-functions.sql` — creates three SQL functions that wrap the AGE Cypher queries. Run once during setup, or again after modifying the function definitions. Application code can call these functions through Kysely without embedding Cypher queries.
 - `graph-queries.sql` — contains example and diagnostic graph queries. Run after the graph has been populated.
 
 ## Prerequisites
@@ -40,7 +40,7 @@ The scripts contain the necessary AGE loading and search-path configuration. The
 |---|---|
 | First graph initialization | `graph-setup.sql`, then `graph-population.sql` |
 | After changing relational data and needing the graph refreshed | `graph-setup.sql`, then `graph-population.sql` (population only adds, so always start from setup) |
-| Creating or updating graph query functions | `../../queries/graph_functions.sql` |
+| Creating or updating graph query functions | `../../queries/demo_queries/graph-functions.sql` |
 | Testing or demonstrating graph queries | `graph-queries.sql` |
 
 For the current course-project implementation, graph synchronization is **manual**. After relevant relational data changes, rerun `graph-population.sql` to refresh the graph. No scheduler or automatic synchronization is currently implemented.
@@ -76,7 +76,7 @@ Times are stored as text (`'2026-12-02 10:00:00'`, `'09:00:00'`), so Cypher comp
 
 ## Graph query functions
 
-`../../queries/graph_functions.sql` defines three functions for the main graph-based features.
+`../../queries/demo_queries/graph-functions.sql` defines three functions for the main graph-based features.
 
 | Function | Purpose |
 |---|---|
@@ -123,7 +123,7 @@ In particular, `find_doctor_car_combinations` returns relationship-based combina
 
 Because this is a full refresh, do not run it concurrently with graph queries or application operations that depend on the graph. It is intended for the project's development and demonstration workflow.
 
-If you change the graph model or add labels/relationships, update `graph-setup.sql`, `graph-population.sql`, and any affected functions in `../../queries/graph_functions.sql` together.
+If you change the graph model or add labels/relationships, update `graph-setup.sql`, `graph-population.sql`, and any affected functions in `../../queries/demo_queries/graph-functions.sql` together.
 
 ## Compatibility note
 
