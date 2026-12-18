@@ -38,8 +38,8 @@ The scripts contain the necessary AGE loading and search-path configuration. The
 
 | Situation | Script |
 |---|---|
-| First graph initialization | `graph-setup.sql` |
-| After changing relational data and needing the graph refreshed | `graph-population.sql` |
+| First graph initialization | `graph-setup.sql`, then `graph-population.sql` |
+| After changing relational data and needing the graph refreshed | `graph-setup.sql`, then `graph-population.sql` (population only adds, so always start from setup) |
 | Creating or updating graph query functions | `../../queries/graph_functions.sql` |
 | Testing or demonstrating graph queries | `graph-queries.sql` |
 
@@ -47,25 +47,32 @@ For the current course-project implementation, graph synchronization is **manual
 
 ## Graph model
 
+The labels use the names of the ER, and the properties use the column names, so every node can be found again in its table.
+
 ### Nodes
 
-- `Patient` — `patient_id`
-- `Doctor` — `doctor_id`, `specialty`
-- `Appointment` — `appointment_id`, `scheduled_start`, `scheduled_end`, `priority`, `status`
-- `PatrolCar` — `patrol_car_id`
+- `Patient` — `patient_id`, `full_name`, `date_of_birth`
+- `Doctor` — `doctor_id`, `full_name`, `specialty`, `is_available`
+- `Clinic` — `clinic_id`, `clinic_name`, `clinic_address`
 - `Area` — `area_id`
-- `Clinic` — `clinic_id`
+- `Patrol_Car` — `patrol_car_id`, `is_available`
+- `Appointment` — `appointment_id`, `scheduled_start`, `scheduled_end`, `priority`, `status`
+- `Doctor_Availability` — one session of a doctor on one date: `doctor_id`, `available_day`, `start_hour`, `end_hour`, `availability_type`, `starts_at`, `ends_at`, `slots`
+- `Operating_Schedule` — one car on one date: `patrol_car_id`, `operation_day` (`YYYY-MM-DD`), `hours_available`
 
 ### Relationships
 
-- `Patient -[:HAS_APPOINTMENT]-> Appointment`
-- `Appointment -[:ASSIGNED_DOCTOR]-> Doctor`
-- `Appointment -[:ASSIGNED_CAR]-> PatrolCar` (only when the appointment has a car assigned)
-- `PatrolCar -[:SERVES_AREA {operation_day, start_hour, end_hour}]-> Area`
-- `Doctor -[:PRACTICES_IN]-> Area`
-- `Doctor -[:WORKS_AT]-> Clinic`
+- `Patient -[:schedules]-> Appointment`
+- `Appointment -[:assigned_to]-> Doctor`
+- `Appointment -[:allocated_to]-> Patrol_Car` (only when the appointment has a car)
+- `Doctor -[:works_at]-> Clinic`
+- `Doctor -[:practices_in]-> Area`
+- `Patient -[:located_in]-> Area` (the area that contains the patient's location)
+- `Doctor -[:has]-> Doctor_Availability`
+- `Patrol_Car -[:has]-> Operating_Schedule`
+- `Operating_Schedule -[:covers {start_hour, end_hour}]-> Area`
 
-The graph intentionally stores minimal properties. It does not copy patient personal or medical details, evidence, consent, doctor availability slots, crew, or equipment. These remain in relational tables and should be queried using SQL when detailed information or additional validation is needed.
+Times are stored as text (`'2026-12-02 10:00:00'`, `'09:00:00'`), so Cypher compares them as strings.
 
 ## Graph query functions
 
@@ -82,7 +89,9 @@ These functions return AGE `agtype` results and can be called directly from Post
 ### Example calls
 
 ```sql
--- Find doctor/car combinations for area 1 on Thursday at 10:00
+-- Find doctor/car combinations for area 1 on a date, or on every coming Thursday, at 10:00
+SELECT *
+FROM public.find_doctor_car_combinations(1, '2026-12-24', '10:00:00');
 SELECT *
 FROM public.find_doctor_car_combinations(1, 'THURSDAY', '10:00:00');
 
@@ -110,7 +119,7 @@ In particular, `find_doctor_car_combinations` returns relationship-based combina
 
 ## Full-refresh behavior and cautions
 
-`graph-population.sql` clears the existing graph content and recreates it from the relational tables inside a transaction. If the transaction fails, PostgreSQL should roll it back.
+`graph-setup.sql` drops the graph and creates it empty. `graph-population.sql` then fills it from the relational tables inside one transaction, with plain SQL inserts for the edges, so it also works where Cypher MATCH fails on some AGE builds. Run both with `psql`, because the population script uses psql commands (`\set`, `\echo`).
 
 Because this is a full refresh, do not run it concurrently with graph queries or application operations that depend on the graph. It is intended for the project's development and demonstration workflow.
 
