@@ -483,6 +483,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
                 aria-label="Requested date"
                 required
                 type="date"
+                min={requestDate || undefined}
                 value={requestDate}
                 onChange={event => {
                   setRequestDate(event.target.value)

@@ -15,6 +15,8 @@ import Relations from './Relations'
 import { Model } from './Model'
 import { PatientMap } from './PatientMap'
 import { CareOperationsWorkspace } from './CareOperationsWorkspace'
+import { DoctorVisitHistory } from './DoctorVisitHistory'
+import { AppointmentRouteMap } from './AppointmentRouteMap'
 import { useEffect, useState } from 'react'
 import { managerDirectory } from './components/dashboard-data'
 import type {
@@ -95,6 +97,7 @@ export default function App() {
   const [priorityUpdateId, setPriorityUpdateId] = useState<number | null>(null)
   const [priorityUpdateError, setPriorityUpdateError] = useState('')
   const [editingManagerAppointmentId, setEditingManagerAppointmentId] = useState<number | null>(null)
+  const [routeMapAppointmentId, setRouteMapAppointmentId] = useState<number | null>(null)
   const [managerEditDate, setManagerEditDate] = useState('')
   const [managerEditTime, setManagerEditTime] = useState('')
   const [managerEditDoctorId, setManagerEditDoctorId] = useState<number | null>(null)
@@ -1057,13 +1060,22 @@ export default function App() {
                     </div>
                     {managerEditError && <p role="alert">{managerEditError}</p>}
                   </form>
-                : <button type="button" className="managerEditButton" onClick={() => {
-                    setEditingManagerAppointmentId(v.id)
-                    setManagerEditDate(v.day)
-                    setManagerEditTime(v.time)
-                    setManagerEditDoctorId(v.doctorId ?? null)
-                    setManagerEditError('')
-                  }}>Edit</button>}
+                : <div style={{ display: 'flex', gap: 8 }}>
+                    {v.mode === 'Clinic pickup' && v.car != null &&
+                      <button type="button" className="managerEditButton"
+                        aria-expanded={routeMapAppointmentId === v.id}
+                        onClick={() => setRouteMapAppointmentId(routeMapAppointmentId === v.id ? null : v.id)}>
+                        {routeMapAppointmentId === v.id ? 'Hide map' : 'Route map'}
+                      </button>}
+                    <button type="button" className="managerEditButton" onClick={() => {
+                      setEditingManagerAppointmentId(v.id)
+                      setManagerEditDate(v.day)
+                      setManagerEditTime(v.time)
+                      setManagerEditDoctorId(v.doctorId ?? null)
+                      setManagerEditError('')
+                    }}>Edit</button>
+                  </div>}
+              {routeMapAppointmentId === v.id && <AppointmentRouteMap appointmentId={v.id}/>}
             </div>)}
           {!managerAppointmentsLoading && !managerAppointmentsError && managerAppointments.length === 0 &&
             <p>{managerBookingSearch.trim()
@@ -1121,9 +1133,12 @@ export default function App() {
                 })}
                 <button type="button" disabled={appointmentPage >= appointmentTotalPages || appointmentApiLoading} onClick={() => goToAppointmentPage(appointmentPage + 1)}>Next</button>
               </div>}</section>}
-        {page === 'Medical records' && <section className="panel">
-            <div className="panelTitle"><h2>Visit history</h2>{role==="Doctor"&&<button onClick={()=>go("Appointments")}>New assessment</button>}</div>
-          {recordList}</section>}
+        {page === 'Medical records' && role === 'Doctor' && doctorId &&
+          <DoctorVisitHistory key={`${doctorId}-${revision}`} doctorId={doctorId} onNewAssessment={() => go('Consultation')}/>}
+        {page === 'Medical records' && role !== 'Doctor' && <section className="panel">
+          <div className="panelTitle"><h2>Visit history</h2></div>
+          {recordList}
+        </section>}
         {page==='Pickup dispatch'&&<><Fleet cars={fleet.rows}/><section className="panel"><h2>Pickup history</h2>{ownVisits.filter(v=>v.mode==='Clinic pickup').map(v=>visitCard(v))}</section></>}
         {page === 'Car schedule' && <section className="panel form"><label>Patrol car<select value={carOwner}
                                                                                              onChange={e => CO(e.target.value)}>
