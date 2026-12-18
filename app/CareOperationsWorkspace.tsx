@@ -169,6 +169,14 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  // a success message disappears by itself after 4 seconds
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(''), 4000)
+    return () => clearTimeout(timer)
+  }, [notice])
+  // and when the user moves to another page
+  useEffect(() => { setNotice('') }, [page])
   const [appointmentType, setAppointmentType] = useState<'Online consultation' | 'Clinic pickup'>('Online consultation')
   const [symptoms, setSymptoms] = useState('')
   const [pickupAddress, setPickupAddress] = useState('')
