@@ -141,7 +141,6 @@ export function Availability({
             ? "My weekly availability"
             : "Weekly availability"}
       </h2>
-      <small>Asia/Taipei · 30-minute consultation slots</small>
       <fieldset disabled={busy || !doctor}>
         {!self && (
           <label>

@@ -31,7 +31,8 @@ import {
   Route,
 } from 'lucide-react'
 
-type Visit = { patientId?:number; doctorId?:number;
+type Visit = {
+  patientId?: number; doctorId?: number;
   id: number,
   day: string,
   time: string,
@@ -116,7 +117,7 @@ export default function App() {
   useEffect(() => {
     const controller = new AbortController()
 
-    fetch('/api/patients', { signal: controller.signal })
+    fetch('/api/patients', {signal: controller.signal})
       .then(response => {
         if (!response.ok) throw new Error('Patient API returned an error')
         return response.json() as Promise<PatientOption[]>
@@ -163,12 +164,12 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (role !== 'Admin') return
+    if (role !== 'Manager') return
     const controller = new AbortController()
     Promise.all(['12', '14'].map(async patrolCarId => {
       const response = await fetch(`/api/patrol-cars/${patrolCarId}/schedule`, {signal: controller.signal})
       if (!response.ok) throw new Error('Unable to load patrol car schedule')
-      const rows = await response.json() as {operation_day: string; hours_available: number}[]
+      const rows = await response.json() as { operation_day: string; hours_available: number }[]
       const slots = rows.flatMap(row => {
         const date = new Date(row.operation_day + 'T12:00:00')
         const weekday = (date.getDay() + 6) % 7
@@ -215,8 +216,8 @@ export default function App() {
     }
   }
   const audit = (record: string, action: string) => {
-    const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Admin' ? 'Nora Chen' : role;
-    const user_id = role === 'Patient' ? 'P' + pi : role === 'Doctor' && doctorId ? 'D' + doctorId : role === 'Admin' ? '389' : 'M1';
+    const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Nora Chen' : role;
+    const user_id = role === 'Patient' ? 'P' + pi : role === 'Doctor' && doctorId ? 'D' + doctorId : role === 'Manager' ? '389' : 'M1';
     const data = [{
       actor,
       user_id,
@@ -236,7 +237,7 @@ export default function App() {
     const controller = new AbortController()
     const patientId = pi
 
-    fetch(`/api/calendar?visits=1&patient=${patientId}`, { signal: controller.signal })
+    fetch(`/api/calendar?visits=1&patient=${patientId}`, {signal: controller.signal})
       .then(response => {
         if (!response.ok) throw new Error('Appointment API returned an error')
         return response.json()
@@ -255,7 +256,7 @@ export default function App() {
         const databaseVisits: Visit[] = rows.map(row => {
           const [day, scheduledTime] = row.scheduled_start.split(' ')
           return {
-            id: row.appointment_id, patientId, doctorId:row.doctor_id,
+            id: row.appointment_id, patientId, doctorId: row.doctor_id,
             day,
             time: scheduledTime.slice(0, 5),
             doctor: row.doctor_name,
@@ -281,10 +282,10 @@ export default function App() {
   }, [revision, role, pi, activePatient])
   useEffect(() => {
     setDatabaseRoleVisits([])
-    if(role==='Patient'||(role==='Doctor'&&!doctorId))return
+    if (role === 'Patient' || (role === 'Doctor' && !doctorId)) return
     const controller = new AbortController()
     setAppointmentApiLoading(true)
-    const url = '/api/calendar?visits=1' + (role==='Doctor'?'&doctor='+doctorId:'')
+    const url = '/api/calendar?visits=1' + (role === 'Doctor' ? '&doctor=' + doctorId : '')
 
     fetch(url, {signal: controller.signal})
       .then(response => response.ok ? response.json() : Promise.reject(new Error('Appointment API returned an error')))
@@ -303,7 +304,7 @@ export default function App() {
         setDatabaseRoleVisits(rows.map(row => {
           const [day, scheduledTime] = row.scheduled_start.split(' ')
           return {
-            id: row.appointment_id, patientId:row.patient_id, doctorId:row.doctor_id,
+            id: row.appointment_id, patientId: row.patient_id, doctorId: row.doctor_id,
             day,
             time: scheduledTime?.slice(0, 5) || '00:00',
             doctor: row.doctor_name || doctorRecords.find(item => item.doctor_id === row.doctor_id)?.full_name || `Doctor ${row.doctor_id}`,
@@ -344,7 +345,7 @@ export default function App() {
   const [period, setPeriod] = useState('All periods'), [query, setQuery] = useState('')
   const patientName = (v: { patient?: string }) => v.patient || name
 
-  const admins = ['Nora Chen', 'Clinic coordinator']
+  const managers = ['Nora Chen', 'Clinic coordinator']
   const ownVisits = role === 'Patient'
     ? databasePatientVisits?.patientId === pi ? databasePatientVisits.visits : []
     : databaseRoleVisits
@@ -378,12 +379,12 @@ export default function App() {
     },
     next = ownVisits.filter(v => today && currentTime && v.day + 'T' + v.time >= today + 'T' + currentTime).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)),
     first = next[0],
-    visibleNotes = notes.filter(n => role === 'Manager' ? !n.secret : role === 'Doctor' ? n.doctor === doctor : role === 'Patient' && !n.secret && patientName(n) === activePatient)
-  const menus = role === 'Manager' ? ['Overview', 'Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log', 'Care directory'] : role === 'Patient' ? ['Overview', 'Appointments', 'Medical records', 'My profile', 'Patient map', 'My health', 'Care details'] : role === 'Doctor' ? ['Overview', 'Appointments', 'Medical records', 'Clinical workspace', 'Weekly availability'] : ['Overview', 'Appointments', 'Pickup dispatch', 'Operations', 'Car schedule', 'Access log'];
-  if(role!=='Doctor')menus.push('Weekly availability')
-  const icons = [LayoutDashboard, CalendarDays, role === 'Admin' ? Route : FolderOpen, UserRound, Route, ClipboardList, ShieldCheck, FolderOpen]
-  const editing = ownVisits.find(v=>v.id===edit)
-  const managerTimeline = <section className="panel managerTime">
+    visibleNotes = notes.filter(n => role === 'Admin' ? !n.secret : role === 'Doctor' ? n.doctor === doctor : role === 'Patient' && !n.secret && patientName(n) === activePatient)
+  const menus = role === 'Admin' ? ['Overview', 'Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log', 'Care directory'] : role === 'Patient' ? ['Overview', 'Appointments', 'Medical records', 'My profile', 'Patient map', 'My health', 'Care details'] : role === 'Doctor' ? ['Overview', 'Appointments', 'Medical records', 'Clinical workspace', 'Weekly availability'] : ['Overview', 'Appointments', 'Pickup dispatch', 'Operations', 'Car schedule', 'Access log'];
+  if (role !== 'Doctor') menus.push('Weekly availability')
+  const icons = [LayoutDashboard, CalendarDays, role === 'Manager' ? Route : FolderOpen, UserRound, Route, ClipboardList, ShieldCheck, FolderOpen]
+  const editing = ownVisits.find(v => v.id === edit)
+  const adminTimeline = <section className="panel adminTime">
     <div className="panelTitle"><h2>Clinic visit timeline</h2></div>
     <div className="tabs">{['All periods', 'Planned', 'Current', 'Past'].map(t => <button key={t}
                                                                                           className={period === t ? 'chosen' : ''}
@@ -391,7 +392,8 @@ export default function App() {
     {ownVisits.filter(v => period === 'All periods' || phase(v) === period).sort((a, b) => (b.day + b.time).localeCompare(a.day + a.time)).map(v =>
       <div className="timelineRow" key={v.id}>
         <strong>{patientName(v)} · {v.doctor}</strong><span>{v.day} · {v.time} · {v.mode} · {phase(v)}</span>
-      </div>)}{!ownVisits.some(v => period === 'All periods' || phase(v) === period) && <p>No visits in this period.</p>}
+      </div>)}{!ownVisits.some(v => period === 'All periods' || phase(v) === period) &&
+      <p>No visits in this period.</p>}
   </section>
   const showNote = (n: Note) => {
     audit(n.secret ? 'Restricted assessment' : n.title, 'viewed');
@@ -421,12 +423,12 @@ export default function App() {
     <aside className={mobile ? 'open' : ''}>
       <div className="brand"><span className="brandIcon"><Activity size={26}/></span>Careway</div>
       <nav>{menus.map((m, i) => {
-        const I = m === 'Patient map' ? MapPinned : m==='Weekly availability'?CalendarDays:icons[i];
+        const I = m === 'Patient map' ? MapPinned : m === 'Weekly availability' ? CalendarDays : icons[i];
         return <button key={m} className={page === m ? 'active' : ''} onClick={() => go(m)}><I size={18}/>{m}</button>
       })}</nav>
       <div className="sideBottom">
         <div className="account"><span
-                className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Care manager' : 'Nora Chen'}</strong><small>{role} account</small></span>
+          className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Admin' ? 'Care admin' : 'Nora Chen'}</strong><small>{role} account</small></span>
         </div>
       </div>
     </aside>
@@ -452,7 +454,7 @@ export default function App() {
                     setPeriod('All periods');
                     setQuery('');
                     go('Overview')
-                  }}>{['Patient', 'Doctor', 'Admin', 'Manager'].map(r =>
+                  }}>{['Patient', 'Doctor', 'Manager', 'Admin'].map(r =>
             <option key={r}>{r}</option>)}</select>{role === 'Patient' &&
             <select aria-label="Demo patient" value={pi}
                     onChange={e => {
@@ -472,25 +474,27 @@ export default function App() {
               chooseDoctor(selected?.full_name || '')
               M('');
               K(null)
-            }}>{doctorRecords.map(row => <option key={row.doctor_id} value={row.doctor_id}>{row.full_name}</option>)}</select>}
-        </div></header>
+            }}>{doctorRecords.map(row => <option key={row.doctor_id}
+                                                 value={row.doctor_id}>{row.full_name}</option>)}</select>}
+        </div>
+      </header>
       <div className="content">
         <div className="heading">
           <div>
-            <h1>{page === 'Overview' ? (role === 'Patient' ? 'Care overview' : role === 'Doctor' ? 'Clinical overview' : role === 'Manager' ? 'Manager overview' : 'Dispatch overview') : page}</h1>
+            <h1>{page === 'Overview' ? (role === 'Patient' ? 'Care overview' : role === 'Doctor' ? 'Clinical overview' : role === 'Admin' ? 'Admin overview' : 'Dispatch overview') : page}</h1>
           </div>
           {(role !== 'Doctor' && (page === 'Overview' || page === 'Appointments')) &&
               <button className="primary" onClick={() => book()}><Plus size={17}/>Book appointment</button>}</div>
-        {page === 'People directory' && role === 'Manager' &&
+        {page === 'People directory' && role === 'Admin' &&
             <section className="panel form"><label>Search people<input value={query}
                                                                        onChange={e => setQuery(e.target.value)}
-                                                                       placeholder="Name or role"/></label>{[['Patients', patients], ['Doctors', doctors], ['Administrators', admins]].map(([group, list]) =>
+                                                                       placeholder="Name or role"/></label>{[['Patients', patients], ['Doctors', doctors], ['Manageristrators', managers]].map(([group, list]) =>
               <section key={String(group)}>
                 <h2>{group} ({list.length})</h2>{(list as string[]).filter(x => (group + ' ' + x).toLowerCase().includes(query.toLowerCase())).map(x =>
                 <div className="timelineRow" key={x}>
-                  <strong>{x}</strong><span>{group === 'Administrators' ? 'Clinic administration' : ownVisits.filter(v => group === 'Doctors' ? v.doctor === x : patientName(v) === x).length + ' appointment(s)'}</span>
+                  <strong>{x}</strong><span>{group === 'Manageristrators' ? 'Clinic manageristration' : ownVisits.filter(v => group === 'Doctors' ? v.doctor === x : patientName(v) === x).length + ' appointment(s)'}</span>
                 </div>)}</section>)}</section>}
-        {page === 'Overview' && <>{role === 'Manager' && managerTimeline}
+        {page === 'Overview' && <>{role === 'Admin' && adminTimeline}
             <section className="hero"><Town/>
                 <div className="heroText"><span className="heroLabel"><CalendarDays size={15}/>NEXT APPOINTMENT</span>
                     <h2>{first ? first.mode : 'No upcoming visits'}</h2>
@@ -520,22 +524,24 @@ export default function App() {
                     </div>
                   {next.slice(0, 2).map(v => visitCard(v))}{!next.length && <p>No upcoming appointments.</p>}</section>
                 <section className="panel">
-                    <div className="panelTitle"><h2>{role === 'Admin' ? 'Pickup queue' : 'Recent records'}</h2>
-                        <button onClick={() => go(role === 'Admin' ? 'Pickup dispatch' : 'Medical records')}>View all
+                    <div className="panelTitle"><h2>{role === 'Manager' ? 'Pickup queue' : 'Recent records'}</h2>
+                        <button onClick={() => go(role === 'Manager' ? 'Pickup dispatch' : 'Medical records')}>View all
                         </button>
                     </div>
-                  {role === 'Admin' ? next.filter(v => v.car).slice(0, 2).map(v => visitCard(v)) : recordList}</section>
+                  {role === 'Manager' ? next.filter(v => v.car).slice(0, 2).map(v => visitCard(v)) : recordList}</section>
             </div>
         </>}
-        {role === 'Manager' && page === 'Appointments' && managerTimeline}{page === 'Appointments' &&
+        {role === 'Admin' && page === 'Appointments' && adminTimeline}{page === 'Appointments' &&
           <section className="panel">
               <div className="tabs">{['All', 'Clinic pickup', 'Online consultation'].map(s => <button
                 className={s === filter ? 'chosen' : ''} onClick={() => U(s)} key={s}>{s}</button>)}</div>
             {appointmentLoadError?.patientId === pi && <p role="alert">{appointmentLoadError.message}</p>}
             {patientAppointmentsLoading && <p role="status">Loading appointments…</p>}
             {role !== 'Patient' && appointmentApiLoading && <p role="status">Loading appointments…</p>}
-            {ownVisits.filter(v => filter === 'All' || v.mode === filter).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)).map(v => visitCard(v, role !== 'Doctor' && phase(v)==='Planned'))}{!patientAppointmentsLoading && appointmentLoadError?.patientId !== pi &&
-              !ownVisits.some(v => filter === 'All' || v.mode === filter) && <p>No matching appointments.</p>}</section>}
+            {ownVisits.filter(v => filter === 'All' || v.mode === filter).sort((a, b) => (b.day + b.time).localeCompare(a.day + a.time)).map(v => visitCard(v, role !== 'Doctor' && phase(v) === 'Planned'))}
+            {!patientAppointmentsLoading && appointmentLoadError?.patientId !== pi &&
+              !ownVisits.some(v => filter === 'All' || v.mode === filter) && <p>No matching appointments.</p>}
+          </section>}
         {page === 'Medical records' && <section className="panel">
             <div className="panelTitle"><h2>Visit history</h2>{role === 'Doctor' && <button onClick={() => {
               setRestrict(false);
@@ -543,7 +549,9 @@ export default function App() {
             }}>New assessment</button>}</div>
           {recordList}</section>}
         {page === 'Pickup dispatch' && <Dispatch vis={ownVisits} names={patients}/>}
-        {page==='Weekly availability'&&<Availability key={role} role={role} doctors={doctorRecords} patients={patientRecords} mode={mode} doctorId={doctorId} patientId={pi}/>}
+        {page === 'Weekly availability' &&
+            <Availability key={role} role={role} doctors={doctorRecords} patients={patientRecords} mode={mode}
+                          doctorId={doctorId} patientId={pi}/>}
         {page === 'Car schedule' && <section className="panel form"><label>Patrol car<select value={carOwner}
                                                                                              onChange={e => CO(e.target.value)}>
             <option>Car 12</option>
@@ -556,12 +564,13 @@ export default function App() {
             <strong>{l.user_id} · {l.actor} · {l.action}</strong><span>{l.record} · {l.at}</span></div>) :
           <p>No recorded activity yet.</p>}</section>}
         {(['My health', 'Clinical workspace', 'Operations'].includes(page) || (page === 'Medical records' && ['Doctor', 'Patient'].includes(role))) &&
-            <Relations recordsOnly={page === 'Medical records'} key={role + doctor + pi} role={role} name={activePatient}
+            <Relations recordsOnly={page === 'Medical records'} key={role + doctor + pi} role={role}
+                       name={activePatient}
                        patientId={String(pi)} onAudit={audit}
                        doctorId={doctorId ? String(doctorId) : ''}/>}
-        {((page === 'Care directory' && role === 'Manager') || (page === 'Care details' && role === 'Patient')) &&
-            <CareLists key={role + pi} manager={role === 'Manager'} id={String(pi)} names={patients}/>}
-        {page === 'Database' && role === 'Manager' && <Model/>}
+        {((page === 'Care directory' && role === 'Admin') || (page === 'Care details' && role === 'Patient')) &&
+            <CareLists key={role + pi} admin={role === 'Admin'} id={String(pi)} names={patients}/>}
+        {page === 'Database' && role === 'Admin' && <Model/>}
         {page === 'My profile' && role === 'Patient' &&
             <Profile key={pi} patientId={String(pi)} onSave={(n, a) => {
               if (pi === 1) {
@@ -578,14 +587,26 @@ export default function App() {
         <section className={modal === 'book' ? 'dialog booking' : 'dialog'} role="dialog" aria-modal="true"
                  aria-label="Care details">
             <button className="close" aria-label="Close dialog" onClick={() => M('')}><X size={19}/></button>
-          {modal==='book'?<Availability role={role} doctors={doctorRecords} patients={patientRecords} mode={mode} doctorId={editing?.doctorId??doctorId} patientId={editing?.patientId??pi} initial={editing?.day} edit={edit} done={()=>{reloadCalendar(x=>x+1);M('');Z(edit?'Appointment updated':'Appointment confirmed')}}/> : modal==='cancel'?<><h2>Cancel this visit?</h2><p>The reserved time will become available
+          {modal === 'book' ? <Availability role={role} doctors={doctorRecords} patients={patientRecords} mode={mode}
+                                            doctorId={editing?.doctorId ?? doctorId}
+                                            patientId={editing?.patientId ?? pi} initial={editing?.day} edit={edit}
+                                            done={() => {
+                                              reloadCalendar(x => x + 1);
+                                              M('');
+                                              Z(edit ? 'Appointment updated' : 'Appointment confirmed')
+                                            }}/> : modal === 'cancel' ? <><h2>Cancel this visit?</h2><p>The reserved
+            time will become available
             again.</p>
             <button className="primary" onClick={async () => {
               try {
-                const response=await fetch('/api/calendar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancel',edit:confirm})})
+                const response = await fetch('/api/calendar', {
+                  method: 'POST',
+                  headers: {'Content-Type': 'application/json'},
+                  body: JSON.stringify({action: 'cancel', edit: confirm})
+                })
                 const result = await response.json().catch(() => null)
                 if (!response.ok) throw new Error(result?.error || 'Unable to cancel appointment')
-                reloadCalendar(x=>x+1)
+                reloadCalendar(x => x + 1)
                 M('');
                 Z('Appointment cancelled')
               } catch (error) {
