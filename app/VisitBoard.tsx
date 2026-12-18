@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import "./visits.css";
 import { DispatchMap, type Coordinates } from "./DispatchMap";
+import { PatrolCarCoverageMap, type PatrolCarCoverageArea } from "./PatrolCarCoverageMap";
 export type Visit = {
   id: number;
   day: string;
@@ -178,6 +179,70 @@ export function useFleet(role: string, revision: number) {
 }
 export function Fleet({ cars }: { cars: Car[] }) {
   const [q, search] = useState("");
+  const [selectedCarId, setSelectedCarId] = useState<number | null>(null);
+  const [coverage, setCoverage] = useState<PatrolCarCoverageArea[]>([]);
+  const [visibleAreaIds, setVisibleAreaIds] = useState<number[]>([]);
+  const [coverageLoading, setCoverageLoading] = useState(false);
+  const [coverageError, setCoverageError] = useState("");
+  const coverageController = useRef<AbortController | null>(null);
+  const closeCoverage = () => {
+    coverageController.current?.abort();
+    coverageController.current = null;
+    setSelectedCarId(null);
+    setCoverage([]);
+    setVisibleAreaIds([]);
+    setCoverageError("");
+    setCoverageLoading(false);
+  };
+
+  const selectCar = async (carId: number) => {
+    coverageController.current?.abort();
+    if (selectedCarId === carId) {
+      closeCoverage();
+      return;
+    }
+
+    const controller = new AbortController();
+    coverageController.current = controller;
+    setSelectedCarId(carId);
+    setCoverage([]);
+    setVisibleAreaIds([]);
+    setCoverageError("");
+    setCoverageLoading(true);
+    try {
+      const response = await fetch(`/api/patrol-cars/${carId}/coverage`, {
+        signal: controller.signal,
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Unable to load patrol car coverage");
+      }
+      if (!controller.signal.aborted) {
+        setCoverage(result as PatrolCarCoverageArea[]);
+      }
+    } catch (error) {
+      if (
+        !controller.signal.aborted &&
+        error instanceof Error &&
+        error.name !== "AbortError"
+      ) {
+        setCoverageError(error.message);
+      }
+    } finally {
+      if (!controller.signal.aborted) setCoverageLoading(false);
+    }
+  };
+
+  useEffect(() => () => coverageController.current?.abort(), []);
+  useEffect(() => {
+    if (selectedCarId === null) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeCoverage();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedCarId]);
+
   return (
     <section className="panel live">
       <h2>Patrol cars · {cars.length}</h2>
@@ -195,19 +260,90 @@ export function Fleet({ cars }: { cars: Car[] }) {
               .includes(q.toLowerCase()),
           )
           .map((c) => (
-            <div className="entry" key={c.car_id}>
-              <strong>
-                Car {c.car_id} · {c.available ? "In service" : "Unavailable"}
-              </strong>
-              <p>{c.crew || "No available crew"}</p>
-              <small>
-                {c.latitude == null
-                  ? "Location unavailable"
-                  : c.latitude.toFixed(5) + ", " + c.longitude.toFixed(5)}
-              </small>
+            <div key={c.car_id}>
+              <button
+                type="button"
+                className="entry fleetCar"
+                aria-haspopup="dialog"
+                aria-expanded={selectedCarId === c.car_id}
+                onClick={() => void selectCar(c.car_id)}
+              >
+                <strong>
+                  Car {c.car_id} · {c.available ? "In service" : "Unavailable"}
+                </strong>
+                <p>{c.crew || "No available crew"}</p>
+                <small>
+                  {c.latitude == null
+                    ? "Location unavailable"
+                    : c.latitude.toFixed(5) + ", " + c.longitude.toFixed(5)}
+                </small>
+                <small>View coverage area</small>
+              </button>
             </div>
           ))}
       </div>
+      {selectedCarId !== null && (
+        <div
+          className="fleetCoverageBackdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeCoverage();
+          }}
+        >
+          <section
+            className="fleetCoverageDialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="fleetCoverageTitle"
+          >
+            <header className="fleetCoverageHeader">
+              <h3 id="fleetCoverageTitle">Patrol car {selectedCarId} coverage</h3>
+              <button type="button" onClick={closeCoverage} aria-label="Close coverage details">
+                ×
+              </button>
+            </header>
+            <div className="fleetCoverageBody" aria-live="polite">
+              {coverageLoading && <p role="status">Loading coverage areas…</p>}
+              {coverageError && <p role="alert">{coverageError}</p>}
+              {!coverageLoading && !coverageError && !coverage.length && (
+                <p>No coverage areas scheduled for the current demo day.</p>
+              )}
+              {!coverageLoading && !coverageError && coverage.length > 0 && (
+                <>
+                  <PatrolCarCoverageMap
+                    areas={coverage}
+                    carId={selectedCarId}
+                    visibleAreaIds={visibleAreaIds}
+                  />
+                  {coverage.map((area) => (
+                    <label
+                      className="fleetCoverageAreaOption"
+                      key={`${area.operation_day}-${area.area_id}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={visibleAreaIds.includes(area.area_id)}
+                        onChange={(event) => {
+                          setVisibleAreaIds((current) =>
+                            event.target.checked
+                              ? [...current, area.area_id]
+                              : current.filter((id) => id !== area.area_id),
+                          );
+                        }}
+                      />
+                      <span>
+                        <strong>Covered area: Area #{area.area_id}</strong>
+                        <br />
+                        {area.operation_day} · {area.start_hour.slice(0, 5)}–
+                        {area.end_hour.slice(0, 5)}
+                      </span>
+                    </label>
+                  ))}
+                </>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </section>
   );
 }
