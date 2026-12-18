@@ -31,6 +31,7 @@ type Decision = {
   digest: string;
 };
 type Result = {
+  editable: boolean;
   today: string;
   total: number;
   rows: (Decision | FileRow)[];
@@ -54,10 +55,7 @@ export default function EvidenceRetention() {
         body: JSON.stringify(body),
       });
       const result = await r.json();
-      if (!r.ok) {
-        if (r.status === 401) setData(undefined);
-        throw Error(result.error);
-      }
+      if (!r.ok) throw Error(result.error);
       return result;
     }
     try {
@@ -91,10 +89,7 @@ export default function EvidenceRetention() {
     })
       .then(async (r) => {
         const result = await r.json();
-        if (!r.ok) {
-          if (r.status === 401) setData(undefined);
-          throw Error(result.error);
-        }
+        if (!r.ok) throw Error(result.error);
         if (!controller.signal.aborted) setData(result);
       })
       .catch((e) => {
@@ -113,21 +108,11 @@ export default function EvidenceRetention() {
         chooses to remove it. Retention includes the date shown.
       </p>
       <div role="status">{busy ? "Working…" : note}</div>
-      {note.includes("GitHub account") && (
-        <p>
-          <a
-            target="_blank"
-            rel="noopener noreferrer"
-            href="/api/evidence-retention"
-          >
-            Sign in with GitHub
-          </a>
-        </p>
-      )}
       {!data ? (
         !busy && <button onClick={() => run()}>Retry</button>
       ) : (
         <fieldset disabled={busy}>
+          {!data.editable && <p>Public demo · View only</p>}
           {data.pending?.map((t) => (
             <p key={t.ticket}>
               Storage pending · #{t.rid}/{t.eno}{" "}
@@ -210,11 +195,11 @@ export default function EvidenceRetention() {
                     #{id} · {f.action}
                   </strong>
                   <p>
-                    {stamp(f.occurred)} · {f.actor} · {f.old_end}
+                    {stamp(f.occurred)} · {f.actor || "Manager"} · {f.old_end}
                     {f.new_end && " → " + f.new_end}
                   </p>
                   {f.reason}
-                  <small>SHA-256 · {f.digest}</small>
+                  {f.digest && <small>SHA-256 · {f.digest}</small>}
                 </article>
               );
             return (
@@ -232,14 +217,16 @@ export default function EvidenceRetention() {
                   Recorded {stamp(f.recorded)} · Dr. {f.doctor}
                 </p>
                 <details>
-                  <summary>File details{f.due ? " and decision" : ""}</summary>
+                  <summary>
+                    File details{data.editable && f.due ? " and decision" : ""}
+                  </summary>
                   <p>
                     Patient #{f.patient_id} · Stored {stamp(f.stored)} ·{" "}
                     {f.bytes.toLocaleString()} bytes
                   </p>
                   <small>{f.path}</small>
-                  <small>SHA-256 · {f.digest}</small>
-                  {f.due && (
+                  {f.digest && <small>SHA-256 · {f.digest}</small>}
+                  {data.editable && f.due && (
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();

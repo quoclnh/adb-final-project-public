@@ -6,9 +6,8 @@ const reply = (data: unknown, status = 200) =>
     status,
     headers: { "Cache-Control": "private, no-store" },
   });
-import { manager } from "./manager";
-export { login as GET } from "./manager";
-async function clear(ticket: string, actor: string) {
+const actor = "Jing-Li Chen (Manager)";
+async function clear(ticket: string) {
   await db.transaction().execute(async (tx) => {
     const path = (
       await sql<{
@@ -31,12 +30,13 @@ async function clear(ticket: string, actor: string) {
 }
 
 export async function POST(req: Request) {
-  const actor = manager(req);
-  if (!actor)
-    return reply(
-      { error: "Sign in with an approved GitHub account, then click Retry." },
-      401,
-    );
+  const host = req.headers.get("host")?.toLowerCase();
+  const editable =
+    process.env.NODE_ENV === "development" &&
+    !!host &&
+    /^(localhost|127[.]0[.]0[.]1|\[::1\])(:[0-9]+)?$/.test(host) &&
+    req.headers.get("origin") === "http://" + host &&
+    req.headers.get("content-type")?.split(";")[0] === "application/json";
   const b = await req.json().catch(() => null);
   if (!b) return reply({ error: "Invalid request" }, 400);
   try {
@@ -54,8 +54,39 @@ export async function POST(req: Request) {
             }>`select public.cw_retention_list(${b.mode}::text,${String(b.search || "").slice(0, 100)},${page}::int) data`.execute(
               db,
             );
-      return reply(result.rows[0].data);
+      const data = result.rows[0].data as {
+        rows: Record<string, unknown>[];
+        today?: string;
+        total: number;
+      };
+      if (editable) return reply({ ...data, editable: true });
+      // Synthetic classroom metadata only. No storage paths, free text or account identifiers.
+      const fields =
+        b.mode === "history"
+          ? ["id", "rid", "eno", "occurred", "action", "old_end", "new_end"]
+          : [
+              "rid",
+              "eno",
+              "kind",
+              "patient",
+              "patient_id",
+              "doctor",
+              "recorded",
+              "stored",
+              "bytes",
+              "until_day",
+              "due",
+            ];
+      return reply({
+        editable: false,
+        total: data.total,
+        today: data.today,
+        rows: data.rows.map((row) =>
+          Object.fromEntries(fields.map((k) => [k, row[k]])),
+        ),
+      });
     }
+    if (!editable) return reply({ error: "Public demo is read-only." }, 403);
     let ticket: string | null;
     if (b.action === "retry" && b.confirm === "RETRY " + b.ticket)
       ticket = b.ticket;
@@ -75,7 +106,7 @@ export async function POST(req: Request) {
     }
     if (ticket) {
       try {
-        await clear(ticket, actor);
+        await clear(ticket);
       } catch {
         return reply({
           message:
