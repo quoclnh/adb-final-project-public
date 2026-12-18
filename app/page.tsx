@@ -9,12 +9,12 @@ import {
   type Visit as BoardVisit,
   VisitBoard
 } from './VisitBoard'
-import { Schedule, Week } from './Week'
 import { Profile } from './Profile'
 import { PatientMap } from './PatientMap'
 import { CareOperationsWorkspace } from './CareOperationsWorkspace'
 import { DoctorVisitHistory } from './DoctorVisitHistory'
 import { AppointmentRouteMap } from './AppointmentRouteMap'
+import { DatabaseConsole } from './DatabaseConsole'
 import { useEffect, useState } from 'react'
 import type {
   Visit,
@@ -37,7 +37,6 @@ import {
   Route,
   ShieldCheck,
   UserRound,
-  X,
 } from 'lucide-react'
 
 const localDay = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
@@ -46,14 +45,11 @@ const fmt = (s: string, opt: Intl.DateTimeFormatOptions) => new Date(s + 'T12:00
 export default function App() {
   const [role, R] = useState('Patient');
   const [page, P] = useState('Request appointment');
-  const [modal, M] = useState('');
   const [mobile, S] = useState(false);
   const [ready, Q] = useState(false);
   const [name, A] = useState('');
-  const [edit, E] = useState(0);
   const [filter, U] = useState('All');
   const [toast, Z] = useState('');
-  const [confirm, C] = useState(0)
   const [today, setToday] = useState('')
   const [revision, reloadCalendar] = useState(0)
   const [patientRecords, setPatientRecords] = useState<PatientOption[]>([]), [patientLoadError, setPatientLoadError] = useState(false)
@@ -100,17 +96,10 @@ export default function App() {
   const [managerEditDoctorId, setManagerEditDoctorId] = useState<number | null>(null)
   const [managerEditSaving, setManagerEditSaving] = useState(false)
   const [managerEditError, setManagerEditError] = useState('')
-  const [pi, PI] = useState(1), [carOwner, CO] = useState('Car 12'), [weekly, W] = useState<Schedule>({}), [logs, LG] = useState<{
-    user_id: string,
-    actor: string,
-    action: string,
-    record: string,
-    at: string
-  }[]>([])
+  const [pi, PI] = useState(1);
   const [doctorRecords, setDoctorRecords] = useState<DoctorOption[]>([])
   const [doctorId, setDoctorId] = useState<number | null>(null)
   const [doctor, chooseDoctor] = useState('')
-  const doctors = doctorRecords.map(row => row.full_name)
   const patients = patientRecords.map(patient => patient.full_name)
   const activePatient = patientRecords.find(patient => patient.patient_id === pi)?.full_name || patients[0] || name
   useEffect(() => {
@@ -168,80 +157,7 @@ export default function App() {
       })
     return () => controller.abort()
   }, [role])
-  useEffect(() => {
-    try {
-      LG(JSON.parse(localStorage.getItem('careway:audit') || '[]'))
-    } catch {
-    }
-  }, [])
-
   const fleet=useFleet(role,revision)
-  useEffect(()=>{if(fleet.rows.length&&!carOwner)CO('Car '+fleet.rows[0].car_id)},[fleet.rows,carOwner])
-  useEffect(() => {
-    if (!carOwner || role !== 'Admin' || page !== 'Car schedule') return
-    const controller = new AbortController()
-    Promise.all([carOwner.slice(4)].map(async patrolCarId => {
-      const response = await fetch(`/api/patrol-cars/${patrolCarId}/schedule`, {signal: controller.signal})
-      if (!response.ok) throw new Error('Unable to load patrol car schedule')
-      const rows = await response.json() as { operation_day: string; hours_available: number }[]
-      const slots = rows.flatMap(row => {
-        const date = new Date(row.operation_day + 'T12:00:00')
-        const weekday = (date.getDay() + 6) % 7
-        return Array.from({length: 9}, (_, index) => index + 9)
-          .slice(0, Math.min(9, Math.ceil(Number(row.hours_available))))
-          .map(hour => `${weekday}/${String(hour).padStart(2, '0')}:00`)
-      })
-      return [`Car ${patrolCarId}`, Array.from(new Set(slots))] as [string, string[]]
-    })).then(entries => {
-      W(current => ({...current, ...Object.fromEntries(entries)}))
-    }).catch(error => {
-      if (error instanceof Error && error.name !== 'AbortError') {
-        console.warn('Could not load patrol car schedules', error)
-      }
-    })
-    return () => controller.abort()
-  }, [role,page,carOwner])
-  const setWeek = async (owner: string, values: string[]) => {
-    const updated = {...weekly, [owner]: values};
-    W(updated);
-    localStorage.setItem('careway:weekly', JSON.stringify(updated))
-
-    try {
-      if (owner.startsWith('Car ')) {
-        const patrolCarId = owner.replace('Car ', '')
-        const today = new Date()
-        for (let week = 0; week < 12; week++) {
-          for (let weekday = 0; weekday < 6; weekday++) {
-            const date = new Date(today)
-            date.setHours(12, 0, 0, 0)
-            date.setDate(date.getDate() - ((date.getDay() + 6) % 7) + weekday + week * 7)
-            const hours = values.filter(key => key.startsWith(`${weekday}/`)).length
-            if (!hours) continue
-            await fetch(`/api/patrol-cars/${patrolCarId}/schedule`, {
-              method: 'PUT',
-              headers: {'Content-Type': 'application/json'},
-              body: JSON.stringify({operation_day: localDay(date), hours_available: hours}),
-            })
-          }
-        }
-      }
-    } catch (error) {
-      console.warn('Could not persist schedule to the database', error)
-    }
-  }
-  const audit = (record: string, action: string) => {
-    const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Jing-Li Chen' : role;
-    const user_id = role === 'Patient' ? 'P' + pi : role === 'Doctor' && doctorId ? 'D' + doctorId : role === 'Manager' ? '389' : 'M1';
-    const data = [{
-      actor,
-      user_id,
-      action,
-      record,
-      at: new Date().toISOString()
-    }, ...JSON.parse(localStorage.getItem('careway:audit') || '[]')];
-    LG(data);
-    localStorage.setItem('careway:audit', JSON.stringify(data))
-  }
   useEffect(() => {
     if (today && !ready) Q(true)
   }, [today, ready])
@@ -533,7 +449,6 @@ export default function App() {
   useEffect(() => {
     function esc(e: KeyboardEvent) {
       if (e.key === 'Escape') {
-        M('');
         S(false)
       }
     }
@@ -541,7 +456,6 @@ export default function App() {
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc)
   }, [])
-  const [query, setQuery] = useState('')
   const patientName = (v: { patient?: string }) => v.patient || name
 
   const ownVisits = role === 'Patient'
@@ -722,10 +636,6 @@ export default function App() {
         setUnassignedError('')
       }
   }
-  const reschedule = (v: Visit) => {
-    E(v.id)
-    M('book')
-  }
   const menus =
     role === 'Manager' ? ['Appointments', 'Pickup dispatch', 'Resource availability', 'Traffic and route disruption'] :
     role === 'Patient' ? ['Request appointment', 'My appointments', 'Medical records', 'My profile', 'Patient map'] :
@@ -758,14 +668,7 @@ export default function App() {
       {role === 'Doctor' && <small>Appointment ID: {v.id}</small>}
     </div>
     {actions && role==="Patient" && <ConsentButtons visit={v as unknown as BoardVisit} refresh={live.refresh}/>}
-    {actions && !['transport','arrived','completed'].includes(v.stage || '') && <div className="actions">
-        <button onClick={() => reschedule(v)}>Reschedule</button>
-        <button onClick={() => {
-          C(v.id);
-          M('cancel')
-        }}>Cancel
-        </button>
-    </div>}</div>
+    </div>
   return <div className={`shell role-${role.toLowerCase()}`}>
     <aside className={mobile ? 'open' : ''}>
       <div className="brand"><span className="brandIcon"><Activity size={26}/></span>Careway</div>
@@ -797,15 +700,12 @@ export default function App() {
                   onChange={e => {
                     const selectedRole = e.target.value
                     R(selectedRole);
-                    M('');
-                    setQuery('');
-                    go(selectedRole === 'Patient' ? 'Request appointment' : selectedRole === 'Doctor' ? 'Consultation' : 'Appointments')
+                    go(selectedRole === 'Patient' ? 'Request appointment' : selectedRole === 'Doctor' ? 'Consultation' : selectedRole === 'Admin' ? 'Database' : 'Appointments')
                   }}>{['Patient', 'Doctor', 'Manager', 'Admin'].map(r =>
             <option key={r}>{r}</option>)}</select>{role === 'Patient' &&
             <select aria-label="Demo patient" value={pi}
                     onChange={e => {
                       PI(Number(e.target.value));
-                      M('');
                     }}>
               {patientRecords.map(patient => <option value={patient.patient_id} key={patient.patient_id}>
                 {patient.patient_id} - {patient.full_name}
@@ -818,7 +718,6 @@ export default function App() {
               setDoctorId(id)
               chooseDoctor(selected?.full_name || '')
               setAppointmentPage(1)
-              M('');
             }}>{doctorRecords.map(row => <option key={row.doctor_id}
                                                  value={row.doctor_id}>{row.doctor_id} - {row.full_name}</option>)}</select>}
         </div>
@@ -1130,14 +1029,10 @@ export default function App() {
           {recordList}
         </section>}
         {page==='Pickup dispatch'&&<><Fleet cars={fleet.rows}/><section className="panel"><h2>Pickup history</h2>{ownVisits.filter(v=>v.mode==='Clinic pickup').map(v=>visitCard(v))}</section></>}
-        {page === 'Car schedule' && <section className="panel form"><label>Patrol car<select value={carOwner}
-                                                                                             onChange={e => CO(e.target.value)}>
-            {fleet.rows.map(c=><option key={c.car_id}>Car {c.car_id}</option>)}
-        </select></label><Week
-            key={carOwner} owner={carOwner} schedule={weekly} onSave={v => setWeek(carOwner, v)}/></section>}
+        {page === 'Database' && role === 'Admin' && <DatabaseConsole role={role}/>}
         {page==='Access log'&&<AuditTrail role={role}/>}
         {page === 'My profile' && role === 'Patient' &&
-            <Profile key={pi} patientId={String(pi)} onSave={(n, a) => {
+            <Profile key={pi} patientId={String(pi)} onSave={(n) => {
               if (pi === 1) {
                 A(n);
               }
