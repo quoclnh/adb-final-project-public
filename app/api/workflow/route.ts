@@ -84,6 +84,90 @@ export async function GET(request: NextRequest) {
     }
 
     if (role === 'Doctor') {
+      if (query.has('page')) {
+        const page = Number(query.get('page'))
+        const appointmentSearch = query.get('appointmentId')?.trim() ?? ''
+        const includePast = query.get('includePast') === '1'
+        const includeCompleted = query.get('includeCompleted') === '1'
+        const pageSize = 20
+        const offset = (page - 1) * pageSize
+        if (
+          !Number.isSafeInteger(page) ||
+          page < 1 ||
+          !Number.isSafeInteger(offset) ||
+          appointmentSearch.length > 20
+        ) {
+          return NextResponse.json({ error: 'Invalid appointment page.' }, { status: 400 })
+        }
+
+        const result = await sql<{
+          total: number
+          appointments: Array<Record<string, unknown>> | string
+        }>`
+          WITH filtered AS (
+            SELECT
+              a.appointment_id,
+              a.scheduled_start,
+              a.scheduled_end,
+              a.status,
+              a.priority,
+              p.patient_id,
+              p.full_name AS patient_name,
+              a.request_symptoms AS symptoms,
+              COALESCE(a.pickup_address, p.current_address) AS pickup_address,
+              c.clinic_id,
+              c.clinic_address,
+              a.patrol_car_id
+            FROM public.appointment a
+            JOIN public.patient p ON p.patient_id = a.patient_id
+            JOIN public.doctor d ON d.doctor_id = a.doctor_id
+            LEFT JOIN public.clinic c ON c.clinic_id = d.clinic_id
+            WHERE a.doctor_id = ${actor}::integer
+              AND (
+                a.status = 'scheduled'
+                OR (${includeCompleted}::boolean AND a.status = 'completed')
+              )
+              AND (
+                ${includePast}::boolean
+                OR a.scheduled_start >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Taipei')
+              )
+              AND (
+                ${appointmentSearch} = ''
+                OR a.appointment_id::text ILIKE '%' || ${appointmentSearch} || '%'
+              )
+          )
+          SELECT
+            (SELECT count(*) FROM filtered) AS total,
+            COALESCE(
+              (
+                SELECT json_agg(
+                  row_to_json(page_rows)
+                  ORDER BY page_rows.scheduled_start, page_rows.appointment_id
+                )
+                FROM (
+                  SELECT *
+                  FROM filtered
+                  ORDER BY scheduled_start, appointment_id
+                  LIMIT ${pageSize} OFFSET ${offset}
+                ) page_rows
+              ),
+              '[]'::json
+            ) AS appointments
+        `.execute(db)
+        const row = result.rows[0]
+        const appointments = typeof row.appointments === 'string'
+          ? JSON.parse(row.appointments)
+          : row.appointments
+        const total = Number(row.total)
+        return NextResponse.json({
+          appointments,
+          total,
+          page,
+          pageSize,
+          totalPages: Math.max(1, Math.ceil(total / pageSize)),
+        })
+      }
+
       const appointments = await sql`
         SELECT * FROM public.get_doctor_appointments(${actor}::integer)
       `.execute(db)
