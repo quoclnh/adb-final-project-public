@@ -581,7 +581,10 @@ BEGIN
         patrol_car_id = COALESCE(p_new_patrol_car_id, patrol_car_id),
         status = CASE
             WHEN COALESCE(p_new_doctor_id, doctor_id) IS NOT NULL
-             AND COALESCE(p_new_patrol_car_id, patrol_car_id) IS NOT NULL
+             AND (
+                 appointment_type <> 'Clinic pickup'
+                 OR COALESCE(p_new_patrol_car_id, patrol_car_id) IS NOT NULL
+             )
             THEN 'scheduled'
             ELSE status
         END

@@ -162,13 +162,40 @@ export async function GET(request: NextRequest) {
     const actor = role === 'Manager' ? null : positiveId(query.get('actor'))
 
     if (role === 'Patient') {
-      const appointments = await sql<{ appointment_id: number }>`
-        SELECT * FROM public.get_patient_appointments(
-          ${actor}::integer,
-          NULL::timestamp,
-          NULL::timestamp,
-          NULL::varchar
-        )
+      const appointments = await sql<{
+        appointment_id: number
+        status: string
+        priority: number
+        requested_start: Date
+        requested_end: Date
+        symptoms: string | null
+        pickup_address: string | null
+        pickup_location_geojson: string | null
+        doctor_id: number | null
+        doctor_name: string | null
+        clinic_id: number | null
+        clinic_address: string | null
+        patrol_car_id: number | null
+      }>`
+        SELECT
+          a.appointment_id,
+          a.status,
+          a.priority,
+          a.scheduled_start AS requested_start,
+          a.scheduled_end AS requested_end,
+          a.request_symptoms AS symptoms,
+          a.pickup_address,
+          ST_AsGeoJSON(a.pickup_location) AS pickup_location_geojson,
+          d.doctor_id,
+          d.full_name AS doctor_name,
+          c.clinic_id,
+          c.clinic_address,
+          a.patrol_car_id
+        FROM public.appointment a
+        LEFT JOIN public.doctor d ON d.doctor_id = a.doctor_id
+        LEFT JOIN public.clinic c ON c.clinic_id = d.clinic_id
+        WHERE a.patient_id = ${actor}::integer
+        ORDER BY a.scheduled_start DESC, a.appointment_id DESC
       `.execute(db)
       const routes = await sql<{
         appointment_id: number
@@ -552,11 +579,21 @@ export async function POST(request: NextRequest) {
     if (action === 'assign') {
       const doctorId = positiveId(body.doctorId)
       const carId = positiveId(body.patrolCarId)
-      await sql`
-        SELECT public.reassign_appointment(
-          ${appointmentId}::integer, ${doctorId}::integer, ${carId}::integer
-        )
-      `.execute(db)
+      await db.transaction().execute(async transaction => {
+        await sql`
+          SELECT public.reassign_appointment(
+            ${appointmentId}::integer, ${doctorId}::integer, ${carId}::integer
+          )
+        `.execute(transaction)
+        await sql`
+          UPDATE public.appointment
+          SET status = 'scheduled'
+          WHERE appointment_id = ${appointmentId}::integer
+            AND status = 'init'
+            AND doctor_id IS NOT NULL
+            AND (appointment_type <> 'Clinic pickup' OR patrol_car_id IS NOT NULL)
+        `.execute(transaction)
+      })
       return NextResponse.json({ ok: true })
     }
 
