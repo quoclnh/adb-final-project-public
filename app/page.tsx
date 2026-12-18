@@ -727,7 +727,7 @@ export default function App() {
     role === 'Manager' ? ['Appointments', 'Pickup dispatch', 'Resource availability', 'Traffic and route disruption'] :
     role === 'Patient' ? ['Request appointment', 'My appointments', 'Medical records', 'My profile', 'Patient map'] :
     role === 'Doctor' ? ['Consultation', 'Appointments', 'Medical records', 'Clinical workspace']
-        : ['Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log']
+        : ['Database', 'Access log']
   const showCareOperationsWorkspace =
     (role === 'Patient' && ['Request appointment', 'My appointments'].includes(page)) ||
     (role === 'Doctor' && ['Consultation', 'Appointments'].includes(page)) ||
@@ -744,8 +744,7 @@ export default function App() {
     'Resource availability': UserRound,
     'Traffic and route disruption': Route,
     'Clinical workspace': ClipboardList,
-    'People directory': UserRound,
-    Database: LayoutDashboard,
+    'Database': LayoutDashboard,
     'Access log': ShieldCheck,
   }
   const recordList = <History key={role+actor} {...live} compact={page!=="Medical records"}/>
@@ -827,12 +826,13 @@ export default function App() {
             <h1>{page}</h1>
           </div>
         </div>
-        {loadError&&<p role="alert">{loadError}</p>}
-        {role!=='Patient'&&!(role==='Manager'&&page==='Appointments')&&['Appointments','Pickup dispatch','Clinical workspace'].includes(page)&&<VisitBoard key={role+actor} {...live} visits={ownVisits as unknown as BoardVisit[]} page={page}/>}
-        {role==='Manager'&&page==='People directory'&&<Fleet cars={fleet.rows}/>}
-        {fleet.error&&<p role="alert">{fleet.error}</p>}
+        {loadError && <p role="alert">{loadError}</p>}
+        {role !== 'Patient' && !(role === 'Manager' && page === 'Appointments') && ['Appointments', 'Pickup dispatch', 'Clinical workspace'].includes(page) &&
+            <VisitBoard key={role + actor} {...live} visits={ownVisits as unknown as BoardVisit[]} page={page}/>
+        }
+        {fleet.error && <p role="alert">{fleet.error}</p>}
         {role === 'Manager' && page === 'Appointments' && <section className="panel managerTime managerUnassignedPanel">
-          <div className="panelTitle">
+            <div className="panelTitle">
             <h2>Appointments awaiting assignment ({unassignedTotal})</h2>
             <input
               className="assignmentSearch"

@@ -624,11 +624,11 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
     </div>
   }
 
-  if (role === 'Doctor') {
+  if (role === 'Doctor' && page === 'Consultation') {
     return <div className="careOperationsStack">
       <section className="panel">
         <div className="panelTitle">
-          <h2>Assigned appointments{page === 'Consultation' ? ` (${consultationTotal})` : ''}</h2>
+          <h2>Assigned appointments ({consultationTotal})</h2>
           {page === 'Consultation' && <div className="consultationFilters">
             <label>
               <input

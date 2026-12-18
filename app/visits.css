@@ -68,6 +68,90 @@
   gap: 6px;
 }
 
+.accessTableScroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid #d3e4e2;
+  border-radius: 11px;
+  background: white;
+}
+.accessSearch {
+  width: 100%;
+  max-width: 420px;
+  padding: 10px;
+  border: 1px solid #bcd2ce;
+  border-radius: 9px;
+  color: #173b3a;
+  font: inherit;
+}
+.accessPagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.accessPagination .accessPageButton {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: #e2f1ee;
+  color: #114e47;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+}
+.accessPagination .accessPageButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.accessTable {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  font-size: 14px;
+}
+.accessTable thead,
+.accessTable tbody {
+  display: flex;
+  flex-direction: column;
+}
+.accessTable tr {
+  display: flex;
+  width: 100%;
+}
+.accessTable th,
+.accessTable td {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 11px 12px;
+  border-bottom: 1px solid #dae4e5;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.accessTable th:nth-child(1),
+.accessTable td:nth-child(1) {
+  flex-grow: 0.7;
+}
+.accessTable th:nth-child(2),
+.accessTable td:nth-child(2) {
+  flex-grow: 1.3;
+}
+.accessTable th:nth-child(4),
+.accessTable td:nth-child(4) {
+  flex-grow: 1.5;
+}
+.accessTable th {
+  background: #eef5f2;
+  font-weight: 700;
+}
+.accessTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
 .dispatchMap {
   display: grid;
   gap: 10px;

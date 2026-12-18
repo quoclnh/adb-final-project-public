@@ -15,7 +15,7 @@ The role menus below provide patient-specific and doctor-specific views of the s
 | Doctor · Clinical workspace · Encounters | Display the selected patient’s visits and assessments belonging to the active doctor. Resolve consent, evidence metadata and audit events for those assessments. |
 | Admin · Operations · Fleet | Select a car, inspect and change its demo dispatch availability. Resolve its crew, installed equipment, operating dates and area coverage windows. |
 | Admin · Operations · Transport | Show the selected car’s allocated appointments, patient stops and stored route metrics. Inspect recorded traffic conditions. The page displays stored routes; it does not compute a new optimal route. |
-| Manager · Database, People directory and Appointments | Browse all 24 tables, inspect people and view the cross-doctor appointment timeline. |
+| Manager · Database, and Appointments | Browse all 24 tables, inspect people and view the cross-doctor appointment timeline. |
 
 The seeded ERD records and the appointment editor’s locally created visits are displayed separately. Clinical edits and fleet availability use local browser storage. Only synthetic data belongs in this demo. Evidence rows describe files; the original media files are not included. Database-backed authorization and persistence remain integration work.
 
