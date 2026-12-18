@@ -311,5 +311,5 @@ export default function Relations({role, doctorId, name, patientId = '1', record
     ...r,
     doctor_name: doctorLabel(doctorId),
     place: one('clinic', 'clinic_id', r.clinic_id).clinic_address
-  })), 'doctor_name specialty license_number place')}{list('Practice areas', mine('practices_in'), 'area_id')}{list('Availability', mine('doctor_availability'), 'available_day start_hour end_hour availability_type')}{list('Linked account', mine('app_user'), 'username user_role is_active')}</>}</div>
+  })), 'doctor_name specialty license_number place')}{list('Practice areas', mine('practices_in'), 'area_id')}<p>See Weekly availability for your current schedule.</p>{list('Linked account', mine('app_user'), 'username user_role is_active')}</>}</div>
 }

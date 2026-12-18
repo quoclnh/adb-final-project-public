@@ -1,0 +1,52 @@
+.cw-calendar {
+  background: white;
+  padding: 18px;
+  border-radius: 16px;
+  min-width: 0;
+}
+.cw-calendar fieldset {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+.cw-calendar .cw-tools,
+.cw-row div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cw-calendar .cw-tools input,
+.cw-calendar .cw-tools select {
+  width: auto;
+  max-width: 100%;
+}
+.cw-row {
+  display: grid;
+  grid-template-columns: 98px 1fr;
+  align-items: center;
+  border-top: 1px solid #dee9e7;
+  padding-top: 8px;
+  font-size: 13px;
+}
+.cw-calendar button:not(.primary),
+.cw-row span {
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: #155a51;
+  background: #e5f5ed;
+  border: 1px solid #cae9e1;
+}
+.cw-calendar button[aria-pressed="true"]:not(.primary) {
+  background: #14675c;
+  color: white;
+}
+.cw-calendar [role="alert"] {
+  color: #a32c22;
+}
+.cw-calendar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
