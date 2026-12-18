@@ -87,6 +87,72 @@ async function prepareEvidence(files: File[]): Promise<PreparedEvidence[]> {
   return prepared
 }
 
+// Files of an online consultation request, kept in OCI Object Storage.
+// Their names start with request-, so the public /api/evidence route does not serve them.
+const REQUEST_FILE_KINDS = ['symptomPicture', 'symptomVideo', 'identityDocument', 'faceImage'] as const
+type RequestFileKind = typeof REQUEST_FILE_KINDS[number]
+const REQUEST_FILE_DB_KIND: Record<RequestFileKind, string> = {
+  symptomPicture: 'symptom_picture',
+  symptomVideo: 'symptom_video',
+  identityDocument: 'identity_document',
+  faceImage: 'face_image',
+}
+const REQUEST_FILE_LABEL: Record<RequestFileKind, string> = {
+  symptomPicture: 'The symptom picture',
+  symptomVideo: 'The symptom video',
+  identityDocument: 'The document image',
+  faceImage: 'The face image',
+}
+const IDENTITY_DOCUMENT_TYPES = ['NHI', 'Identity Card', 'ARC'] as const
+const TELEMEDICINE_CONSENT_VERSION = 'careway-telemedicine-2026-12'
+
+type PreparedRequestFile = PreparedEvidence & { kind: RequestFileKind }
+
+async function prepareRequestFiles(files: Partial<Record<RequestFileKind, File>>): Promise<PreparedRequestFile[]> {
+  const entries = Object.entries(files) as [RequestFileKind, File][]
+  const totalSize = entries.reduce((total, [, file]) => total + file.size, 0)
+  if (totalSize > MAX_EVIDENCE_TOTAL_SIZE_BYTES) {
+    throw new TypeError(`Files must total ${MAX_EVIDENCE_TOTAL_SIZE_MB} MB or less.`)
+  }
+  const prepared: PreparedRequestFile[] = []
+  for (const [kind, file] of entries) {
+    const format = evidenceMimeTypes[file.type as keyof typeof evidenceMimeTypes]
+    const wantsVideo = kind === 'symptomVideo'
+    if (!format || (format.evidenceType === 'video') !== wantsVideo) {
+      throw new TypeError(`${REQUEST_FILE_LABEL[kind]} must be ${wantsVideo ? 'an MP4, MOV or WebM video' : 'a JPEG, PNG, GIF or WebP image'}.`)
+    }
+    if (file.size < 1 || file.size > MAX_EVIDENCE_FILE_SIZE_BYTES) {
+      throw new TypeError(`${REQUEST_FILE_LABEL[kind]} must be between 1 byte and ${MAX_EVIDENCE_FILE_SIZE_MB} MB.`)
+    }
+    const bytes = Buffer.from(await file.arrayBuffer())
+    if (!hasExpectedFileSignature(file.type, bytes)) {
+      throw new TypeError(`${REQUEST_FILE_LABEL[kind]} does not match its declared file type.`)
+    }
+    prepared.push({
+      kind,
+      evidenceType: format.evidenceType,
+      filename: `request-${randomUUID()}.${format.extension}`,
+      bytes,
+      contentType: file.type,
+      fileHash: createHash('sha256').update(bytes).digest('hex'),
+    })
+  }
+  return prepared
+}
+
+async function removeStoredFiles(filenames: string[]) {
+  for (const filename of filenames) {
+    try {
+      await removeEvidence(filename)
+    } catch (cleanupError) {
+      console.error('Failed to remove an unregistered request file', {
+        filename,
+        error: cleanupError instanceof Error ? cleanupError.message : 'Unknown cleanup error',
+      })
+    }
+  }
+}
+
 function positiveId(value: unknown) {
   const id = Number(value)
   if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
@@ -381,6 +447,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   let body: Body
   let evidenceFiles: File[] = []
+  const requestFiles: Partial<Record<RequestFileKind, File>> = {}
   try {
     if (request.headers.get('content-type')?.includes('multipart/form-data')) {
       const contentLength = Number(request.headers.get('content-length'))
@@ -395,6 +462,10 @@ export async function POST(request: NextRequest) {
       evidenceFiles = formData.getAll('evidence').filter(
         (value): value is File => typeof value !== 'string' && Boolean(value.name),
       )
+      for (const kind of REQUEST_FILE_KINDS) {
+        const value = formData.get(kind)
+        if (value && typeof value !== 'string' && value.name) requestFiles[kind] = value
+      }
     } else {
       body = await request.json() as Body
     }
@@ -425,19 +496,81 @@ export async function POST(request: NextRequest) {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(submissionKey)) {
         throw new TypeError('A valid request submission key is required.')
       }
-      const result = await sql<{ create_patient_appointment_request: number }>`
-        SELECT public.create_patient_appointment_request(
-          ${patientId}::integer,
-          ${String(body.symptoms || '')},
-          ${String(body.pickupAddress || '')},
-          ST_SetSRID(ST_MakePoint(${longitude}, ${latitude}), 4326)::geometry(Point, 4326),
-          ${String(body.start || '')}::timestamp,
-          ${String(body.end || '')}::timestamp,
-          ${submissionKey}::uuid,
-          ${appointmentType}::varchar
-        )
-      `.execute(db)
-      return NextResponse.json({ appointment_id: result.rows[0]?.create_patient_appointment_request }, { status: 201 })
+      const isOnline = appointmentType === 'Online consultation'
+      const documentType = String(body.identityDocumentType || '')
+      if (isOnline) {
+        if (!IDENTITY_DOCUMENT_TYPES.includes(documentType as typeof IDENTITY_DOCUMENT_TYPES[number])) {
+          throw new TypeError('Choose NHI, Identity Card or ARC as the identity document.')
+        }
+        if (!requestFiles.identityDocument || !requestFiles.faceImage) {
+          throw new TypeError('A document image and a face image are required for an online consultation.')
+        }
+        if (body.syntheticFilesConfirmed !== 'true') {
+          throw new TypeError('Confirm that the files are synthetic.')
+        }
+        if (body.telemedicineConsent !== 'yes') {
+          throw new TypeError('Read the informed consent and accept it with Yes.')
+        }
+      } else if (Object.keys(requestFiles).length) {
+        throw new TypeError('Files can only be sent with an online consultation request.')
+      }
+
+      const preparedFiles = isOnline ? await prepareRequestFiles(requestFiles) : []
+      const storedFiles: string[] = []
+      try {
+        for (const file of preparedFiles) {
+          await storeEvidence(file.filename, file.bytes, file.contentType)
+          storedFiles.push(file.filename)
+        }
+        const saved = await db.transaction().execute(async transaction => {
+          const result = await sql<{ create_patient_appointment_request: number }>`
+            SELECT public.create_patient_appointment_request(
+              ${patientId}::integer,
+              ${String(body.symptoms || '')},
+              ${String(body.pickupAddress || '')},
+              ST_SetSRID(ST_MakePoint(${longitude}, ${latitude}), 4326)::geometry(Point, 4326),
+              ${String(body.start || '')}::timestamp,
+              ${String(body.end || '')}::timestamp,
+              ${submissionKey}::uuid,
+              ${appointmentType}::varchar
+            )
+          `.execute(transaction)
+          const appointmentId = result.rows[0]?.create_patient_appointment_request
+          if (!appointmentId || !isOnline) return { appointmentId, filesKept: false }
+
+          // A repeated submission returns the same appointment: keep the files of the first one
+          const identity = await sql<{ appointment_id: number }>`
+            INSERT INTO public.appointment_request_identity (
+              appointment_id, document_type, synthetic_files_confirmed, consent_version, consent_accepted_at
+            )
+            VALUES (${appointmentId}::integer, ${documentType}, TRUE, ${TELEMEDICINE_CONSENT_VERSION}, LOCALTIMESTAMP)
+            ON CONFLICT (appointment_id) DO NOTHING
+            RETURNING appointment_id
+          `.execute(transaction)
+          if (!identity.rows.length) return { appointmentId, filesKept: false }
+
+          let fileNo = 0
+          for (const file of preparedFiles) {
+            fileNo += 1
+            await sql`
+              INSERT INTO public.appointment_request_file (
+                appointment_id, file_no, file_kind, file_path, content_type, file_size, file_hash, uploaded_at
+              )
+              VALUES (
+                ${appointmentId}::integer, ${fileNo}::smallint, ${REQUEST_FILE_DB_KIND[file.kind]},
+                ${`oci://evidence/${file.filename}`}, ${file.contentType}, ${file.bytes.length}::bigint,
+                ${file.fileHash}, LOCALTIMESTAMP
+              )
+            `.execute(transaction)
+          }
+          return { appointmentId, filesKept: true }
+        })
+        if (!saved.filesKept) await removeStoredFiles(storedFiles)
+        return NextResponse.json({ appointment_id: saved.appointmentId }, { status: 201 })
+      } catch (error) {
+        await removeStoredFiles(storedFiles)
+        throw error
+      }
     }
 
     if (role !== 'Manager' && role !== 'Doctor') {

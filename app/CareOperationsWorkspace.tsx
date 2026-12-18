@@ -11,6 +11,7 @@ import {
   MAX_EVIDENCE_TOTAL_SIZE_BYTES,
   MAX_EVIDENCE_TOTAL_SIZE_MB,
 } from '@/lib/evidence-limits'
+import { OnlineConsultationFields, emptyOnlineConsultation, onlineConsultationProblem, type OnlineConsultationValue } from './OnlineConsultationFields'
 import './care-operations.css'
 
 type PickupLocation = {
@@ -165,6 +166,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   const [selectedPickupLocationId, setSelectedPickupLocationId] = useState<string | null>(null)
   const [pickupLocationsLoading, setPickupLocationsLoading] = useState(false)
   const [submissionKey, setSubmissionKey] = useState('')
+  const [onlineConsultation, setOnlineConsultation] = useState<OnlineConsultationValue>(emptyOnlineConsultation)
   const [priority, setPriority] = useState(3)
   const [doctorChoice, setDoctorChoice] = useState('')
   const [carChoice, setCarChoice] = useState('')
@@ -368,6 +370,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
     values: Record<string, unknown>,
     files: File[] = [],
     consentConfirmed = false,
+    namedFiles: Record<string, File | null> = {},
   ) => {
     setBusy(true)
     setError('')
@@ -376,13 +379,15 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
       const payload = { role, actor, action, ...values }
       let body: BodyInit
       let headers: HeadersInit | undefined
-      if (files.length) {
+      const named = Object.entries(namedFiles).filter((entry): entry is [string, File] => entry[1] != null)
+      if (files.length || named.length) {
         const formData = new FormData()
         for (const [key, value] of Object.entries(payload)) {
           formData.append(key, value == null ? '' : String(value))
         }
-        formData.append('recordingConsentConfirmed', String(consentConfirmed))
+        if (files.length) formData.append('recordingConsentConfirmed', String(consentConfirmed))
         for (const file of files) formData.append('evidence', file)
+        for (const [key, file] of named) formData.append(key, file)
         body = formData
       } else {
         headers = { 'Content-Type': 'application/json' }
@@ -409,8 +414,19 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!start) return setError('Choose a requested date and time.')
-    if (!selectedPickupLocationId || latitude === null || longitude === null) {
-      return setError('Choose one of your saved pickup locations.')
+    const isOnline = appointmentType === 'Online consultation'
+    // An online consultation uses the saved current location for clinic comparison
+    const location = isOnline
+      ? pickupLocations.find(item => item.id === 'current')
+      : pickupLocations.find(item => item.id === selectedPickupLocationId)
+    if (!location) {
+      return setError(isOnline
+        ? 'Add a current location in your patient profile first.'
+        : 'Choose one of your saved pickup locations.')
+    }
+    if (isOnline) {
+      const problem = onlineConsultationProblem(onlineConsultation)
+      if (problem) return setError(problem)
     }
     const requestedStart = new Date(start)
     const requestedEnd = new Date(requestedStart.getTime() + 30 * 60000)
@@ -419,18 +435,29 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
     const saved = await request('request', {
       appointmentType,
       symptoms,
-      pickupAddress,
-      latitude,
-      longitude,
+      pickupAddress: isOnline ? location.address : pickupAddress,
+      latitude: isOnline ? location.latitude : latitude,
+      longitude: isOnline ? location.longitude : longitude,
       start: localDateTime(requestedStart),
       end: localDateTime(requestedEnd),
       submissionKey: requestKey,
-    })
+      ...(isOnline ? {
+        identityDocumentType: onlineConsultation.documentType,
+        syntheticFilesConfirmed: onlineConsultation.syntheticConfirmed,
+        telemedicineConsent: onlineConsultation.consentAnswer,
+      } : {}),
+    }, [], false, isOnline ? {
+      symptomPicture: onlineConsultation.symptomPicture,
+      symptomVideo: onlineConsultation.symptomVideo,
+      identityDocument: onlineConsultation.identityDocument,
+      faceImage: onlineConsultation.faceImage,
+    } : {})
     if (saved) {
       setAppointmentType('Online consultation')
       setSymptoms('')
       setStart('')
       setSubmissionKey('')
+      setOnlineConsultation(emptyOnlineConsultation)
       setNotice('Request submitted. You can follow it under My appointment.')
     }
   }
@@ -532,7 +559,9 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
             </div>
             {start ? <p className="requestedTimeSummary">Selected: {start.replace('T', ' · ')}</p> : null}
           </div>
-          <div className="pickupLocationPicker">
+          {appointmentType === 'Online consultation'
+            ? <OnlineConsultationFields value={onlineConsultation} onChange={setOnlineConsultation}/>
+            : <div className="pickupLocationPicker">
             <div className="pickupDetailsRow">
               <div className="pickupLocationField">
                 <label htmlFor="pickup-location-select">Pickup location</label>
@@ -592,8 +621,9 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
                 setLatitude(location.latitude)
                 setLongitude(location.longitude)
               }}/>
-          </div>
-          <button className="primary" disabled={busy || pickupLocationsLoading || !selectedPickupLocationId || !start}>{busy ? 'Submitting…' : 'Submit request'}</button>
+          </div>}
+          <button className="primary" disabled={busy || pickupLocationsLoading || !start
+            || (appointmentType === 'Clinic pickup' && !selectedPickupLocationId)}>{busy ? 'Submitting…' : 'Submit request'}</button>
         </form>
       </section>
       <CareOperationsFeedback error={error} notice={notice}/>
@@ -601,7 +631,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
 
     return <div className="careOperationsStack">
       <section className="panel">
-        <div className="panelTitle"><h2>My appointments</h2><button onClick={() => void load()}>Refresh</button></div>
+        <div className="panelTitle"><button onClick={() => void load()}>Refresh</button></div>
         {loading && <p role="status">Loading your appointments…</p>}
         {!loading && appointments.length === 0 && <p>No appointment requests yet.</p>}
         {appointments.map(appointment => {
@@ -624,11 +654,11 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
     </div>
   }
 
-  if (role === 'Doctor') {
+  if (role === 'Doctor' && page === 'Consultation') {
     return <div className="careOperationsStack">
       <section className="panel">
         <div className="panelTitle">
-          <h2>Assigned appointments{page === 'Consultation' ? ` (${consultationTotal})` : ''}</h2>
+          <h2>Assigned appointments ({consultationTotal})</h2>
           {page === 'Consultation' && <div className="consultationFilters">
             <label>
               <input

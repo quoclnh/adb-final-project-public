@@ -1,6 +1,6 @@
 # Careway role functions and ERD relationships
 
-The role menus below provide patient-specific and doctor-specific views of the synthetic ERD dataset. The manager’s Database page retains the full diagram and table explorer. The following functions run in the browser. The seven separate Next.js API routes in the downloadable project are independent.
+The role menus below provide patient-specific and doctor-specific views of the synthetic ERD dataset. The Admin Database page runs read-only SQL queries or invokes pre-created public database functions with parameters. The following functions run in the browser. The seven separate Next.js API routes in the downloadable project are independent.
 
 | Workspace and function | Data relationship and behavior |
 |---|---|
@@ -15,7 +15,8 @@ The role menus below provide patient-specific and doctor-specific views of the s
 | Doctor · Clinical workspace · Encounters | Display the selected patient’s visits and assessments belonging to the active doctor. Resolve consent, evidence metadata and audit events for those assessments. |
 | Admin · Operations · Fleet | Select a car, inspect and change its demo dispatch availability. Resolve its crew, installed equipment, operating dates and area coverage windows. |
 | Admin · Operations · Transport | Show the selected car’s allocated appointments, patient stops and stored route metrics. Inspect recorded traffic conditions. The page displays stored routes; it does not compute a new optimal route. |
-| Manager · Database, People directory and Appointments | Browse all 24 tables, inspect people and view the cross-doctor appointment timeline. |
+| Admin · Database | Run read-only SQL queries or call pre-created public database functions with JSON parameters. Query results are limited to 200 rows and a 10-second timeout. |
+| Manager · Appointments | View the cross-doctor appointment timeline. |
 
 The seeded ERD records and the appointment editor’s locally created visits are displayed separately. Clinical edits and fleet availability use local browser storage. Only synthetic data belongs in this demo. Evidence rows describe files; the original media files are not included. Database-backed authorization and persistence remain integration work.
 

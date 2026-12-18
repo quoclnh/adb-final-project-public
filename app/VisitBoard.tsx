@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import "./visits.css";
 import { DispatchMap, type Coordinates } from "./DispatchMap";
 export type Visit = {
@@ -597,21 +598,102 @@ export function ConsentButtons({
   );
 }
 export function AuditTrail({ role }: { role: string }) {
-  const { rows, error } = useRows<{
+  const { rows, error, loading } = useRows<{
     record_id: number;
     actor: string;
     action: string;
     viewed_at: string;
   }>(endpoint(role, 0) + "&logs=1", 0, 12000);
+  const [query, search] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+  const filteredRows = rows.filter((row) =>
+    [row.record_id, row.actor]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  const pageCount = Math.ceil(filteredRows.length / pageSize);
+  const currentPage = Math.min(page, Math.max(pageCount, 1));
+  const visibleRows = filteredRows.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
   return (
-    <section className="panel live">
-      <h2>Medical record access</h2>
-      {error || (!rows.length ? "No access recorded." : null)}
-      {rows.map((r, i) => (
-        <p key={i}>
-          #{r.record_id} · {r.actor} · {r.action} · {r.viewed_at}
-        </p>
-      ))}
+    <section className="live">
+      {error ? (
+        <p role="alert">{error}</p>
+      ) : loading ? (
+        "Loading access records…"
+      ) : !rows.length ? (
+        "No access recorded."
+      ) : (
+        <>
+          <input
+            aria-label="Search medical record access by record ID or actor"
+            className="accessSearch"
+            placeholder="Search by record ID or actor"
+            value={query}
+            onChange={(e) => {
+              search(e.target.value);
+              setPage(1);
+            }}
+          />
+          {visibleRows.length ? (
+            <div className="accessTableScroll">
+              <table className="accessTable">
+                <thead>
+                  <tr>
+                    <th>Record</th>
+                    <th>Actor</th>
+                    <th>Action</th>
+                    <th>Viewed at</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRows.map((r, i) => (
+                    <tr key={`${r.record_id}-${r.viewed_at}-${i}`}>
+                      <td>#{r.record_id}</td>
+                      <td>{r.actor}</td>
+                      <td>{r.action}</td>
+                      <td>{r.viewed_at}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>No access records match your search.</p>
+          )}
+          {pageCount > 1 && (
+            <nav className="accessPagination" aria-label="Access log pagination">
+              <button
+                className="accessPageButton"
+                type="button"
+                disabled={currentPage === 1}
+                aria-label="Previous page"
+                title="Previous page"
+                onClick={() => setPage(currentPage - 1)}
+              >
+                <ChevronLeft size={18} aria-hidden="true" />
+              </button>
+              <span>
+                Page {currentPage} of {pageCount}
+              </span>
+              <button
+                className="accessPageButton"
+                type="button"
+                disabled={currentPage === pageCount}
+                aria-label="Next page"
+                title="Next page"
+                onClick={() => setPage(currentPage + 1)}
+              >
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            </nav>
+          )}
+        </>
+      )}
     </section>
   );
 }

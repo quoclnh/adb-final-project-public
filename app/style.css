@@ -183,7 +183,7 @@ main {
 header {
   position: sticky;
   top: 0;
-  z-index: 3;
+  z-index: 9;
   height: 66px;
   background: var(--role-light);
   color: var(--role-text);
@@ -1022,10 +1022,6 @@ footer i {
 
 .managerTime {
   margin-bottom: 18px
-}
-
-.managerUnassignedPanel {
-  border-color: #e8c98d
 }
 
 .managerUnassignedPanel .panelTitle {
