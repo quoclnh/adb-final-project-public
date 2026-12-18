@@ -169,6 +169,14 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  // a success message disappears by itself after 4 seconds
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(''), 4000)
+    return () => clearTimeout(timer)
+  }, [notice])
+  // and when the user moves to another page
+  useEffect(() => { setNotice('') }, [page])
   const [appointmentType, setAppointmentType] = useState<'Online consultation' | 'Clinic pickup'>('Online consultation')
   const [symptoms, setSymptoms] = useState('')
   const [pickupAddress, setPickupAddress] = useState('')
@@ -958,36 +966,34 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
             <label>Treatment provided<textarea maxLength={4000} value={treatment} onChange={event => setTreatment(event.target.value)}/></label>
         </div>
         <label>Images or videos
-            <input
-                type="file"
-                accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm"
-                multiple
-                onChange={event => {
-                  const files = Array.from(event.target.files || [])
-                  const totalSize = files.reduce((total, file) => total + file.size, 0)
-                  if (files.length > MAX_EVIDENCE_FILES) {
-                    setEvidenceFiles([])
-                    setError(`You can upload at most ${MAX_EVIDENCE_FILES} evidence files.`)
-                    event.target.value = ''
-                    return
-                  }
-                  if (files.some(file => file.size > MAX_EVIDENCE_FILE_SIZE_BYTES)) {
-                    setEvidenceFiles([])
-                    setError(`Each evidence file must be ${MAX_EVIDENCE_FILE_SIZE_MB} MB or less.`)
-                    event.target.value = ''
-                    return
-                  }
-                  if (totalSize > MAX_EVIDENCE_TOTAL_SIZE_BYTES) {
-                    setEvidenceFiles([])
-                    setError(`Evidence files must total ${MAX_EVIDENCE_TOTAL_SIZE_MB} MB or less.`)
-                    event.target.value = ''
-                    return
-                  }
-                  setEvidenceFiles(files)
-                  setError('')
-                  setRecordingConsentConfirmed(false)
-                }}
-            />
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm"
+            multiple
+            onChange={event => {
+              // add the new files to the ones already chosen, so files can be picked one at a time
+              const picked = Array.from(event.target.files || [])
+              event.target.value = ''
+              const known = new Set(evidenceFiles.map(file => `${file.name}:${file.size}:${file.lastModified}`))
+              const files = [...evidenceFiles, ...picked.filter(file => !known.has(`${file.name}:${file.size}:${file.lastModified}`))]
+              const totalSize = files.reduce((total, file) => total + file.size, 0)
+              if (files.length > MAX_EVIDENCE_FILES) {
+                setError(`You can upload at most ${MAX_EVIDENCE_FILES} evidence files.`)
+                return
+              }
+              if (picked.some(file => file.size > MAX_EVIDENCE_FILE_SIZE_BYTES)) {
+                setError(`Each evidence file must be ${MAX_EVIDENCE_FILE_SIZE_MB} MB or less.`)
+                return
+              }
+              if (totalSize > MAX_EVIDENCE_TOTAL_SIZE_BYTES) {
+                setError(`Evidence files must total ${MAX_EVIDENCE_TOTAL_SIZE_MB} MB or less.`)
+                return
+              }
+              setEvidenceFiles(files)
+              setError('')
+              setRecordingConsentConfirmed(false)
+            }}
+          />
         </label>
         <label className="secretCheckbox">
           <input
@@ -1002,7 +1008,16 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
         </label>
         {isSecret && <label>Secret reason<textarea required maxLength={4000} value={secretReason} onChange={event => setSecretReason(event.target.value)}/></label>}
         {evidenceFiles.length > 0 && <>
-          <p>{evidenceFiles.length} file(s) selected. Maximum {MAX_EVIDENCE_FILES} files, {MAX_EVIDENCE_FILE_SIZE_MB} MB each and {MAX_EVIDENCE_TOTAL_SIZE_MB} MB total.</p>
+          <p>{evidenceFiles.length} file(s) selected. Maximum {MAX_EVIDENCE_FILES} files, {MAX_EVIDENCE_FILE_SIZE_MB} MB each and {MAX_EVIDENCE_TOTAL_SIZE_MB} MB total. Choose again to add more files.</p>
+          <ul style={{ margin: 0, paddingLeft: 20 }}>
+            {evidenceFiles.map(file => <li key={`${file.name}:${file.size}:${file.lastModified}`}>
+              {file.name} · {(file.size / 1024).toFixed(0)} KB{' '}
+              <button type="button" style={{ color: '#b42318' }} onClick={() => {
+                setEvidenceFiles(current => current.filter(item => item !== file))
+                setRecordingConsentConfirmed(false)
+              }}>Remove</button>
+            </li>)}
+          </ul>
           <label className="recordingConsent">
             <input
               type="checkbox"

@@ -1,0 +1,97 @@
+.wrap {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wrap fieldset {
+  border: none;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.wrap article {
+  padding: 18px 0;
+  border-top: 1px solid #d8e4e6;
+}
+.wrap p,
+.wrap small {
+  display: block;
+  color: #52677a;
+  margin: 8px 0;
+  line-height: 1.55;
+}
+.wrap summary {
+  cursor: pointer;
+  color: #10685f;
+  font-weight: 600;
+}
+.bar,
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 12px 0;
+}
+.line {
+  justify-content: space-between;
+  margin: 0;
+}
+.wrap button {
+  background: #146359;
+  color: white;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+  width: auto;
+}
+.wrap button[aria-pressed="false"] {
+  color: #1e4350;
+  background: white;
+  border-color: #c2d6d8;
+}
+.wrap button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.wrap button.danger {
+  background: #a22c24;
+}
+.wrap input:not([type="checkbox"]) {
+  display: block;
+  max-width: 430px;
+  margin: 7px 0 12px;
+  width: 100%;
+  border: 1px solid #b8cfd4;
+  padding: 10px;
+  border-radius: 8px;
+}
+.wrap input[type="checkbox"] {
+  width: auto;
+}
+.wrap label {
+  display: block;
+  margin-top: 12px;
+}
+.wrap hr {
+  border: 0;
+  border-top: 1px solid #d8e4e6;
+  margin: 20px 0;
+}
+.keep,
+.due {
+  font-size: 14px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: #edf3f8;
+  color: #284960;
+}
+.due {
+  color: #895018;
+  background: #fff0d1;
+}
+.wrap [role="status"]:not(:empty) {
+  background: #e3f4f1;
+  padding: 12px;
+  margin: 10px 0;
+}
