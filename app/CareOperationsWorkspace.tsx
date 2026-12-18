@@ -41,6 +41,13 @@ type Appointment = {
   scheduled_end?: string
   symptoms?: string | null
   request_symptoms?: string | null
+  appointment_type?: string | null
+  cancelled_by_role?: string | null
+  cancel_reason?: string | null
+  cancelled_at?: string | null
+  identity_document_type?: string | null
+  documents_verified?: boolean | null
+  request_files?: Array<{ file_no: number; file_kind: string; content_type: string }> | null
   pickup_address?: string | null
   patient_address?: string | null
   pickup_location_geojson?: string | null
@@ -176,6 +183,9 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   const [submissionKey, setSubmissionKey] = useState('')
   const [onlineConsultation, setOnlineConsultation] = useState<OnlineConsultationValue>(emptyOnlineConsultation)
   const [requestProblems, setRequestProblems] = useState<string[]>([])
+  const [cancelId, setCancelId] = useState<number | null>(null)
+  const [cancelReason, setCancelReason] = useState('')
+  const [documentsVerified, setDocumentsVerified] = useState(false)
   // read the clock after the page loads, not while the page is prerendered
   const [dateBounds, setDateBounds] = useState<{ min: string; max: string } | null>(null)
   useEffect(() => { setDateBounds(requestDateBounds()) }, [])
@@ -679,6 +689,25 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
             <p><b>Priority:</b> {appointment.priority}</p>
             <p><b>Doctor:</b> {appointment.doctor_name || 'Awaiting assignment'}{appointment.clinic_address ? ` · ${appointment.clinic_address}` : ''}</p>
             <p><b>Patrol car:</b> {appointment.patrol_car_id ? `Car ${appointment.patrol_car_id}` : 'Awaiting assignment'}</p>
+            {appointment.status === 'cancelled' && appointment.cancel_reason &&
+              <p><b>Cancelled by {appointment.cancelled_by_role === 'Manager' ? 'the manager' : 'you'}</b>
+                {appointment.cancelled_at ? ` on ${appointment.cancelled_at}` : ''}: {appointment.cancel_reason}</p>}
+            {(appointment.status === 'init' || appointment.status === 'scheduled')
+              && new Date(String(appointment.requested_start)).getTime() > Date.now() && (cancelId === appointment.appointment_id
+              ? <form className="form" onSubmit={async event => {
+                  event.preventDefault()
+                  if (cancelReason.trim().length < 3) return setError('Write a cancellation reason of at least 3 characters.')
+                  const saved = await request('cancel', { appointmentId: appointment.appointment_id, reason: cancelReason.trim() })
+                  if (saved) { setCancelId(null); setCancelReason(''); setNotice('Appointment cancelled.') }
+                }}>
+                  <label>Reason for cancelling<textarea required minLength={3} maxLength={1000} value={cancelReason}
+                    onChange={event => setCancelReason(event.target.value)} placeholder="Tell us why you cancel this appointment."/></label>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button className="primary" disabled={busy}>{busy ? 'Cancelling…' : 'Confirm cancel'}</button>
+                    <button type="button" onClick={() => { setCancelId(null); setCancelReason('') }}>Keep appointment</button>
+                  </div>
+                </form>
+              : <button type="button" onClick={() => { setCancelId(appointment.appointment_id); setCancelReason('') }}>Cancel appointment</button>)}
             {!!appointment.route_legs?.length && <>
               <p><b>Route:</b> Manager-approved route available ({appointment.route_legs.length} leg{appointment.route_legs.length === 1 ? '' : 's'})</p>
               <CareRouteMap legs={appointment.route_legs}/>
@@ -747,6 +776,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
             setSymptoms(appointment.symptoms || appointment.request_symptoms || '')
             setEvidenceFiles([])
             setRecordingConsentConfirmed(false)
+            setDocumentsVerified(false)
           }}>
           <strong>
             #{appointment.appointment_id}
@@ -797,6 +827,10 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
           setError('Confirm that the patient or guardian consented before recording and uploading evidence.')
           return
         }
+        if (selected.identity_document_type && !documentsVerified) {
+          setError('Confirm that the identity documents are valid before saving the consultation.')
+          return
+        }
         const saved = await request('consultation', {
           appointmentId: selected.appointment_id,
           diagnosis,
@@ -804,6 +838,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
           treatment,
           isSecret,
           secretReason,
+          documentsVerified,
         }, evidenceFiles, recordingConsentConfirmed)
         if (saved) {
           setDiagnosis('')
@@ -812,11 +847,14 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
           setSecretReason('')
           setEvidenceFiles([])
           setRecordingConsentConfirmed(false)
+          setDocumentsVerified(false)
         }
       }}>
         <h2>Consultation · Appointment #{selected.appointment_id} · {selected.patient_name}</h2>
         <p>{formattedSlot(slotStart(selected), slotEnd(selected))} · {selected.clinic_address || 'Clinic not set'}</p>
         <p><b>Reported symptoms:</b> {selected.symptoms || 'No symptoms provided'}</p>
+        {!!selected.request_files?.length && <PatientUploads appointmentId={selected.appointment_id}
+          doctorId={Number(actor)} files={selected.request_files} documentType={selected.identity_document_type}/>}
         <p>Consultation time is fixed to the appointment start time.</p>
         <label>Diagnosis<textarea required maxLength={4000} value={diagnosis} onChange={event => setDiagnosis(event.target.value)}/></label>
         <label>Treatment provided<textarea maxLength={4000} value={treatment} onChange={event => setTreatment(event.target.value)}/></label>
@@ -875,6 +913,10 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
             I confirm the patient or guardian consented before the evidence was recorded and stored.
           </label>
         </>}
+        {selected.identity_document_type && <label className="recordingConsent">
+          <input type="checkbox" checked={documentsVerified} onChange={event => setDocumentsVerified(event.target.checked)}/>
+          I confirm that the identity documents ({selected.identity_document_type}) are valid and match the patient.
+        </label>}
         <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save record and complete appointment'}</button>
       </form>}
       {page === 'Consultation' && (!selected || selected.status !== 'scheduled') && <section className="panel"><p>Select one of your scheduled appointments to complete its consultation.</p></section>}
@@ -1061,4 +1103,40 @@ function CareOperationsFeedback({ error, notice }: { error: string; notice: stri
     {error && <p className="careOperationsError" role="alert">{error}</p>}
     {notice && <p className="careOperationsNotice" role="status">{notice}</p>}
   </>
+}
+
+const UPLOAD_LABEL: Record<string, string> = {
+  symptom_picture: 'Symptom picture',
+  symptom_video: 'Symptom video',
+  identity_document: 'Identity document',
+  face_image: 'Face image',
+}
+
+// Files the patient sent with the request, opened through the doctor only route
+function PatientUploads({ appointmentId, doctorId, files, documentType }: {
+  appointmentId: number
+  doctorId: number
+  files: Array<{ file_no: number; file_kind: string; content_type: string }>
+  documentType?: string | null
+}) {
+  return <div style={{ display: 'grid', gap: 8 }}>
+    <h3 style={{ margin: '8px 0 0' }}>Patient uploads</h3>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
+      {files.map(file => {
+        const url = `/api/appointments/${appointmentId}/request-files/${file.file_no}?role=Doctor&actor=${doctorId}`
+        const label = UPLOAD_LABEL[file.file_kind] ?? file.file_kind
+        return <figure key={file.file_no} style={{ margin: 0, border: '1px solid #e2e8f0', borderRadius: 10, padding: 8, background: '#fff' }}>
+          {file.content_type.startsWith('video/')
+            ? <video src={url} controls preload="metadata" style={{ width: '100%', maxHeight: 200, borderRadius: 6 }}/>
+            : <a href={url} target="_blank" rel="noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt={label} style={{ width: '100%', maxHeight: 200, objectFit: 'contain', borderRadius: 6 }}/>
+              </a>}
+          <figcaption style={{ fontSize: 13, marginTop: 6 }}>
+            {label}{file.file_kind === 'identity_document' && documentType ? ` · ${documentType}` : ''}
+          </figcaption>
+        </figure>
+      })}
+    </div>
+  </div>
 }
