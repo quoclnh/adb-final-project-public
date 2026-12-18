@@ -25,7 +25,7 @@ export default function DemoControl() {
 
   const btn: React.CSSProperties = { border: '1px solid #cbd5e1', background: '#fff', color: '#0f172a', borderRadius: 6, padding: '4px 8px', cursor: 'pointer', fontSize: 12 }
   return (
-    <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 16, zIndex: 5000, background: '#0f172a', color: '#fff',
+    <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', top: 12, zIndex: 5000, background: '#0f172a', color: '#fff',
       borderRadius: 12, padding: '8px 12px', boxShadow: '0 6px 20px rgba(0,0,0,.25)', fontSize: 13, minWidth: 180 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }} onClick={() => setOpen(!open)}>
         <span style={{ width: 8, height: 8, borderRadius: 4, background: clock.running ? '#22c55e' : '#f59e0b' }} />
