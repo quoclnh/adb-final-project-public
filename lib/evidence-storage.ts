@@ -5,7 +5,9 @@ import path from 'node:path'
 const STORE_NAME = 'careway-medical-evidence'
 
 export function isNetlifyRuntime() {
-  return process.env.NETLIFY === 'true'
+  return Boolean(process.env.SITE_ID)
+    || process.env.NETLIFY === 'true'
+    || Boolean(process.env.CONTEXT)
 }
 
 export async function storeEvidence(filename: string, bytes: Buffer) {
