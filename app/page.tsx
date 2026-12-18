@@ -92,11 +92,13 @@ export default function App() {
   const [managerTotalPages, setManagerTotalPages] = useState(1)
   const [managerAppointmentsLoading, setManagerAppointmentsLoading] = useState(false)
   const [managerAppointmentsError, setManagerAppointmentsError] = useState('')
+  const [managerBookingSearch, setManagerBookingSearch] = useState('')
   const managerPageSize = 10
   const [unassignedAppointments, setUnassignedAppointments] = useState<Visit[]>([])
   const [unassignedTotal, setUnassignedTotal] = useState(0)
   const [unassignedTotalPages, setUnassignedTotalPages] = useState(1)
   const [unassignedPage, setUnassignedPage] = useState(1)
+  const [unassignedBookingSearch, setUnassignedBookingSearch] = useState('')
   const [unassignedLoading, setUnassignedLoading] = useState(false)
   const [unassignedError, setUnassignedError] = useState('')
   const [nearbyDoctorOptions, setNearbyDoctorOptions] = useState<Record<number, NearbyDoctorOption[]>>({})
@@ -389,7 +391,13 @@ export default function App() {
   useEffect(() => {
     if (role !== 'Manager' || page !== 'Appointments') return
     const controller = new AbortController()
-    fetch(`/api/calendar?visits=1&manager=1&page=${managerPage}`, {signal: controller.signal})
+    const searchParams = new URLSearchParams({
+      visits: '1',
+      manager: '1',
+      page: String(managerPage),
+    })
+    if (managerBookingSearch.trim()) searchParams.set('bookingId', managerBookingSearch.trim())
+    fetch(`/api/calendar?${searchParams}`, {signal: controller.signal})
       .then(response => response.ok
         ? response.json()
         : response.json().then(body => Promise.reject(new Error(body.error || 'Unable to load appointments'))))
@@ -437,11 +445,17 @@ export default function App() {
         if (!controller.signal.aborted) setManagerAppointmentsLoading(false)
       })
     return () => controller.abort()
-  }, [revision, role, page, managerPage, today])
+  }, [revision, role, page, managerPage, managerBookingSearch, today])
   useEffect(() => {
     if (role !== 'Manager' || page !== 'Appointments') return
     const controller = new AbortController()
-    fetch(`/api/calendar?manager=1&unassigned=1&page=${unassignedPage}`, {signal: controller.signal})
+    const searchParams = new URLSearchParams({
+      manager: '1',
+      unassigned: '1',
+      page: String(unassignedPage),
+    })
+    if (unassignedBookingSearch.trim()) searchParams.set('bookingId', unassignedBookingSearch.trim())
+    fetch(`/api/calendar?${searchParams}`, {signal: controller.signal})
       .then(response => response.ok
         ? response.json()
         : response.json().then(body => Promise.reject(new Error(body.error || 'Unable to load unassigned appointments'))))
@@ -502,8 +516,11 @@ export default function App() {
         setNearbyDoctorOptions(doctorsByPatient)
         setNearbyPatrolCarOptions(patrolCarsByPatient)
         setAssignmentChoices(Object.fromEntries(rows.map(row => [row.id, {
-          doctorId: row.doctorId ? String(row.doctorId) : '',
-          patrolCarId: row.car != null
+          doctorId: row.doctorId != null
+            ? String(row.doctorId)
+            : String(doctorsByPatient[row.patientId ?? -1]?.find(doctor => doctor.distance_km !== null)?.doctor_id ?? ''),
+          patrolCarId: row.car != null &&
+            patrolCarsByPatient[row.patientId ?? -1]?.some(car => car.patrol_car_id === row.car)
             ? String(row.car)
             : String(patrolCarsByPatient[row.patientId ?? -1]?.find(car => car.distance_km !== null)?.patrol_car_id ?? ''),
         }])))
@@ -521,7 +538,7 @@ export default function App() {
         if (!controller.signal.aborted) setUnassignedLoading(false)
       })
     return () => controller.abort()
-  }, [revision, role, page, unassignedPage, today])
+  }, [revision, role, page, unassignedPage, unassignedBookingSearch, today])
   useEffect(() => {
     if (toast) {
       const t = setTimeout(() => Z(''), 3500);
@@ -627,6 +644,9 @@ export default function App() {
         throw new Error(result.error || 'Unable to update priority')
       }
       setManagerAppointments(current => current.map(appointment =>
+        appointment.id === appointmentId ? {...appointment, priority} : appointment
+      ))
+      setUnassignedAppointments(current => current.map(appointment =>
         appointment.id === appointmentId ? {...appointment, priority} : appointment
       ))
       reloadCalendar(current => current + 1)
@@ -888,6 +908,19 @@ export default function App() {
         {role === 'Manager' && page === 'Appointments' && <section className="panel managerTime managerUnassignedPanel">
           <div className="panelTitle">
             <h2>Appointments awaiting assignment ({unassignedTotal})</h2>
+            <input
+              className="assignmentSearch"
+              type="search"
+              aria-label="Search booking ID"
+              placeholder="Search booking ID"
+              value={unassignedBookingSearch}
+              onChange={event => {
+                setUnassignedBookingSearch(event.target.value)
+                setUnassignedPage(1)
+                setUnassignedLoading(true)
+                setUnassignedError('')
+              }}
+            />
           </div>
           <p className="assignmentHint">Clinic pickups without a patrol car and any appointments without a doctor are listed here.</p>
           {unassignedLoading && <p role="status">Loading unassigned appointments…</p>}
@@ -902,7 +935,7 @@ export default function App() {
             return <div className="assignmentRow timelineRow" key={appointment.id}>
               <div className="managerAppointmentDetails">
                 <strong>Booking ID: {appointment.id} · Patient: {patientName(appointment)} (ID: {appointment.patientId})</strong>
-                <span>{appointment.day} · {appointment.time} · {appointment.mode} · Priority {appointment.priority}</span>
+                <span>{appointment.day} · {appointment.time} · {appointment.mode}</span>
               </div>
               <label>
                 Doctor
@@ -939,17 +972,33 @@ export default function App() {
                       }))}
                     >
                       <option value="">Select patrol car</option>
-                      {currentCar && !currentCar.is_available &&
-                        <option value={currentCar.patrol_car_id}>Car {currentCar.patrol_car_id} (unavailable)</option>}
                       {nearbyCars.map(car =>
                         <option key={car.patrol_car_id} value={car.patrol_car_id}>
                           Car {car.patrol_car_id} · {car.distance_km === null ? 'distance unavailable' : `${car.distance_km.toFixed(1)} km`}
                         </option>
                       )}
+                      {currentCar && !currentCar.is_available &&
+                        <option value={currentCar.patrol_car_id}>Car {currentCar.patrol_car_id} (unavailable)</option>}
                       {nearbyCars.length === 0 && <option value="" disabled>No available patrol cars</option>}
                     </select>
                   </label>
                 : <span>Patrol car not required</span>}
+              <label className="assignmentPriority">
+                Priority
+                <span className={`priorityControl priority-${appointment.priority ?? 1}`}>
+                  <b>Priority {appointment.priority ?? 1}</b>
+                  <select
+                    aria-label={`Priority for appointment ${appointment.id}`}
+                    value={appointment.priority ?? 1}
+                    disabled={priorityUpdateId !== null || assignmentSavingId !== null}
+                    onChange={event => updateManagerPriority(appointment.id, Number(event.target.value))}
+                  >
+                    {[1, 2, 3, 4, 5].map(priority =>
+                      <option key={priority} value={priority}>{priority}</option>
+                    )}
+                  </select>
+                </span>
+              </label>
               <button
                 type="button"
                 className="managerEditButton"
@@ -959,7 +1008,9 @@ export default function App() {
             </div>
           })}
           {!unassignedLoading && !unassignedError && unassignedAppointments.length === 0 &&
-            <p>No appointments are waiting for assignment.</p>}
+            <p>{unassignedBookingSearch.trim()
+              ? 'No matching booking IDs are waiting for assignment.'
+              : 'No upcoming appointments are waiting for assignment.'}</p>}
           <div className="appointmentPagination" aria-label="Unassigned appointment pagination">
             <span>Showing {unassignedTotal ? (unassignedPage - 1) * 10 + 1 : 0}–{Math.min(unassignedPage * 10, unassignedTotal)} of {unassignedTotal}</span>
             <button type="button" disabled={unassignedPage <= 1 || unassignedLoading}
@@ -982,8 +1033,23 @@ export default function App() {
               onClick={() => goToUnassignedPage(unassignedPage + 1)}>Next</button>
           </div>
         </section>}
-        {role === 'Manager' && page === 'Appointments' && <section className="panel managerTime">
-          <div className="panelTitle"><h2>Appointments ({managerTotal})</h2></div>
+        {role === 'Manager' && page === 'Appointments' && <section className="panel managerTime managerUnassignedPanel">
+          <div className="panelTitle">
+            <h2>Appointments ({managerTotal})</h2>
+            <input
+              className="assignmentSearch"
+              type="search"
+              aria-label="Search appointments by booking ID"
+              placeholder="Search booking ID"
+              value={managerBookingSearch}
+              onChange={event => {
+                setManagerBookingSearch(event.target.value)
+                setManagerPage(1)
+                setManagerAppointmentsLoading(true)
+                setManagerAppointmentsError('')
+              }}
+            />
+          </div>
           {managerAppointmentsLoading && <p role="status">Loading appointments…</p>}
           {managerAppointmentsError && <p role="alert">{managerAppointmentsError}</p>}
           {priorityUpdateError && <p role="alert">{priorityUpdateError}</p>}
@@ -1064,7 +1130,9 @@ export default function App() {
                   }}>Edit</button>}
             </div>)}
           {!managerAppointmentsLoading && !managerAppointmentsError && managerAppointments.length === 0 &&
-            <p>No appointments from today onward.</p>}
+            <p>{managerBookingSearch.trim()
+              ? 'No appointments match that booking ID.'
+              : 'No appointments from today onward.'}</p>}
           <div className="appointmentPagination" aria-label="Appointment pagination">
             <span>Showing {managerTotal ? (managerPage - 1) * managerPageSize + 1 : 0}–{Math.min(managerPage * managerPageSize, managerTotal)} of {managerTotal}</span>
             <button type="button" disabled={managerPage <= 1 || managerAppointmentsLoading}

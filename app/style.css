@@ -1024,6 +1024,21 @@ footer i {
   border-color: #e8c98d
 }
 
+.managerUnassignedPanel .panelTitle {
+  gap: 12px
+}
+
+.assignmentSearch {
+  width: min(250px, 42%);
+  min-width: 150px;
+  padding: 8px 10px;
+  border: 1px solid #dbe1e5;
+  border-radius: 7px;
+  color: #223047;
+  font: inherit;
+  font-size: 13px
+}
+
 .assignmentHint {
   margin: 0 0 8px;
   color: #647988;
@@ -1031,7 +1046,7 @@ footer i {
 }
 
 .assignmentRow {
-  grid-template-columns: minmax(200px, 1fr) minmax(150px, 210px) minmax(130px, 180px) auto;
+  grid-template-columns: minmax(200px, 1fr) minmax(150px, 210px) minmax(130px, 180px) minmax(145px, 175px) auto;
   align-items: center;
   gap: 12px
 }
@@ -1052,6 +1067,19 @@ footer i {
   padding: 7px;
   color: #223047;
   font-size: 13px
+}
+
+.assignmentRow .assignmentPriority .priorityControl {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 34px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 8px
+}
+
+.assignmentRow .assignmentPriority .priorityControl select {
+  width: 58px
 }
 
 .assignmentRow button:disabled {
