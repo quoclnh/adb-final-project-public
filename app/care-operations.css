@@ -28,6 +28,25 @@
   margin-bottom: 12px;
 }
 
+.careOperationsPanelSubtitle {
+  margin: 4px 0 0;
+  color: #718198;
+  font-size: 13px;
+}
+
+.careOperationsCount {
+  display: inline-grid;
+  min-width: 27px;
+  height: 27px;
+  margin-left: 4px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--role-light);
+  color: var(--role-text);
+  font-size: 13px;
+  vertical-align: 2px;
+}
+
 .careOperationsAppointmentSearch {
   width: min(250px, 42%);
   min-width: 150px;
@@ -61,6 +80,76 @@
 
 .careOperationsForm {
   align-content: start;
+}
+
+.appointmentTypeField {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.appointmentTypeField legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.appointmentTypeCards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.careOperationsForm .appointmentTypeCard {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid #d5e0e3;
+  border-radius: 12px;
+  background: white;
+  color: #203b48;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+
+.careOperationsForm .appointmentTypeCard:hover,
+.careOperationsForm .appointmentTypeCard.selected {
+  border-color: var(--role-button);
+  background: var(--role-light);
+}
+
+.careOperationsForm .appointmentTypeCard:focus-within {
+  outline: 3px solid color-mix(in srgb, var(--role-button) 28%, transparent);
+  outline-offset: 2px;
+}
+
+.careOperationsForm .appointmentTypeCard input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--role-button);
+}
+
+.appointmentTypeCardContent {
+  display: grid;
+  gap: 5px;
+}
+
+.appointmentTypeCardContent strong {
+  font-size: 14px;
+}
+
+.appointmentTypeCardContent > span {
+  color: #647988;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
 }
 
 .requestedSlotGrid {
@@ -213,13 +302,19 @@
 
 .careOperationsAppointment {
   display: grid;
-  gap: 6px;
-  padding: 15px 0;
-  border-bottom: 1px solid #e3e9ed;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 15px 16px;
+  border: 1px solid #e1e8ec;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 6px #18364a08;
+  transition: border-color .16s ease, box-shadow .16s ease;
 }
 
-.careOperationsAppointment:last-child {
-  border-bottom: 0;
+.careOperationsAppointment:hover {
+  border-color: #cbd9df;
+  box-shadow: 0 6px 16px #18364a10;
 }
 
 .careOperationsAppointment p {
@@ -228,10 +323,28 @@
 
 .careOperationsAppointmentHeading {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.careOperationsAppointmentHeading > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.careOperationsAppointmentActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+}
+
+.careOperationsBasicInfo {
+  color: #53677c;
+  font-size: 13px;
 }
 
 .careOperationsStatus {
@@ -273,6 +386,270 @@
   background: var(--role-light);
 }
 
+.careOperationsStack .careOperationsCardShell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: start;
+  margin: 10px 0;
+  border: 1px solid #e1e8ec;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 6px #18364a08;
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.careOperationsStack .careOperationsCardShell:hover,
+.careOperationsStack .careOperationsCardShell.selected {
+  border-color: var(--role-button);
+  background: var(--role-light);
+}
+
+.careOperationsStack .careOperationsCardShell:hover {
+  box-shadow: 0 8px 20px #18364a12;
+}
+
+.careOperationsStack .careOperationsCardMain {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 9px;
+  padding: 15px 16px;
+  border: 0;
+  border-radius: 11px 0 0 11px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.careOperationsStack .careOperationsCardMain:hover {
+  background: transparent;
+}
+
+.careOperationsStack .careOperationsCardMain:focus-visible,
+.careOperationsStack .careOperationsExpand:focus-visible,
+.careOperationsStack .careOperationsCancelIcon:focus-visible {
+  outline: 3px solid #5097df;
+  outline-offset: 2px;
+}
+
+.careOperationsStack .careOperationsExpand {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #dce5eb;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--role-text);
+}
+
+.careOperationsStack .careOperationsExpand:hover {
+  border-color: var(--role-button);
+  background: var(--role-light);
+}
+
+.careOperationsExpand svg {
+  transition: transform .18s ease;
+}
+
+.careOperationsExpand[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.careOperationsExpandedDetails {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 15px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid #e8edf1;
+}
+
+.careOperationsDetailGroup {
+  display: grid;
+  gap: 9px;
+}
+
+.careOperationsDetailGroup h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #30465b;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.careOperationsDetailGroup h3 svg {
+  color: var(--role-button);
+}
+
+.careOperationsDetailGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.careOperationsDetailGrid > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #e8edf1;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.careOperationsDetailGrid dt {
+  color: #738399;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.careOperationsDetailGrid dd {
+  margin: 0;
+  color: #30465b;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.careOperationsDetailGrid .careOperationsDetailWide {
+  grid-column: 1 / -1;
+}
+
+.careOperationsCancellationInfo {
+  padding: 12px;
+  border: 1px solid #f0d7d4;
+  border-radius: 10px;
+  background: #fff8f7;
+}
+
+.careOperationsCancellationInfo p {
+  margin: 0;
+  color: #74403c;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.careOperationsCancelSection {
+  padding: 12px;
+  border: 1px solid #f0d7d4;
+  border-radius: 10px;
+  background: #fff8f7;
+}
+
+.careOperationsExpandedRoute .careOperationsRouteMap {
+  margin: 0;
+}
+
+.careOperationsExpandedDetails .careOperationsRouteMap {
+  height: 260px;
+}
+
+.careOperationsStack .careOperationsCancelIcon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #f0caca;
+  border-radius: 9px;
+  background: #fff7f6;
+  color: #a33434;
+}
+
+.careOperationsStack .careOperationsCancelIcon:hover {
+  border-color: #d98a85;
+  background: #ffefed;
+}
+
+.careOperationsCancelForm {
+  display: grid;
+  gap: 10px;
+}
+
+.careOperationsCancelActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.careOperationsCardTop,
+.careOperationsCardBottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.careOperationsCardId {
+  overflow: hidden;
+  color: #21374e;
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.careOperationsCardSlot,
+.careOperationsCardBottom > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: #53677c;
+  font-size: 13px;
+}
+
+.careOperationsCardSlot svg,
+.careOperationsCardBottom svg {
+  flex: 0 0 auto;
+  color: var(--role-button);
+}
+
+.careOperationsCardSummary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #344a60;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.careOperationsStack button.careOperationsRefresh {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #dce5eb;
+  border-radius: 10px;
+  background: white;
+  color: var(--role-button);
+  transition: background .16s ease, border-color .16s ease;
+}
+
+.careOperationsStack button.careOperationsRefresh:hover {
+  border-color: var(--role-button);
+  background: var(--role-light);
+}
+
+.careOperationsRefresh svg {
+  transition: transform .3s ease;
+}
+
+.careOperationsRefresh:hover svg {
+  transform: rotate(45deg);
+}
+
 .careOperationsLabel {
   display: block;
   margin: 14px 0;
@@ -289,7 +666,7 @@
   border-radius: 7px;
 }
 
-.careOperationsStack button:not(.careOperationsSelect) {
+.careOperationsStack button:not(.careOperationsSelect):not(.careOperationsCardMain):not(.careOperationsExpand):not(.careOperationsCancelIcon) {
   width: fit-content;
   max-width: 100%;
   padding: 10px 13px;
@@ -524,6 +901,31 @@
 }
 
 @media (max-width: 520px) {
+  .appointmentTypeCards {
+    grid-template-columns: 1fr;
+  }
+
+  .careOperationsDetailGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .careOperationsDetailGrid .careOperationsDetailWide {
+    grid-column: auto;
+  }
+
+  .careOperationsStack .careOperationsCardMain {
+    padding: 13px 10px;
+  }
+
+  .careOperationsExpandedDetails {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .careOperationsStack .careOperationsExpand {
+    margin-right: 5px;
+  }
+
   .careOperationsInline {
     grid-template-columns: 1fr;
   }

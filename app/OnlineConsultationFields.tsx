@@ -80,7 +80,6 @@ export function OnlineConsultationFields({ value, onChange }: {
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <h3 style={{ margin: 0 }}>Online consultation</h3>
-      <p style={{ margin: 0 }}>Use fictional files only. Combined limit {MAX_EVIDENCE_TOTAL_SIZE_MB} MB. Your saved location is used for clinic comparison.</p>
       <div style={twoColumns}>
         <FilePick label="Picture · optional" accept={IMAGE_TYPES} file={value.symptomPicture}
           onChange={file => set({ symptomPicture: file })}/>
@@ -89,10 +88,6 @@ export function OnlineConsultationFields({ value, onChange }: {
       </div>
 
       <h3 style={{ margin: '8px 0 0' }}>Identity verification</h3>
-      <details>
-        <summary>Need synthetic files for class?</summary>
-        <p style={{ margin: '8px 0 0' }}>Make a simple picture of a card with an invented name and number, and use a drawn or generated face. Never upload a real identity document or a real face.</p>
-      </details>
       <label>Document
         <select value={value.documentType} onChange={event => set({ documentType: event.target.value as IdentityDocumentType })}>
           <option value="NHI">NHI</option>

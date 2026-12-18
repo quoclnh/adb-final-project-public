@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Check, Pencil } from 'lucide-react'
+import { CalendarDays, CalendarX2, CarFront, Check, ChevronDown, MapPin, Pencil, RefreshCw, Stethoscope } from 'lucide-react'
 import { LocationMap } from './LocationMap'
 import { CareRouteMap, type RouteLeg } from './CareRouteMap'
 import {
@@ -163,6 +163,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   const [includeCompletedAppointments, setIncludeCompletedAppointments] = useState(false)
   const [details, setDetails] = useState<Details>(emptyDetails)
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [expandedAppointmentId, setExpandedAppointmentId] = useState<number | null>(null)
   const selectedIdRef = useRef<number | null>(selectedId)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -188,7 +189,16 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   const [documentsVerified, setDocumentsVerified] = useState(false)
   // read the clock after the page loads, not while the page is prerendered
   const [dateBounds, setDateBounds] = useState<{ min: string; max: string } | null>(null)
-  useEffect(() => { setDateBounds(requestDateBounds()) }, [])
+  const [currentTime, setCurrentTime] = useState<number | null>(null)
+  useEffect(() => {
+    setDateBounds(requestDateBounds())
+    const timer = window.setTimeout(() => setCurrentTime(Date.now()), 0)
+    const interval = window.setInterval(() => setCurrentTime(Date.now()), 60_000)
+    return () => {
+      window.clearTimeout(timer)
+      window.clearInterval(interval)
+    }
+  }, [])
   const [priority, setPriority] = useState(3)
   const [doctorChoice, setDoctorChoice] = useState('')
   const [carChoice, setCarChoice] = useState('')
@@ -447,7 +457,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
     } else {
       const bounds = requestDateBounds()
       const chosen = new Date(start)
-      if (Number.isNaN(chosen.getTime()) || chosen.getTime() <= Date.now()
+      if (Number.isNaN(chosen.getTime()) || currentTime === null || chosen.getTime() <= currentTime
         || start.slice(0, 10) < bounds.min || start.slice(0, 10) > bounds.max) {
         problems.push(`Date and time must be later than now and no later than ${bounds.max}`)
       }
@@ -547,15 +557,39 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
     if (page === 'Request appointment') return <div className="careOperationsStack">
       <section className="panel form careOperationsForm">
         <form className="form" noValidate onSubmit={submitRequest}>
-          <label>Appointment type
-            <select required value={appointmentType} onChange={event => {
-              const value = event.target.value
-              if (value === 'Online consultation' || value === 'Clinic pickup') setAppointmentType(value)
-            }}>
-              <option value="Online consultation">Online consultation</option>
-              <option value="Clinic pickup">Clinic pickup</option>
-            </select>
-          </label>
+          <fieldset className="appointmentTypeField">
+            <legend>Appointment type</legend>
+            <div className="appointmentTypeCards">
+              <label className={`appointmentTypeCard${appointmentType === 'Online consultation' ? ' selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="appointmentType"
+                  value="Online consultation"
+                  required
+                  checked={appointmentType === 'Online consultation'}
+                  onChange={() => setAppointmentType('Online consultation')}
+                />
+                <span className="appointmentTypeCardContent">
+                  <strong>Online consultation</strong>
+                  <span>Speak with a clinician remotely.</span>
+                </span>
+              </label>
+              <label className={`appointmentTypeCard${appointmentType === 'Clinic pickup' ? ' selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="appointmentType"
+                  value="Clinic pickup"
+                  required
+                  checked={appointmentType === 'Clinic pickup'}
+                  onChange={() => setAppointmentType('Clinic pickup')}
+                />
+                <span className="appointmentTypeCardContent">
+                  <strong>Clinic pickup</strong>
+                  <span>Arrange care at a nearby clinic.</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
           <label>Symptoms<textarea required maxLength={4000} value={symptoms} onChange={event => setSymptoms(event.target.value)} placeholder="Describe what you are experiencing."/></label>
           <div className="requestedSlotGrid">
             <label className="requestedDateField">
@@ -584,7 +618,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
                   const time = `${hours}:${minutes}`
                   const value = `${requestDate}T${time}`
                   // a slot that has already started today cannot be chosen
-                  const past = new Date(value).getTime() <= Date.now()
+                  const past = currentTime === null || new Date(value).getTime() <= currentTime
                   return <button
                     type="button"
                     key={value}
@@ -677,41 +711,83 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
 
     return <div className="careOperationsStack">
       <section className="panel">
-        <div className="panelTitle"><button onClick={() => void load()}>Refresh</button></div>
+        <div className="panelTitle">
+          <div>
+            <h2>My appointments ({appointments.length})</h2>
+          </div>
+          <button type="button" className="careOperationsRefresh" aria-label="Refresh appointments" title="Refresh appointments" onClick={() => void load()}>
+            <RefreshCw size={17} aria-hidden="true"/>
+          </button>
+        </div>
         {loading && <p role="status">Loading your appointments…</p>}
         {!loading && appointments.length === 0 && <p>No appointment requests yet.</p>}
         {appointments.map(appointment => {
+          const expanded = expandedAppointmentId === appointment.appointment_id
+          const appointmentStart = new Date(slotStart(appointment)).getTime()
+          const canCancel = ['init', 'scheduled'].includes(appointment.status)
+            && Number.isFinite(appointmentStart)
+            && currentTime !== null
+            && appointmentStart > currentTime
           return <div className="careOperationsAppointment" key={appointment.appointment_id}>
-            <div className="careOperationsAppointmentHeading"><strong>Request #{appointment.appointment_id}</strong><span className={`careOperationsStatus status-${appointment.status}`}>{appointment.status}</span></div>
-            <p>{formattedSlot(appointment.requested_start, appointment.requested_end)}</p>
-            <p><b>Symptoms:</b> {appointment.symptoms || 'Not provided'}</p>
-            <p><b>Pickup:</b> {appointment.pickup_address || 'Address not available'}</p>
-            <p><b>Priority:</b> {appointment.priority}</p>
-            <p><b>Doctor:</b> {appointment.doctor_name || 'Awaiting assignment'}{appointment.clinic_address ? ` · ${appointment.clinic_address}` : ''}</p>
-            <p><b>Patrol car:</b> {appointment.patrol_car_id ? `Car ${appointment.patrol_car_id}` : 'Awaiting assignment'}</p>
-            {appointment.status === 'cancelled' && appointment.cancel_reason &&
-              <p><b>Cancelled by {appointment.cancelled_by_role === 'Manager' ? 'the manager' : 'you'}</b>
-                {appointment.cancelled_at ? ` on ${appointment.cancelled_at}` : ''}: {appointment.cancel_reason}</p>}
-            {(appointment.status === 'init' || appointment.status === 'scheduled')
-              && new Date(String(appointment.requested_start)).getTime() > Date.now() && (cancelId === appointment.appointment_id
-              ? <form className="form" onSubmit={async event => {
-                  event.preventDefault()
-                  if (cancelReason.trim().length < 3) return setError('Write a cancellation reason of at least 3 characters.')
-                  const saved = await request('cancel', { appointmentId: appointment.appointment_id, reason: cancelReason.trim() })
-                  if (saved) { setCancelId(null); setCancelReason(''); setNotice('Appointment cancelled.') }
-                }}>
-                  <label>Reason for cancelling<textarea required minLength={3} maxLength={1000} value={cancelReason}
-                    onChange={event => setCancelReason(event.target.value)} placeholder="Tell us why you cancel this appointment."/></label>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button className="primary" disabled={busy}>{busy ? 'Cancelling…' : 'Confirm cancel'}</button>
-                    <button type="button" onClick={() => { setCancelId(null); setCancelReason('') }}>Keep appointment</button>
-                  </div>
-                </form>
-              : <button type="button" onClick={() => { setCancelId(appointment.appointment_id); setCancelReason('') }}>Cancel appointment</button>)}
-            {!!appointment.route_legs?.length && <>
-              <p><b>Route:</b> Manager-approved route available ({appointment.route_legs.length} leg{appointment.route_legs.length === 1 ? '' : 's'})</p>
-              <CareRouteMap legs={appointment.route_legs}/>
-            </>}
+            <div className="careOperationsAppointmentHeading">
+              <div>
+                <strong>Appointment #{appointment.appointment_id}</strong>
+                <span className={`careOperationsStatus status-${appointment.status}`}>{appointment.status}</span>
+              </div>
+              <div className="careOperationsAppointmentActions">
+                {canCancel && <button
+                  type="button"
+                  className="careOperationsCancelIcon"
+                  aria-label="Cancel appointment"
+                  title="Cancel appointment"
+                  onClick={() => {
+                    setExpandedAppointmentId(appointment.appointment_id)
+                    setCancelId(appointment.appointment_id)
+                    if (cancelId !== appointment.appointment_id) setCancelReason('')
+                  }}
+                >
+                  <CalendarX2 size={18} aria-hidden="true"/>
+                </button>}
+                <button
+                  type="button"
+                  className="careOperationsExpand"
+                  aria-label={expanded ? 'Show less appointment information' : 'Show more appointment information'}
+                  aria-expanded={expanded}
+                  aria-controls={`appointment-details-${appointment.appointment_id}`}
+                  title={expanded ? 'Show less' : 'Show more'}
+                  onClick={() => setExpandedAppointmentId(expanded ? null : appointment.appointment_id)}
+                >
+                  <ChevronDown size={19} aria-hidden="true"/>
+                </button>
+              </div>
+            </div>
+            <p className="careOperationsBasicInfo">{formattedSlot(slotStart(appointment), slotEnd(appointment))}</p>
+            {expanded && <div className="careOperationsExpandedDetails" id={`appointment-details-${appointment.appointment_id}`}>
+              <AppointmentExpandedDetails appointment={appointment}/>
+              {appointment.status === 'cancelled' && appointment.cancel_reason &&
+                <section className="careOperationsDetailGroup careOperationsCancellationInfo">
+                  <h3>Cancellation</h3>
+                  <p><b>Cancelled by {appointment.cancelled_by_role === 'Manager' ? 'the manager' : 'you'}</b>
+                    {appointment.cancelled_at ? ` on ${appointment.cancelled_at}` : ''}: {appointment.cancel_reason}</p>
+                </section>}
+              {canCancel && cancelId === appointment.appointment_id &&
+                <section className="careOperationsDetailGroup careOperationsCancelSection">
+                  <h3>Cancel appointment</h3>
+                  <form className="form careOperationsCancelForm" onSubmit={async event => {
+                    event.preventDefault()
+                    if (cancelReason.trim().length < 3) return setError('Write a cancellation reason of at least 3 characters.')
+                    const saved = await request('cancel', { appointmentId: appointment.appointment_id, reason: cancelReason.trim() })
+                    if (saved) { setCancelId(null); setCancelReason(''); setNotice('Appointment cancelled.') }
+                  }}>
+                    <label>Reason for cancelling<textarea required minLength={3} maxLength={1000} value={cancelReason}
+                      onChange={event => setCancelReason(event.target.value)} placeholder="Tell us why you cancel this appointment."/></label>
+                    <div className="careOperationsCancelActions">
+                      <button className="primary" disabled={busy}>{busy ? 'Cancelling…' : 'Confirm cancel'}</button>
+                      <button type="button" onClick={() => { setCancelId(null); setCancelReason('') }}>Keep appointment</button>
+                    </div>
+                  </form>
+                </section>}
+            </div>}
           </div>
         })}
       </section>
@@ -723,7 +799,10 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
     return <div className="careOperationsStack">
       <section className="panel">
         <div className="panelTitle">
-          <h2>Assigned appointments ({consultationTotal})</h2>
+        <div>
+          <h2>Assigned appointments <span className="careOperationsCount">{consultationTotal}</span></h2>
+          <p className="careOperationsPanelSubtitle">Select a visit to review its details and start a consultation.</p>
+        </div>
           {page === 'Consultation' && <div className="consultationFilters">
             <label>
               <input
@@ -762,37 +841,50 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
               setLoading(true)
             }}
           />}
-          <button onClick={() => void load()}>Refresh</button>
+          <button type="button" className="careOperationsRefresh" aria-label="Refresh appointments" title="Refresh appointments" onClick={() => void load()}>
+            <RefreshCw size={17} aria-hidden="true"/>
+          </button>
         </div>
         {loading && <p role="status">Loading assigned appointments…</p>}
         {!loading && !appointments.length && <p>{page === 'Consultation'
           ? 'No upcoming appointments are assigned to this doctor.'
           : 'No appointments are assigned to this doctor.'}</p>}
-        {appointments.map(appointment => <button
-          className={`careOperationsAppointment careOperationsSelect ${selectedId === appointment.appointment_id ? 'selected' : ''}`}
-          key={appointment.appointment_id}
-          onClick={() => {
-            setSelectedId(appointment.appointment_id)
-            setSymptoms(appointment.symptoms || appointment.request_symptoms || '')
-            setEvidenceFiles([])
-            setRecordingConsentConfirmed(false)
-            setDocumentsVerified(false)
-          }}>
-          <strong>
-            #{appointment.appointment_id}
-            {appointment.patient_name && <> · {appointment.patient_name}</>}
-          </strong>
-          {(slotStart(appointment) || appointment.status) && <span>
-            {slotStart(appointment) && formattedSlot(slotStart(appointment), slotEnd(appointment))}
-            {slotStart(appointment) && appointment.status && ' · '}
-            {appointment.status}
-          </span>}
-          {(appointment.clinic_address || appointment.symptoms || appointment.request_symptoms) && <span>
-            {[appointment.clinic_address, appointment.symptoms || appointment.request_symptoms]
-              .filter((value): value is string => Boolean(value))
-              .join(' · ')}
-          </span>}
-        </button>)}
+        {appointments.map(appointment => {
+          const expanded = expandedAppointmentId === appointment.appointment_id
+          return <div className={`careOperationsCardShell ${selectedId === appointment.appointment_id ? 'selected' : ''}`} key={appointment.appointment_id}>
+            <button
+              type="button"
+              className="careOperationsCardMain"
+              onClick={() => {
+                setSelectedId(appointment.appointment_id)
+                setSymptoms(appointment.symptoms || appointment.request_symptoms || '')
+                setEvidenceFiles([])
+                setRecordingConsentConfirmed(false)
+                setDocumentsVerified(false)
+              }}>
+              <span className="careOperationsCardTop">
+                <span className="careOperationsCardId">#{appointment.appointment_id} · {appointment.patient_name}</span>
+                <span className={`careOperationsStatus status-${appointment.status}`}>{appointment.status}</span>
+              </span>
+              <span className="careOperationsCardSlot"><CalendarDays size={16} aria-hidden="true"/>{formattedSlot(slotStart(appointment), slotEnd(appointment))}</span>
+              <span className="careOperationsCardSummary">{appointment.clinic_address || 'Clinic not set'}</span>
+            </button>
+            <button
+              type="button"
+              className="careOperationsExpand"
+              aria-label={expanded ? 'Show less appointment information' : 'Show more appointment information'}
+              aria-expanded={expanded}
+              aria-controls={`appointment-details-${appointment.appointment_id}`}
+              title={expanded ? 'Show less' : 'Show more'}
+              onClick={() => setExpandedAppointmentId(expanded ? null : appointment.appointment_id)}
+            >
+              <ChevronDown size={19} aria-hidden="true"/>
+            </button>
+            {expanded && <div className="careOperationsExpandedDetails" id={`appointment-details-${appointment.appointment_id}`}>
+              <AppointmentExpandedDetails appointment={appointment}/>
+            </div>}
+          </div>
+        })}
         {page === 'Consultation' && <div className="appointmentPagination" aria-label="Assigned appointment pagination">
           <span>{consultationTotal} appointments · 20 per page</span>
           <button
@@ -929,17 +1021,47 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
     return <div className="careOperationsStack">
       <div className="careOperationsColumns">
         <section className="panel">
-          <div className="panelTitle"><h2>{page === 'Overview' ? 'Requests and appointments' : 'Appointment queue'}</h2><button onClick={() => void load()}>Refresh</button></div>
+          <div className="panelTitle">
+            <div>
+              <h2>{page === 'Overview' ? 'Requests and appointments' : 'Appointment queue'}</h2>
+              <p className="careOperationsPanelSubtitle">Open an appointment to review its details and available actions.</p>
+            </div>
+            <button type="button" className="careOperationsRefresh" aria-label="Refresh appointments" title="Refresh appointments" onClick={() => void load()}>
+              <RefreshCw size={17} aria-hidden="true"/>
+            </button>
+          </div>
           {loading && <p role="status">Loading appointment queue…</p>}
           {!loading && !managerList.length && <p>No appointments in the queue.</p>}
-          {managerList.map(appointment => <button
-            className={`careOperationsAppointment careOperationsSelect ${selectedId === appointment.appointment_id ? 'selected' : ''}`}
-            key={appointment.appointment_id}
-            onClick={() => setSelectedId(appointment.appointment_id)}>
-            <strong>#{appointment.appointment_id} · {appointment.patient_name}</strong>
-            <span>{formattedSlot(slotStart(appointment), slotEnd(appointment))} · {appointment.status} · Priority {appointment.priority}</span>
-            <span>{appointment.symptoms || appointment.request_symptoms || 'No symptoms'} · {appointment.doctor_name || 'Doctor unassigned'} · {appointment.patrol_car_id ? `Car ${appointment.patrol_car_id}` : 'Car unassigned'}</span>
-          </button>)}
+          {managerList.map(appointment => {
+            const expanded = expandedAppointmentId === appointment.appointment_id
+            return <div className={`careOperationsCardShell ${selectedId === appointment.appointment_id ? 'selected' : ''}`} key={appointment.appointment_id}>
+              <button
+                type="button"
+                className="careOperationsCardMain"
+                onClick={() => setSelectedId(appointment.appointment_id)}>
+                <span className="careOperationsCardTop">
+                  <span className="careOperationsCardId">#{appointment.appointment_id} · {appointment.patient_name}</span>
+                  <span className={`careOperationsStatus status-${appointment.status}`}>{appointment.status}</span>
+                </span>
+                <span className="careOperationsCardSlot"><CalendarDays size={16} aria-hidden="true"/>{formattedSlot(slotStart(appointment), slotEnd(appointment))}</span>
+                <span className="careOperationsCardSummary">{appointment.symptoms || appointment.request_symptoms || 'No symptoms provided'}</span>
+              </button>
+              <button
+                type="button"
+                className="careOperationsExpand"
+                aria-label={expanded ? 'Show less appointment information' : 'Show more appointment information'}
+                aria-expanded={expanded}
+                aria-controls={`appointment-details-${appointment.appointment_id}`}
+                title={expanded ? 'Show less' : 'Show more'}
+                onClick={() => setExpandedAppointmentId(expanded ? null : appointment.appointment_id)}
+              >
+                <ChevronDown size={19} aria-hidden="true"/>
+              </button>
+              {expanded && <div className="careOperationsExpandedDetails" id={`appointment-details-${appointment.appointment_id}`}>
+                <AppointmentExpandedDetails appointment={appointment}/>
+              </div>}
+            </div>
+          })}
         </section>
         {page === 'Appointments' && <section className="panel form careOperationsForm">
           <h2>Scheduling review</h2>
@@ -1096,6 +1218,37 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   }
 
   return <section className="panel"><p>Choose a careOperations tab to continue.</p><CareOperationsFeedback error={error} notice={notice}/></section>
+}
+
+function AppointmentExpandedDetails({ appointment }: { appointment: Appointment }) {
+  return <>
+    <section className="careOperationsDetailGroup">
+      <h3><CalendarDays size={16} aria-hidden="true"/> Visit</h3>
+      <dl className="careOperationsDetailGrid">
+        <div><dt>Appointment time</dt><dd>{formattedSlot(slotStart(appointment), slotEnd(appointment))}</dd></div>
+        <div><dt>Priority</dt><dd>{appointment.priority ?? 'Not set'}</dd></div>
+      </dl>
+    </section>
+    <section className="careOperationsDetailGroup">
+      <h3><Stethoscope size={16} aria-hidden="true"/> Care needs</h3>
+      <dl className="careOperationsDetailGrid">
+        <div className="careOperationsDetailWide"><dt>Symptoms</dt><dd>{appointment.symptoms || appointment.request_symptoms || 'Not provided'}</dd></div>
+        <div className="careOperationsDetailWide"><dt>Pickup location</dt><dd>{appointment.pickup_address || appointment.patient_address || 'Address not available'}</dd></div>
+      </dl>
+    </section>
+    <section className="careOperationsDetailGroup">
+      <h3><CarFront size={16} aria-hidden="true"/> Care team &amp; transport</h3>
+      <dl className="careOperationsDetailGrid">
+        <div><dt>Doctor</dt><dd>{appointment.doctor_name || 'Awaiting assignment'}</dd></div>
+        <div><dt>Patrol car</dt><dd>{appointment.patrol_car_id ? `Car ${appointment.patrol_car_id}` : 'Awaiting assignment'}</dd></div>
+        <div className="careOperationsDetailWide"><dt>Clinic</dt><dd>{appointment.clinic_address || 'Clinic not assigned'}</dd></div>
+      </dl>
+    </section>
+    {!!appointment.route_legs?.length && <section className="careOperationsDetailGroup careOperationsExpandedRoute">
+      <h3><MapPin size={16} aria-hidden="true"/> Approved route <span>{appointment.route_legs.length} leg{appointment.route_legs.length === 1 ? '' : 's'}</span></h3>
+      <CareRouteMap legs={appointment.route_legs}/>
+    </section>}
+  </>
 }
 
 function CareOperationsFeedback({ error, notice }: { error: string; notice: string }) {
