@@ -1456,3 +1456,13 @@ footer i {
 .dialog.booking {
   width: min(690px, 100%)
 }
+
+input:is([readonly], :disabled):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]),
+textarea:is([readonly], :disabled),
+select:disabled {
+  background-color: #dce3e8;
+  border-color: #aebbc4;
+  color: #435361;
+  cursor: not-allowed;
+  opacity: 1
+}

@@ -11,7 +11,6 @@ import {
 } from './VisitBoard'
 import { Schedule, Week } from './Week'
 import { Profile } from './Profile'
-import Relations from './Relations'
 import { PatientMap } from './PatientMap'
 import { CareOperationsWorkspace } from './CareOperationsWorkspace'
 import { DoctorVisitHistory } from './DoctorVisitHistory'
