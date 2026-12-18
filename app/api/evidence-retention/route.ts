@@ -6,8 +6,9 @@ const reply = (data: unknown, status = 200) =>
     status,
     headers: { "Cache-Control": "private, no-store" },
   });
-const actor = "Jing-Li Chen (Manager)";
-async function clear(ticket: string) {
+import { manager } from "./manager";
+export { login as GET } from "./manager";
+async function clear(ticket: string, actor: string) {
   await db.transaction().execute(async (tx) => {
     const path = (
       await sql<{
@@ -30,19 +31,11 @@ async function clear(ticket: string) {
 }
 
 export async function POST(req: Request) {
-  // Demo only. Bind Next to loopback. Origin checks are not user authentication.
-  const host = req.headers.get("host")?.toLowerCase();
-  if (
-    !host ||
-    !/^(localhost|127[.]0[.]0[.]1|\[::1\])(:[0-9]+)?$/.test(host) ||
-    !["http://" + host, "https://" + host].includes(
-      req.headers.get("origin") || "",
-    ) ||
-    req.headers.get("content-type")?.split(";")[0] !== "application/json"
-  )
+  const actor = manager(req);
+  if (!actor)
     return reply(
-      { error: "Open Careway on localhost for retention review." },
-      403,
+      { error: "Sign in with an approved GitHub account, then click Retry." },
+      401,
     );
   const b = await req.json().catch(() => null);
   if (!b) return reply({ error: "Invalid request" }, 400);
@@ -82,7 +75,7 @@ export async function POST(req: Request) {
     }
     if (ticket) {
       try {
-        await clear(ticket);
+        await clear(ticket, actor);
       } catch {
         return reply({
           message:
