@@ -10,9 +10,7 @@ import {
   type Visit as BoardVisit,
   VisitBoard
 } from './VisitBoard'
-import { Availability } from './Availability'
 import { Schedule, Week } from './Week'
-import { CareLists } from './CareLists'
 import { Profile } from './Profile'
 import Relations from './Relations'
 import { Model } from './Model'
@@ -36,7 +34,6 @@ import type {
 import {
   Activity,
   CalendarDays,
-  CalendarPlus,
   CarFront,
   Check,
   ChevronRight,
@@ -46,7 +43,6 @@ import {
   LayoutDashboard,
   MapPinned,
   Menu,
-  Plus,
   Route,
   ShieldCheck,
   UserRound,
@@ -65,7 +61,6 @@ export default function App() {
   const [mobile, S] = useState(false);
   const [ready, Q] = useState(false);
   const [name, A] = useState('');
-  const [mode, T] = useState('');
   const [edit, E] = useState(0);
   const [filter, U] = useState('All');
   const [toast, Z] = useState('');
@@ -735,18 +730,21 @@ export default function App() {
         setUnassignedLoading(true);
         setUnassignedError('')
       }
-    }, book = (m = 'Clinic pickup', v?: Visit) => {
-      T(m);
-      E(v?.id || 0);
+    }, reschedule = (v: Visit) => {
+      E(v.id);
       M('book')
     },
     next = ownVisits.filter(v => v.status!=='completed' && today && currentTime && v.day + 'T' + v.time >= today + 'T' + currentTime).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)),
     first = next[0]
   const menus =
     role === 'Manager' ? ['Overview', 'Appointments', 'Pickup dispatch', 'Resource availability', 'Traffic and route disruption'] :
-    role === 'Patient' ? ['Request appointment', 'My appointments', 'Medical records', 'My profile', 'Patient map', 'My health', 'Care details'] :
-    role === 'Doctor' ? ['My appointments', 'Consultation', 'Appointments', 'Medical records', 'Clinical workspace', 'Weekly availability']
-        : ['Overview', 'Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log', 'Care directory']
+    role === 'Patient' ? ['Request appointment', 'My appointments', 'Medical records', 'My profile', 'Patient map', 'My health'] :
+    role === 'Doctor' ? ['My appointments', 'Consultation', 'Appointments', 'Medical records', 'Clinical workspace']
+        : ['Overview', 'Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log']
+  const showCareOperationsWorkspace =
+    (role === 'Patient' && ['Request appointment', 'My appointments'].includes(page)) ||
+    (role === 'Doctor' && ['My appointments', 'Consultation', 'Appointments'].includes(page)) ||
+    (role === 'Manager' && ['Overview', 'Pickup dispatch', 'Resource availability', 'Traffic and route disruption'].includes(page))
   const icons = [LayoutDashboard, CalendarDays, role === 'Admin' ? Route : FolderOpen, UserRound, Route, ClipboardList, ShieldCheck, FolderOpen]
   const editing = ownVisits.find(v=>v.id===edit)
   const managerTimeline = <section className="panel managerTime">
@@ -768,7 +766,7 @@ export default function App() {
     </div>
     {actions && role==="Patient" && <ConsentButtons visit={v as unknown as BoardVisit} refresh={live.refresh}/>}
     {actions && !['transport','arrived','completed'].includes(v.stage || '') && <div className="actions">
-        <button onClick={() => book(v.mode, v)}>Reschedule</button>
+        <button onClick={() => reschedule(v)}>Reschedule</button>
         <button onClick={() => {
           C(v.id);
           M('cancel')
@@ -779,7 +777,7 @@ export default function App() {
     <aside className={mobile ? 'open' : ''}>
       <div className="brand"><span className="brandIcon"><Activity size={26}/></span>Careway</div>
       <nav>{menus.map((m, i) => {
-        const I = m === 'Patient map' ? MapPinned : m === 'Weekly availability' ? CalendarDays : icons[i];
+        const I = m === 'Patient map' ? MapPinned : icons[i];
         return <button key={m} className={page === m ? 'active' : ''} onClick={() => go(m)}><I size={18}/>{m}</button>
       })}</nav>
       <div className="sideBottom">
@@ -838,8 +836,7 @@ export default function App() {
           <div>
             <h1>{page === 'Overview' ? (role === 'Patient' ? 'Care overview' : role === 'Doctor' ? 'Clinical overview' : role === 'Admin' ? 'Admin overview' : 'Dispatch overview') : page}</h1>
           </div>
-          {(role !== 'Doctor' && (page === 'Overview' || page === 'Appointments')) &&
-              <button className="primary" onClick={() => book()}><Plus size={17}/>Book appointment</button>}</div>
+        </div>
         {page === 'People directory' && role === 'Admin' &&
             <section className="panel form"><label>Search people<input value={query}
                                                                        onChange={e => setQuery(e.target.value)}
@@ -859,8 +856,6 @@ export default function App() {
             nextAppointment={<h2>{first ? first.mode : 'No upcoming visits'}</h2>}
             firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
             onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
-            onBookPickup={() => book()}
-            onBookOnline={() => book('Online consultation')}
             onHealth={() => go('My health')}
             onAppointments={() => go('Appointments')}
             upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
@@ -886,7 +881,6 @@ export default function App() {
             firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
             onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
             onDispatch={() => go('Pickup dispatch')}
-            onBook={() => book()}
             onAppointments={() => go('Appointments')}
             upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
             pickupHistory={next.filter(v=>v.mode==='Clinic pickup').slice(0,2).map(v=>visitCard(v))}
@@ -900,7 +894,6 @@ export default function App() {
             firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
             onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
             onDispatch={() => go('Pickup dispatch')}
-            onBook={() => book()}
             onAppointments={() => go('Appointments')}
             upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
             pickupQueue={next.filter(v=>v.car).slice(0,2).map(v=>visitCard(v))}
@@ -1189,7 +1182,6 @@ export default function App() {
             <div className="panelTitle"><h2>Visit history</h2>{role==="Doctor"&&<button onClick={()=>go("Appointments")}>New assessment</button>}</div>
           {recordList}</section>}
         {page==='Pickup dispatch'&&<><Fleet cars={fleet.rows}/><section className="panel"><h2>Pickup history</h2>{ownVisits.filter(v=>v.mode==='Clinic pickup').map(v=>visitCard(v))}</section></>}
-        {page==='Weekly availability'&&<Availability key={role} role={role} doctors={doctorRecords} patients={patientRecords} mode={mode} doctorId={doctorId} patientId={pi}/>}
         {page === 'Car schedule' && <section className="panel form"><label>Patrol car<select value={carOwner}
                                                                                              onChange={e => CO(e.target.value)}>
             {fleet.rows.map(c=><option key={c.car_id}>Car {c.car_id}</option>)}
@@ -1200,8 +1192,6 @@ export default function App() {
             <Relations recordsOnly={page === 'Medical records'} key={role + doctor + pi} role={role} name={activePatient}
                        patientId={String(pi)} onAudit={audit}
                        doctorId={doctorId ? String(doctorId) : ''}/>}
-        {((page === 'Care directory' && role === 'Admin') || (page === 'Care details' && role === 'Patient')) &&
-            <CareLists key={role + pi} admin={role === 'Admin'} id={String(pi)} names={patients}/>}
         {page === 'Database' && role === 'Admin' && <Model/>}
         {page === 'My profile' && role === 'Patient' &&
             <Profile key={pi} patientId={String(pi)} onSave={(n, a) => {
@@ -1211,7 +1201,7 @@ export default function App() {
               Z('Profile saved')
             }}/>}
         {page === 'Patient map' && role === 'Patient' && <PatientMap key={pi} patientId={String(pi)}/>}
-        {!(role === 'Manager' && page === 'Appointments') && <CareOperationsWorkspace
+        {showCareOperationsWorkspace && <CareOperationsWorkspace
           key={`${role}-${actor}`}
           role={role as 'Patient' | 'Doctor' | 'Manager'}
           page={page}
@@ -1223,24 +1213,5 @@ export default function App() {
         <footer><ShieldCheck size={14}/> Database-backed care workspace <i/> PostgreSQL</footer>
       </div>
     </main>
-    {modal && <div className="overlay">
-        <section className={modal === 'book' ? 'dialog booking' : 'dialog'} role="dialog" aria-modal="true"
-                 aria-label="Care details">
-            <button className="close" aria-label="Close dialog" onClick={() => M('')}><X size={19}/></button>
-          {modal==='book'?<Availability role={role} doctors={doctorRecords} patients={patientRecords} mode={mode} doctorId={editing?.doctorId??doctorId} patientId={editing?.patientId??pi} initial={editing?.day} symptoms={editing?.symptoms} duration={editing&&editing.ended?new Date(editing.ended.replace(' ','T')).getTime()-new Date(editing.day+'T'+editing.time).getTime()===3600000?60:30:30} edit={edit} done={()=>{reloadCalendar(x=>x+1);M('');go('Appointments');Z(edit?'Appointment updated':'Appointment confirmed')}}/> : modal==='cancel'?<><h2>Cancel this visit?</h2><p>The reserved time will become available
-            again.</p>
-            <button className="primary" onClick={async () => {
-              const response=await fetch('/api/pickup?role='+role+'&id='+actor,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancel',visit:confirm})})
-              const result = await response.json().catch(() => null)
-              if (!response.ok) throw new Error(result?.error || 'Unable to cancel appointment')
-              reloadCalendar(x => x + 1)
-              M('');
-              Z('Appointment cancelled')
-            }}>Cancel appointment
-            </button>
-          </> : modal === 'detail' ? <><h2>Appointment details</h2>{ownVisits.filter(v => v.id === edit).map(v => <div
-            key={v.id}>{visitCard(v)}
-            <p>{v.mode==='Clinic pickup'?(v.address || 'Clinic pickup')+' · '+visitLabel(v):'Online consultation'}</p>
-          </div>)}</> : null}</section>
-    </div>}{toast && <div role="status" className="toast"><Check size={16}/>{toast}</div>}</div>
+    {toast && <div role="status" className="toast"><Check size={16}/>{toast}</div>}</div>
 }

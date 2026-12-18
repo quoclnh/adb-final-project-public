@@ -119,7 +119,12 @@ export async function GET(request: NextRequest) {
 
     if (role === 'Patient') {
       const appointments = await sql<{ appointment_id: number }>`
-        SELECT * FROM public.get_patient_appointments(${actor}::integer)
+        SELECT * FROM public.get_patient_appointments(
+          ${actor}::integer,
+          NULL::timestamp,
+          NULL::timestamp,
+          NULL::varchar
+        )
       `.execute(db)
       const routes = await sql<{
         appointment_id: number

@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarPlus, CarFront, ChevronRight } from 'lucide-react'
+import { CalendarDays, CarFront, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 type Props = {
@@ -8,7 +8,6 @@ type Props = {
   firstLabel: ReactNode
   onOpenAppointment: () => void
   onDispatch: () => void
-  onBook: () => void
   onAppointments: () => void
   upcomingVisits: ReactNode
   pickupQueue: ReactNode
@@ -30,7 +29,6 @@ export function ManagerDashboard(props: Props) {
     <div className="quick">
       {[
         [CarFront, 'Pickup dispatch', 'Review assigned vehicles', props.onDispatch],
-        [CalendarPlus, 'Book a visit', 'Reserve a time slot', props.onBook],
         [CalendarDays, 'Visit schedule', 'Review appointments', props.onAppointments],
       ].map(([Icon, title, sub, fn]: any) =>
         <button key={title} className="quickCard" onClick={fn}>
