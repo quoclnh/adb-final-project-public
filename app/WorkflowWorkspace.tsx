@@ -167,7 +167,10 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   const [routeTime, setRouteTime] = useState('')
   const [diagnosis, setDiagnosis] = useState('')
   const [treatment, setTreatment] = useState('')
-  const [consultationTime, setConsultationTime] = useState('')
+  const [isSecret, setIsSecret] = useState(false)
+  const [secretReason, setSecretReason] = useState('')
+  const [evidenceFiles, setEvidenceFiles] = useState<File[]>([])
+  const [recordingConsentConfirmed, setRecordingConsentConfirmed] = useState(false)
 
   const roleUrl = useMemo(() => {
     const query = new URLSearchParams({ role })
@@ -293,7 +296,6 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
         setSelectedId(selected?.appointment_id || null)
         if (selected) {
           setSymptoms(selected.symptoms || selected.request_symptoms || '')
-          setConsultationTime(slotStart(selected).replace(' ', 'T').slice(0, 16))
         }
       }
     } catch (reason) {
@@ -353,15 +355,35 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
     ? details.appointment
     : null
   const assignedCarCandidate = details.cars.find(car => car.patrol_car_id === managerDetail?.patrol_car_id)
-  const request = useCallback(async (action: string, values: Record<string, unknown>) => {
+  const request = useCallback(async (
+    action: string,
+    values: Record<string, unknown>,
+    files: File[] = [],
+    consentConfirmed = false,
+  ) => {
     setBusy(true)
     setError('')
     setNotice('')
     try {
+      const payload = { role, actor, action, ...values }
+      let body: BodyInit
+      let headers: HeadersInit | undefined
+      if (files.length) {
+        const formData = new FormData()
+        for (const [key, value] of Object.entries(payload)) {
+          formData.append(key, value == null ? '' : String(value))
+        }
+        formData.append('recordingConsentConfirmed', String(consentConfirmed))
+        for (const file of files) formData.append('evidence', file)
+        body = formData
+      } else {
+        headers = { 'Content-Type': 'application/json' }
+        body = JSON.stringify(payload)
+      }
       await requestJson('/api/workflow', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role, actor, action, ...values }),
+        headers,
+        body,
       })
       setNotice('Saved successfully.')
       refresh()
@@ -637,7 +659,8 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
           onClick={() => {
             setSelectedId(appointment.appointment_id)
             setSymptoms(appointment.symptoms || appointment.request_symptoms || '')
-            setConsultationTime(slotStart(appointment).replace(' ', 'T').slice(0, 16))
+            setEvidenceFiles([])
+            setRecordingConsentConfirmed(false)
           }}>
           <strong>
             #{appointment.appointment_id}
@@ -684,24 +707,67 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
       </section>
       {page === 'Consultation' && selected && selected.status === 'scheduled' && <form className="panel form workflowForm" onSubmit={async event => {
         event.preventDefault()
+        if (evidenceFiles.length && !recordingConsentConfirmed) {
+          setError('Confirm that the patient or guardian consented before recording and uploading evidence.')
+          return
+        }
         const saved = await request('consultation', {
           appointmentId: selected.appointment_id,
           diagnosis,
           symptoms,
           treatment,
-          diagnosisDatetime: consultationTime,
-        })
+          isSecret,
+          secretReason,
+        }, evidenceFiles, recordingConsentConfirmed)
         if (saved) {
           setDiagnosis('')
           setTreatment('')
+          setIsSecret(false)
+          setSecretReason('')
+          setEvidenceFiles([])
+          setRecordingConsentConfirmed(false)
         }
       }}>
-        <h2>Consultation · {selected.patient_name}</h2>
+        <h2>Consultation · Appointment #{selected.appointment_id} · {selected.patient_name}</h2>
         <p>{formattedSlot(slotStart(selected), slotEnd(selected))} · {selected.clinic_address || 'Clinic not set'}</p>
         <p><b>Reported symptoms:</b> {selected.symptoms || 'No symptoms provided'}</p>
-        <label>Consultation time<input required type="datetime-local" value={consultationTime} onChange={event => setConsultationTime(event.target.value)}/></label>
+        <p>Consultation time is fixed to the appointment start time.</p>
         <label>Diagnosis<textarea required maxLength={4000} value={diagnosis} onChange={event => setDiagnosis(event.target.value)}/></label>
         <label>Treatment provided<textarea maxLength={4000} value={treatment} onChange={event => setTreatment(event.target.value)}/></label>
+        <label className="secretCheckbox">
+          <input
+            type="checkbox"
+            checked={isSecret}
+            onChange={event => {
+              setIsSecret(event.target.checked)
+              if (!event.target.checked) setSecretReason('')
+            }}
+          />
+          Is secret
+        </label>
+        {isSecret && <label>Secret reason<textarea required maxLength={4000} value={secretReason} onChange={event => setSecretReason(event.target.value)}/></label>}
+        <label>Images or videos
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm"
+            multiple
+            onChange={event => {
+              setEvidenceFiles(Array.from(event.target.files || []))
+              setRecordingConsentConfirmed(false)
+            }}
+          />
+        </label>
+        {evidenceFiles.length > 0 && <>
+          <p>{evidenceFiles.length} file(s) selected. Maximum 5 files, 25 MB each and 50 MB total.</p>
+          <label className="recordingConsent">
+            <input
+              type="checkbox"
+              checked={recordingConsentConfirmed}
+              onChange={event => setRecordingConsentConfirmed(event.target.checked)}
+            />
+            I confirm the patient or guardian consented before the evidence was recorded and stored.
+          </label>
+        </>}
         <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save record and complete appointment'}</button>
       </form>}
       {page === 'Consultation' && (!selected || selected.status !== 'scheduled') && <section className="panel"><p>Select one of your scheduled appointments to complete its consultation.</p></section>}

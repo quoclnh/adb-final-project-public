@@ -127,6 +127,29 @@
   margin: 0;
 }
 
+.workflowForm .recordingConsent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.workflowForm .secretCheckbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.workflowForm .secretCheckbox input {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.workflowForm .recordingConsent input {
+  flex: 0 0 auto;
+  width: auto;
+  margin-top: 3px;
+}
+
 .workflowAppointment {
   display: grid;
   gap: 6px;
