@@ -181,6 +181,7 @@ CREATE TABLE medical_record (
     retention_end_date  DATE NOT NULL,                -- the record can be deleted after this date
     patient_id          INTEGER NOT NULL REFERENCES patient(patient_id),
     doctor_id           INTEGER NOT NULL REFERENCES doctor(doctor_id),
+    appointment_id      INTEGER UNIQUE REFERENCES appointment(appointment_id) ON DELETE SET NULL,
     -- a remote diagnosis needs an identity check before the diagnosis
     CHECK (NOT is_remote OR patient_verified_at IS NOT NULL),
     CHECK (patient_verified_at IS NULL OR patient_verified_at <= diagnosis_datetime),

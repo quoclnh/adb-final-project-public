@@ -762,7 +762,6 @@ END;
 $$;
 
 -- Complete a consultation only for the doctor assigned to this appointment.
--- The existing medical_record model links the record by patient and doctor.
 CREATE OR REPLACE FUNCTION public.complete_appointment_consultation(
     p_appointment_id INTEGER,
     p_diagnosis TEXT,
@@ -804,7 +803,7 @@ BEGIN
 
     INSERT INTO public.medical_record (
         patient_id, doctor_id, diagnosis, symptoms, treatment_provided,
-        diagnosis_datetime, is_remote, patient_verified_at,
+        appointment_id, diagnosis_datetime, is_remote, patient_verified_at,
         doctor_signed_at, retention_end_date
     )
     VALUES (
@@ -813,7 +812,7 @@ BEGIN
             SELECT a.request_symptoms FROM public.appointment a
             WHERE a.appointment_id = p_appointment_id
         )),
-        p_treatment_provided, p_diagnosis_datetime, p_is_remote,
+        p_treatment_provided, p_appointment_id, p_diagnosis_datetime, p_is_remote,
         p_patient_verified_at, p_doctor_signed_at, NULL
     )
     RETURNING medical_record_id INTO v_record_id;
