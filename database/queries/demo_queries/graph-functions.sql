@@ -11,8 +11,8 @@ SET search_path = ag_catalog, "$user", public;
 
 -- 1. Structural doctor/car combinations for a service area.
 --    Graph relationships:
---      Doctor -[:PRACTICES_IN]-> Area
---      PatrolCar -[:SERVES_AREA {operation_day,start_hour,end_hour}]-> Area
+--      Doctor -[:practices_in]-> Area
+--      Patrol_Car -[:has]-> Operating_Schedule -[:covers {start_hour,end_hour}]-> Area
 --    No specialty is returned because the Careway flow does not use specialties.
 CREATE OR REPLACE FUNCTION public.find_doctor_car_combinations(
     p_area_id INTEGER,
@@ -46,13 +46,13 @@ RETURN QUERY
             (q.patrol_car_id::text)::INTEGER AS patrol_car_id,
             (q.area_id::text)::INTEGER AS area_id
         FROM ag_catalog.cypher('healthcare_graph', $cypher$
-            MATCH (d:Doctor)-[:PRACTICES_IN]->(area:Area)
-                  <-[coverage:SERVES_AREA]-(car:PatrolCar)
+            MATCH (d:Doctor)-[:practices_in]->(area:Area)
+                  <-[:covers]-(:Operating_Schedule)<-[:has]-(car:Patrol_Car)
             WHERE area.area_id = $area_id
             RETURN DISTINCT d.doctor_id, car.patrol_car_id, area.area_id
             ORDER BY d.doctor_id, car.patrol_car_id
         $cypher$, v_params)
-        AS (doctor_id ag_catalog.agtype,
+        AS q (doctor_id ag_catalog.agtype,
             patrol_car_id ag_catalog.agtype,
             area_id ag_catalog.agtype)
     )
@@ -145,18 +145,18 @@ RETURN QUERY
                (q.area_id::text)::INTEGER AS area_id
         FROM ag_catalog.cypher('healthcare_graph', $cypher$
             MATCH (p:Patient {patient_id: $patient_id})
-                  -[:HAS_APPOINTMENT]->(a:Appointment)
-                  -[:ASSIGNED_DOCTOR]->(original:Doctor)
-                  -[:PRACTICES_IN]->(area:Area)
-            MATCH (candidate:Doctor)-[:PRACTICES_IN]->(area)
-            MATCH (candidate)-[:WORKS_AT]->(clinic:Clinic)
-                  <-[:WORKS_AT]-(original)
+                  -[:schedules]->(a:Appointment)
+                  -[:assigned_to]->(original:Doctor)
+                  -[:practices_in]->(area:Area)
+            MATCH (candidate:Doctor)-[:practices_in]->(area)
+            MATCH (candidate)-[:works_at]->(clinic:Clinic)
+                  <-[:works_at]-(original)
             WHERE original.doctor_id = $original_doctor_id
               AND candidate.doctor_id <> $original_doctor_id
             RETURN DISTINCT candidate.doctor_id, area.area_id
             ORDER BY candidate.doctor_id
         $cypher$, v_params)
-        AS (candidate_doctor_id ag_catalog.agtype,
+        AS q (candidate_doctor_id ag_catalog.agtype,
             area_id ag_catalog.agtype)
     )
 SELECT d.doctor_id, d.full_name, d.clinic_id, gc.area_id
@@ -228,7 +228,7 @@ IF v_area_id IS NULL THEN
 END IF;
 
     -- Search the patient's service-area vertex rather than traversing from the
-    -- original car. That still works if the original car's SERVES_AREA edge was
+    -- original car. That still works if the original car's covers edge was
     -- removed when its coverage row was deleted.
     v_params := jsonb_build_object('area_id', v_area_id)::TEXT::ag_catalog.agtype;
 
@@ -237,11 +237,12 @@ RETURN QUERY
         SELECT (q.alternative_car_id::text)::INTEGER AS car_id,
                (q.area_id::text)::INTEGER AS area_id
         FROM ag_catalog.cypher('healthcare_graph', $cypher$
-            MATCH (candidate:PatrolCar)-[:SERVES_AREA]->(area:Area {area_id: $area_id})
+            MATCH (candidate:Patrol_Car)-[:has]->(:Operating_Schedule)
+                  -[:covers]->(area:Area {area_id: $area_id})
             RETURN DISTINCT candidate.patrol_car_id, area.area_id
             ORDER BY candidate.patrol_car_id
         $cypher$, v_params)
-        AS (alternative_car_id ag_catalog.agtype,
+        AS q (alternative_car_id ag_catalog.agtype,
             area_id ag_catalog.agtype)
     )
 SELECT pc.patrol_car_id, cm.crew_member_id, cm.full_name,
@@ -290,14 +291,13 @@ AS $function$
 DECLARE v_params ag_catalog.agtype;
 BEGIN
     v_params := jsonb_build_object('doctor_id', p_doctor_id)::TEXT::ag_catalog.agtype;
-
-RETURN QUERY
-SELECT (q.doctor_id::text)::INTEGER, (q.clinic_id::text)::INTEGER
-FROM ag_catalog.cypher('healthcare_graph', $cypher$
-    MATCH (d:Doctor {doctor_id: $doctor_id})-[:WORKS_AT]->(c:Clinic)
-    RETURN d.doctor_id, c.clinic_id
-                           $cypher$, v_params)
-    AS (doctor_id ag_catalog.agtype, clinic_id ag_catalog.agtype);
+    RETURN QUERY
+    SELECT (q.doctor_id::text)::INTEGER, (q.clinic_id::text)::INTEGER
+    FROM ag_catalog.cypher('healthcare_graph', $cypher$
+        MATCH (d:Doctor {doctor_id: $doctor_id})-[:works_at]->(c:Clinic)
+        RETURN d.doctor_id, c.clinic_id
+    $cypher$, v_params)
+    AS q (doctor_id ag_catalog.agtype, clinic_id ag_catalog.agtype);
 END;
 $function$;
 
