@@ -35,6 +35,7 @@ type Visit = { patientId?:number; doctorId?:number;
   id: number,
   day: string,
   time: string,
+  priority?: number,
   doctor: string,
   mode: string,
   car: number | null,
@@ -49,6 +50,23 @@ type DoctorOption = {
   full_name: string
   specialty: string
   is_available: boolean
+}
+type NearbyDoctorOption = {
+  patient_id: number
+  doctor_id: number
+  full_name: string
+  clinic_id: number
+  clinic_name: string
+  distance_km: number | null
+}
+type PatrolCarOption = {
+  patrol_car_id: number
+  is_available: boolean
+}
+type NearbyPatrolCarOption = {
+  patient_id: number
+  patrol_car_id: number
+  distance_km: number | null
 }
 type Note = {
   title: string,
@@ -100,6 +118,36 @@ export default function App() {
   } | null>(null)
   const [databaseRoleVisits, setDatabaseRoleVisits] = useState<Visit[]>([])
   const [appointmentApiLoading, setAppointmentApiLoading] = useState(false)
+  const [appointmentPage, setAppointmentPage] = useState(1)
+  const [appointmentTotalPages, setAppointmentTotalPages] = useState(1)
+  const appointmentPageSize = 10
+  const [managerPage, setManagerPage] = useState(1)
+  const [managerAppointments, setManagerAppointments] = useState<Visit[]>([])
+  const [managerTotal, setManagerTotal] = useState(0)
+  const [managerTotalPages, setManagerTotalPages] = useState(1)
+  const [managerAppointmentsLoading, setManagerAppointmentsLoading] = useState(false)
+  const [managerAppointmentsError, setManagerAppointmentsError] = useState('')
+  const managerPageSize = 10
+  const [unassignedAppointments, setUnassignedAppointments] = useState<Visit[]>([])
+  const [unassignedTotal, setUnassignedTotal] = useState(0)
+  const [unassignedTotalPages, setUnassignedTotalPages] = useState(1)
+  const [unassignedPage, setUnassignedPage] = useState(1)
+  const [unassignedLoading, setUnassignedLoading] = useState(false)
+  const [unassignedError, setUnassignedError] = useState('')
+  const [nearbyDoctorOptions, setNearbyDoctorOptions] = useState<Record<number, NearbyDoctorOption[]>>({})
+  const [nearbyPatrolCarOptions, setNearbyPatrolCarOptions] = useState<Record<number, NearbyPatrolCarOption[]>>({})
+  const [patrolCars, setPatrolCars] = useState<PatrolCarOption[]>([])
+  const [assignmentChoices, setAssignmentChoices] = useState<Record<number, {doctorId: string; patrolCarId: string}>>({})
+  const [assignmentSavingId, setAssignmentSavingId] = useState<number | null>(null)
+  const [assignmentError, setAssignmentError] = useState('')
+  const [priorityUpdateId, setPriorityUpdateId] = useState<number | null>(null)
+  const [priorityUpdateError, setPriorityUpdateError] = useState('')
+  const [editingManagerAppointmentId, setEditingManagerAppointmentId] = useState<number | null>(null)
+  const [managerEditDate, setManagerEditDate] = useState('')
+  const [managerEditTime, setManagerEditTime] = useState('')
+  const [managerEditDoctorId, setManagerEditDoctorId] = useState<number | null>(null)
+  const [managerEditSaving, setManagerEditSaving] = useState(false)
+  const [managerEditError, setManagerEditError] = useState('')
   const [pi, PI] = useState(1), [carOwner, CO] = useState('Car 12'), [weekly, W] = useState<Schedule>({}), [logs, LG] = useState<{
     user_id: string,
     actor: string,
@@ -155,6 +203,19 @@ export default function App() {
       })
     return () => controller.abort()
   }, [])
+  useEffect(() => {
+    if (role !== 'Manager') return
+    const controller = new AbortController()
+    fetch('/api/patrol-cars', {signal: controller.signal})
+      .then(response => response.ok ? response.json() : Promise.reject(new Error('Unable to load patrol cars')))
+      .then((rows: PatrolCarOption[]) => setPatrolCars(rows))
+      .catch(error => {
+        if (error instanceof Error && error.name !== 'AbortError') {
+          console.warn('Could not load patrol cars for appointment assignment', error)
+        }
+      })
+    return () => controller.abort()
+  }, [role])
   useEffect(() => {
     try {
       LG(JSON.parse(localStorage.getItem('careway:audit') || '[]'))
@@ -246,10 +307,9 @@ export default function App() {
         scheduled_start: string
         scheduled_end: string
         priority: number
-        status: string | null
         doctor_id: number
         doctor_name: string
-        specialty: string
+        appointment_type: string
         patrol_car_id: number | null
       }[]) => {
         const databaseVisits: Visit[] = rows.map(row => {
@@ -258,8 +318,9 @@ export default function App() {
             id: row.appointment_id, patientId, doctorId:row.doctor_id,
             day,
             time: scheduledTime.slice(0, 5),
+            priority: row.priority,
             doctor: row.doctor_name,
-            mode: row.patrol_car_id ? 'Clinic pickup' : 'Online consultation',
+            mode: row.appointment_type || (row.patrol_car_id ? 'Clinic pickup' : 'Online consultation'),
             car: row.patrol_car_id,
             patient: activePatient,
           }
@@ -281,14 +342,31 @@ export default function App() {
   }, [revision, role, pi, activePatient])
   useEffect(() => {
     setDatabaseRoleVisits([])
-    if(role==='Patient'||(role==='Doctor'&&!doctorId))return
+    if(role==='Patient'||(role==='Doctor'&&!doctorId)||(role==='Manager'&&page==='Appointments'))return
     const controller = new AbortController()
     setAppointmentApiLoading(true)
-    const url = '/api/calendar?visits=1' + (role==='Doctor'?'&doctor='+doctorId:'')
+    const url = '/api/calendar?visits=1' + (role==='Doctor'
+      ? `&doctor=${doctorId}&page=${appointmentPage}&pageSize=${appointmentPageSize}&mode=${encodeURIComponent(filter)}`
+      : '')
 
     fetch(url, {signal: controller.signal})
       .then(response => response.ok ? response.json() : Promise.reject(new Error('Appointment API returned an error')))
-      .then((rows: {
+      .then((payload: {
+        rows?: {
+          appointment_id: number
+          scheduled_start: string
+          scheduled_end: string
+          priority?: number
+          status?: string | null
+          patient_id: number
+          patient_name?: string
+          doctor_id: number
+          doctor_name?: string
+          appointment_type?: string
+          patrol_car_id: number | null
+        }[]
+        totalPages?: number
+      } | {
         appointment_id: number
         scheduled_start: string
         scheduled_end: string
@@ -298,16 +376,33 @@ export default function App() {
         patient_name?: string
         doctor_id: number
         doctor_name?: string
+        appointment_type?: string
         patrol_car_id: number | null
       }[]) => {
+        const rows = role==='Doctor' && !Array.isArray(payload) ? payload.rows || [] : payload as {
+          appointment_id: number
+          scheduled_start: string
+          scheduled_end: string
+          priority: number
+          status?: string | null
+          patient_id: number
+          patient_name?: string
+          doctor_id: number
+          doctor_name?: string
+          appointment_type?: string
+          patrol_car_id: number | null
+        }[]
+        if (role==='Doctor' && !Array.isArray(payload))
+          setAppointmentTotalPages(payload.totalPages || 1)
         setDatabaseRoleVisits(rows.map(row => {
           const [day, scheduledTime] = row.scheduled_start.split(' ')
           return {
             id: row.appointment_id, patientId:row.patient_id, doctorId:row.doctor_id,
             day,
             time: scheduledTime?.slice(0, 5) || '00:00',
+            priority: row.priority,
             doctor: row.doctor_name || doctorRecords.find(item => item.doctor_id === row.doctor_id)?.full_name || `Doctor ${row.doctor_id}`,
-            mode: row.patrol_car_id ? 'Clinic pickup' : 'Online consultation',
+            mode: row.appointment_type || (row.patrol_car_id ? 'Clinic pickup' : 'Online consultation'),
             car: row.patrol_car_id,
             patient: row.patient_name || patientRecords.find(item => item.patient_id === row.patient_id)?.full_name,
           }
@@ -323,7 +418,143 @@ export default function App() {
         if (!controller.signal.aborted) setAppointmentApiLoading(false)
       })
     return () => controller.abort()
-  }, [revision, role, doctorId, doctorRecords, patientRecords])
+  }, [revision, role, page, doctorId, doctorRecords, patientRecords, appointmentPage, filter])
+  useEffect(() => {
+    if (role !== 'Manager' || page !== 'Appointments') return
+    const controller = new AbortController()
+    fetch(`/api/calendar?visits=1&manager=1&page=${managerPage}`, {signal: controller.signal})
+      .then(response => response.ok
+        ? response.json()
+        : response.json().then(body => Promise.reject(new Error(body.error || 'Unable to load appointments'))))
+      .then((result: {
+        rows: {
+          appointment_id: number
+          patient_id: number
+          patient_name: string
+          doctor_id: number
+          doctor_name: string
+          scheduled_start: string
+          priority: number
+          appointment_type: string
+          patrol_car_id: number | null
+        }[]
+        total: number
+        totalPages: number
+      }) => {
+        setManagerAppointments(result.rows.map(row => {
+          const [day, scheduledTime] = row.scheduled_start.split(' ')
+          return {
+            id: row.appointment_id,
+            patientId: row.patient_id,
+            doctorId: row.doctor_id,
+            day,
+            time: scheduledTime,
+            priority: row.priority,
+            doctor: row.doctor_name,
+            mode: row.appointment_type,
+            car: row.patrol_car_id,
+            patient: row.patient_name,
+          }
+        }))
+        setManagerTotal(result.total)
+        setManagerTotalPages(result.totalPages)
+      })
+      .catch(error => {
+        if (error instanceof Error && error.name !== 'AbortError') {
+          console.warn('Could not load manager appointments', error)
+          setManagerAppointmentsError('Could not load appointments from the database.')
+          setManagerAppointments([])
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setManagerAppointmentsLoading(false)
+      })
+    return () => controller.abort()
+  }, [revision, role, page, managerPage, today])
+  useEffect(() => {
+    if (role !== 'Manager' || page !== 'Appointments') return
+    const controller = new AbortController()
+    fetch(`/api/calendar?manager=1&unassigned=1&page=${unassignedPage}`, {signal: controller.signal})
+      .then(response => response.ok
+        ? response.json()
+        : response.json().then(body => Promise.reject(new Error(body.error || 'Unable to load unassigned appointments'))))
+      .then(async (result: {
+        rows: {
+          appointment_id: number
+          patient_id: number
+          patient_name: string
+          doctor_id: number | null
+          doctor_name: string | null
+          scheduled_start: string
+          appointment_type: string
+          patrol_car_id: number | null
+          priority: number
+        }[]
+        total: number
+        totalPages: number
+      }) => {
+        const patientIds = [...new Set(result.rows.map(row => row.patient_id))]
+        const [doctorResponse, patrolCarResponse] = patientIds.length
+          ? await Promise.all([
+              fetch(`/api/nearby-doctors?patientIds=${patientIds.join(',')}`, {signal: controller.signal}),
+              fetch(`/api/nearby-patrol-cars?patientIds=${patientIds.join(',')}`, {signal: controller.signal}),
+            ])
+          : [null, null]
+        for (const response of [doctorResponse, patrolCarResponse]) {
+          if (response && !response.ok) {
+            const body = await response.json()
+            throw new Error(body.error || 'Unable to load nearby assignment options')
+          }
+        }
+        const doctorRows: NearbyDoctorOption[] = doctorResponse ? await doctorResponse.json() : []
+        const patrolCarRows: NearbyPatrolCarOption[] = patrolCarResponse ? await patrolCarResponse.json() : []
+        const doctorsByPatient = doctorRows.reduce<Record<number, NearbyDoctorOption[]>>((grouped, doctor) => {
+          ;(grouped[doctor.patient_id] ||= []).push(doctor)
+          return grouped
+        }, {})
+        const patrolCarsByPatient = patrolCarRows.reduce<Record<number, NearbyPatrolCarOption[]>>((grouped, car) => {
+          ;(grouped[car.patient_id] ||= []).push(car)
+          return grouped
+        }, {})
+        const rows = result.rows.map(row => {
+          const [day, scheduledTime] = row.scheduled_start.split(' ')
+          return {
+            id: row.appointment_id,
+            patientId: row.patient_id,
+            doctorId: row.doctor_id ?? undefined,
+            day,
+            time: scheduledTime,
+            priority: row.priority,
+            doctor: row.doctor_name || '',
+            mode: row.appointment_type,
+            car: row.patrol_car_id,
+            patient: row.patient_name,
+          }
+        })
+        setUnassignedAppointments(rows)
+        setNearbyDoctorOptions(doctorsByPatient)
+        setNearbyPatrolCarOptions(patrolCarsByPatient)
+        setAssignmentChoices(Object.fromEntries(rows.map(row => [row.id, {
+          doctorId: row.doctorId ? String(row.doctorId) : '',
+          patrolCarId: row.car != null
+            ? String(row.car)
+            : String(patrolCarsByPatient[row.patientId ?? -1]?.find(car => car.distance_km !== null)?.patrol_car_id ?? ''),
+        }])))
+        setUnassignedTotal(result.total)
+        setUnassignedTotalPages(result.totalPages)
+      })
+      .catch(error => {
+        if (error instanceof Error && error.name !== 'AbortError') {
+          console.warn('Could not load unassigned appointments', error)
+          setUnassignedError('Could not load appointments awaiting assignment.')
+          setUnassignedAppointments([])
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setUnassignedLoading(false)
+      })
+    return () => controller.abort()
+  }, [revision, role, page, unassignedPage, today])
   useEffect(() => {
     if (toast) {
       const t = setTimeout(() => Z(''), 3500);
@@ -348,6 +579,42 @@ export default function App() {
   const ownVisits = role === 'Patient'
     ? databasePatientVisits?.patientId === pi ? databasePatientVisits.visits : []
     : databaseRoleVisits
+  const sortedManagerAppointments = [...managerAppointments].sort((a, b) =>
+    (a.day + a.time).localeCompare(b.day + b.time) ||
+    (a.priority ?? 1) - (b.priority ?? 1) ||
+    a.id - b.id
+  )
+  const managerPageNumbers = Array.from(new Set([
+    1, 2, 3, 4, 5,
+    managerPage - 1, managerPage, managerPage + 1,
+    managerTotalPages,
+  ])).filter(pageNumber => pageNumber >= 1 && pageNumber <= managerTotalPages).sort((a, b) => a - b)
+  const unassignedPageNumbers = Array.from(new Set([
+    1, 2, 3, 4,
+    unassignedPage - 1, unassignedPage, unassignedPage + 1,
+    unassignedTotalPages,
+  ])).filter(pageNumber => pageNumber >= 1 && pageNumber <= unassignedTotalPages).sort((a, b) => a - b)
+  const goToUnassignedPage = (pageNumber: number) => {
+    if (pageNumber === unassignedPage || unassignedLoading) return
+    setUnassignedLoading(true)
+    setUnassignedError('')
+    setUnassignedPage(pageNumber)
+  }
+  const appointmentPageNumbers = Array.from(new Set([
+    1, 2, 3, 4,
+    appointmentPage - 1, appointmentPage, appointmentPage + 1,
+    appointmentTotalPages,
+  ])).filter(pageNumber => pageNumber >= 1 && pageNumber <= appointmentTotalPages).sort((a, b) => a - b)
+  const goToAppointmentPage = (pageNumber: number) => {
+    if (pageNumber === appointmentPage || appointmentApiLoading) return
+    setAppointmentApiLoading(true)
+    setAppointmentPage(pageNumber)
+  }
+  const goToManagerPage = (pageNumber: number) => {
+    if (pageNumber === managerPage || managerAppointmentsLoading) return
+    setManagerAppointmentsLoading(true)
+    setManagerPage(pageNumber)
+  }
   const patientAppointmentsLoading = role === 'Patient' && databasePatientVisits?.patientId !== pi &&
     appointmentLoadError?.patientId !== pi
   const [now, tick] = useState(0)
@@ -366,10 +633,108 @@ export default function App() {
     const start = new Date(v.day + 'T' + v.time).getTime();
     return now < start ? 'Planned' : now < start + 30 * 60000 ? 'Current' : 'Past'
   }
+  const updateManagerPriority = async (appointmentId: number, priority: number) => {
+    setPriorityUpdateId(appointmentId)
+    setPriorityUpdateError('')
+    try {
+      const response = await fetch(`/api/appointments/${appointmentId}`, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({priority}),
+      })
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Unable to update priority')
+      }
+      setManagerAppointments(current => current.map(appointment =>
+        appointment.id === appointmentId ? {...appointment, priority} : appointment
+      ))
+      reloadCalendar(current => current + 1)
+    } catch (error) {
+      console.error('Could not update appointment priority', error)
+      setPriorityUpdateError(error instanceof Error ? error.message : 'Unable to update priority')
+    } finally {
+      setPriorityUpdateId(null)
+    }
+  }
+  const saveManagerAppointment = async (appointmentId: number) => {
+    if (!managerEditDate || !managerEditTime || !managerEditDoctorId) {
+      setManagerEditError('Choose an appointment date, time and doctor.')
+      return
+    }
+    setManagerEditSaving(true)
+    setManagerEditError('')
+    try {
+      const response = await fetch(`/api/appointments/${appointmentId}`, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({date: managerEditDate, time: managerEditTime, doctorId: managerEditDoctorId}),
+      })
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Unable to update appointment')
+      }
+      setEditingManagerAppointmentId(null)
+      setManagerAppointmentsLoading(true)
+      reloadCalendar(current => current + 1)
+    } catch (error) {
+      console.error('Could not update appointment date, time and doctor', error)
+      setManagerEditError(error instanceof Error ? error.message : 'Unable to update appointment')
+    } finally {
+      setManagerEditSaving(false)
+    }
+  }
+  const saveUnassignedAssignment = async (appointment: Visit) => {
+    const choice = assignmentChoices[appointment.id]
+    const doctorId = Number(choice?.doctorId)
+    const patrolCarId = appointment.mode === 'Clinic pickup'
+      ? choice?.patrolCarId ? Number(choice.patrolCarId) : null
+      : appointment.car
+    if (!Number.isSafeInteger(doctorId) || doctorId < 1) {
+      setAssignmentError('Select a doctor for the appointment.')
+      return
+    }
+    if (appointment.mode === 'Clinic pickup' && patrolCarId === null) {
+      setAssignmentError('Select a patrol car for this clinic pickup.')
+      return
+    }
+
+    setAssignmentSavingId(appointment.id)
+    setAssignmentError('')
+    try {
+      const response = await fetch(`/api/appointments/${appointment.id}`, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({doctorId, patrolCarId}),
+      })
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Unable to assign appointment')
+      }
+      setAssignmentError('')
+      setUnassignedLoading(true)
+      setManagerAppointmentsLoading(true)
+      reloadCalendar(current => current + 1)
+    } catch (error) {
+      console.error('Could not assign appointment doctor or patrol car', error)
+      setAssignmentError(error instanceof Error ? error.message : 'Unable to assign appointment')
+    } finally {
+      setAssignmentSavingId(null)
+    }
+  }
   const go = (p: string) => {
       P(p);
       S(false);
-      U('All')
+      U('All');
+      setAppointmentPage(1);
+      setManagerPage(1);
+      setUnassignedPage(1);
+      if (role === 'Manager' && p === 'Appointments') {
+        setManagerAppointmentsLoading(true);
+        setManagerAppointmentsError('');
+        setUnassignedLoading(true);
+        setUnassignedError('')
+      }
     }, book = (m = 'Clinic pickup', v?: Visit) => {
       T(m);
       E(v?.id || 0);
@@ -407,7 +772,8 @@ export default function App() {
   const visitCard = (v: Visit, actions = false) => <div className="visit" key={v.id}>
     <div className="datebox"><small>{fmt(v.day, {month: 'short'})}</small><b>{fmt(v.day, {day: 'numeric'})}</b></div>
     <div className="vinfo">
-      <strong>{v.mode}</strong><small>{v.doctor} · {v.time}</small><small>{v.car ? clinic : 'Online appointment'}</small>
+      <strong>{v.mode}</strong><small>{v.doctor} · {v.time}</small><small>{v.mode === 'Clinic pickup' ? clinic : 'Online appointment'}</small>
+      {role === 'Doctor' && <small>Appointment ID: {v.id}</small>}
     </div>
     {actions && <div className="actions">
         <button onClick={() => book(v.mode, v)}>Reschedule</button>
@@ -470,6 +836,7 @@ export default function App() {
               const selected = doctorRecords.find(row => row.doctor_id === id)
               setDoctorId(id)
               chooseDoctor(selected?.full_name || '')
+              setAppointmentPage(1)
               M('');
               K(null)
             }}>{doctorRecords.map(row => <option key={row.doctor_id} value={row.doctor_id}>{row.full_name}</option>)}</select>}
@@ -527,15 +894,238 @@ export default function App() {
                   {role === 'Admin' ? next.filter(v => v.car).slice(0, 2).map(v => visitCard(v)) : recordList}</section>
             </div>
         </>}
-        {role === 'Manager' && page === 'Appointments' && managerTimeline}{page === 'Appointments' &&
+        {role === 'Manager' && page === 'Appointments' && <section className="panel managerTime managerUnassignedPanel">
+          <div className="panelTitle">
+            <h2>Appointments awaiting assignment ({unassignedTotal})</h2>
+          </div>
+          <p className="assignmentHint">Clinic pickups without a patrol car and any appointments without a doctor are listed here.</p>
+          {unassignedLoading && <p role="status">Loading unassigned appointments…</p>}
+          {unassignedError && <p role="alert">{unassignedError}</p>}
+          {assignmentError && <p role="alert">{assignmentError}</p>}
+          {!unassignedLoading && !unassignedError && unassignedAppointments.map(appointment => {
+            const choice = assignmentChoices[appointment.id] || {doctorId: '', patrolCarId: ''}
+            const currentDoctor = doctorRecords.find(record => record.doctor_id === appointment.doctorId)
+            const currentCar = patrolCars.find(car => car.patrol_car_id === appointment.car)
+            const nearbyDoctors = nearbyDoctorOptions[appointment.patientId ?? -1] || []
+            const nearbyCars = nearbyPatrolCarOptions[appointment.patientId ?? -1] || []
+            return <div className="assignmentRow timelineRow" key={appointment.id}>
+              <div className="managerAppointmentDetails">
+                <strong>Booking ID: {appointment.id} · Patient: {patientName(appointment)} (ID: {appointment.patientId})</strong>
+                <span>{appointment.day} · {appointment.time} · {appointment.mode} · Priority {appointment.priority}</span>
+              </div>
+              <label>
+                Doctor
+                <select
+                  aria-label={`Assign doctor to appointment ${appointment.id}`}
+                  value={choice.doctorId}
+                  disabled={assignmentSavingId !== null}
+                  onChange={event => setAssignmentChoices(current => ({
+                    ...current,
+                    [appointment.id]: {...choice, doctorId: event.target.value},
+                  }))}
+                >
+                  <option value="">Select doctor</option>
+                  {currentDoctor && !currentDoctor.is_available &&
+                    <option value={currentDoctor.doctor_id}>{currentDoctor.full_name} (ID: {currentDoctor.doctor_id}, unavailable)</option>}
+                  {nearbyDoctors.map(record =>
+                    <option key={record.doctor_id} value={record.doctor_id}>
+                      {record.full_name} (ID: {record.doctor_id}) · {record.clinic_name} · {record.distance_km === null ? 'distance unavailable' : `${record.distance_km.toFixed(1)} km`}
+                    </option>
+                  )}
+                  {nearbyDoctors.length === 0 && <option value="" disabled>No available doctors with a clinic</option>}
+                </select>
+              </label>
+              {appointment.mode === 'Clinic pickup'
+                ? <label>
+                    Patrol car
+                    <select
+                      aria-label={`Assign patrol car to appointment ${appointment.id}`}
+                      value={choice.patrolCarId}
+                      disabled={assignmentSavingId !== null}
+                      onChange={event => setAssignmentChoices(current => ({
+                        ...current,
+                        [appointment.id]: {...choice, patrolCarId: event.target.value},
+                      }))}
+                    >
+                      <option value="">Select patrol car</option>
+                      {currentCar && !currentCar.is_available &&
+                        <option value={currentCar.patrol_car_id}>Car {currentCar.patrol_car_id} (unavailable)</option>}
+                      {nearbyCars.map(car =>
+                        <option key={car.patrol_car_id} value={car.patrol_car_id}>
+                          Car {car.patrol_car_id} · {car.distance_km === null ? 'distance unavailable' : `${car.distance_km.toFixed(1)} km`}
+                        </option>
+                      )}
+                      {nearbyCars.length === 0 && <option value="" disabled>No available patrol cars</option>}
+                    </select>
+                  </label>
+                : <span>Patrol car not required</span>}
+              <button
+                type="button"
+                className="managerEditButton"
+                disabled={assignmentSavingId !== null}
+                onClick={() => void saveUnassignedAssignment(appointment)}
+              >{assignmentSavingId === appointment.id ? 'Saving…' : 'Assign'}</button>
+            </div>
+          })}
+          {!unassignedLoading && !unassignedError && unassignedAppointments.length === 0 &&
+            <p>No appointments are waiting for assignment.</p>}
+          <div className="appointmentPagination" aria-label="Unassigned appointment pagination">
+            <span>Showing {unassignedTotal ? (unassignedPage - 1) * 10 + 1 : 0}–{Math.min(unassignedPage * 10, unassignedTotal)} of {unassignedTotal}</span>
+            <button type="button" disabled={unassignedPage <= 1 || unassignedLoading}
+              onClick={() => goToUnassignedPage(unassignedPage - 1)}>Previous</button>
+            {unassignedPageNumbers.map((pageNumber, index) => {
+              const previousPage = unassignedPageNumbers[index - 1]
+              return <span className="pageNumberGroup" key={pageNumber}>
+                {previousPage && pageNumber - previousPage > 1 && <span aria-hidden="true">…</span>}
+                <button
+                  type="button"
+                  aria-label={`Go to unassigned appointments page ${pageNumber}`}
+                  aria-current={pageNumber === unassignedPage ? 'page' : undefined}
+                  className={pageNumber === unassignedPage ? 'currentPage' : ''}
+                  disabled={unassignedLoading}
+                  onClick={() => goToUnassignedPage(pageNumber)}
+                >{pageNumber}</button>
+              </span>
+            })}
+            <button type="button" disabled={unassignedPage >= unassignedTotalPages || unassignedLoading}
+              onClick={() => goToUnassignedPage(unassignedPage + 1)}>Next</button>
+          </div>
+        </section>}
+        {role === 'Manager' && page === 'Appointments' && <section className="panel managerTime">
+          <div className="panelTitle"><h2>Appointments ({managerTotal})</h2></div>
+          {managerAppointmentsLoading && <p role="status">Loading appointments…</p>}
+          {managerAppointmentsError && <p role="alert">{managerAppointmentsError}</p>}
+          {priorityUpdateError && <p role="alert">{priorityUpdateError}</p>}
+          {!managerAppointmentsLoading && !managerAppointmentsError && sortedManagerAppointments.map(v =>
+            <div className="managerAppointmentRow timelineRow" key={v.id}>
+              <div className="managerAppointmentDetails">
+                <strong>Patient: {patientName(v)} (ID: {v.patientId}) · Doctor: {v.doctor} (ID: {v.doctorId})</strong>
+                <span>Booking ID: {v.id}{v.car != null && <> · Patrol car ID: {v.car}</>} · {v.day} · {v.time} · {v.mode} · {phase(v)} ·{' '}
+                  <span className={`priorityControl priority-${v.priority ?? 1}`}>
+                    <b>Priority {v.priority ?? 1}</b>
+                    <select
+                      aria-label={`Priority for appointment ${v.id}`}
+                      value={v.priority ?? 1}
+                      disabled={priorityUpdateId !== null || managerEditSaving}
+                      onChange={event => updateManagerPriority(v.id, Number(event.target.value))}
+                    >
+                      {[1, 2, 3, 4, 5].map(priority =>
+                        <option key={priority} value={priority}>{priority}</option>
+                      )}
+                    </select>
+                  </span>
+                </span>
+              </div>
+              {editingManagerAppointmentId === v.id
+                ? <form className="managerAppointmentEditor" onSubmit={event => {
+                    event.preventDefault()
+                    void saveManagerAppointment(v.id)
+                  }}>
+                    <label>
+                      Date
+                      <input
+                        type="date"
+                        required
+                        value={managerEditDate}
+                        onChange={event => setManagerEditDate(event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Time
+                      <input
+                        type="time"
+                        required
+                        value={managerEditTime}
+                        onChange={event => setManagerEditTime(event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Doctor
+                      <select
+                        required
+                        value={managerEditDoctorId ?? ''}
+                        onChange={event => setManagerEditDoctorId(Number(event.target.value))}
+                      >
+                        {doctorRecords.map(record =>
+                          <option key={record.doctor_id} value={record.doctor_id}>
+                            {record.full_name} (ID: {record.doctor_id})
+                          </option>
+                        )}
+                      </select>
+                    </label>
+                    <div className="managerAppointmentEditorActions">
+                      <button type="submit" disabled={managerEditSaving}>
+                        {managerEditSaving ? 'Saving…' : 'Save'}
+                      </button>
+                      <button type="button" disabled={managerEditSaving} onClick={() => {
+                        setEditingManagerAppointmentId(null)
+                        setManagerEditError('')
+                      }}>Cancel</button>
+                    </div>
+                    {managerEditError && <p role="alert">{managerEditError}</p>}
+                  </form>
+                : <button type="button" className="managerEditButton" onClick={() => {
+                    setEditingManagerAppointmentId(v.id)
+                    setManagerEditDate(v.day)
+                    setManagerEditTime(v.time)
+                    setManagerEditDoctorId(v.doctorId ?? null)
+                    setManagerEditError('')
+                  }}>Edit</button>}
+            </div>)}
+          {!managerAppointmentsLoading && !managerAppointmentsError && managerAppointments.length === 0 &&
+            <p>No appointments from today onward.</p>}
+          <div className="appointmentPagination" aria-label="Appointment pagination">
+            <span>Showing {managerTotal ? (managerPage - 1) * managerPageSize + 1 : 0}–{Math.min(managerPage * managerPageSize, managerTotal)} of {managerTotal}</span>
+            <button type="button" disabled={managerPage <= 1 || managerAppointmentsLoading}
+              onClick={() => goToManagerPage(managerPage - 1)}>Previous</button>
+            {managerPageNumbers.map((pageNumber, index) => {
+              const previousPage = managerPageNumbers[index - 1]
+              return <span className="pageNumberGroup" key={pageNumber}>
+                {previousPage && pageNumber - previousPage > 1 && <span aria-hidden="true">…</span>}
+                <button
+                  type="button"
+                  aria-label={`Go to page ${pageNumber}`}
+                  aria-current={pageNumber === managerPage ? 'page' : undefined}
+                  className={pageNumber === managerPage ? 'currentPage' : ''}
+                  disabled={managerAppointmentsLoading}
+                  onClick={() => goToManagerPage(pageNumber)}
+                >{pageNumber}</button>
+              </span>
+            })}
+            <button type="button" disabled={managerPage >= managerTotalPages || managerAppointmentsLoading}
+              onClick={() => goToManagerPage(managerPage + 1)}>Next</button>
+          </div>
+        </section>}
+        {page === 'Appointments' && role !== 'Manager' &&
           <section className="panel">
               <div className="tabs">{['All', 'Clinic pickup', 'Online consultation'].map(s => <button
-                className={s === filter ? 'chosen' : ''} onClick={() => U(s)} key={s}>{s}</button>)}</div>
-            {appointmentLoadError?.patientId === pi && <p role="alert">{appointmentLoadError.message}</p>}
-            {patientAppointmentsLoading && <p role="status">Loading appointments…</p>}
-            {role !== 'Patient' && appointmentApiLoading && <p role="status">Loading appointments…</p>}
-            {ownVisits.filter(v => filter === 'All' || v.mode === filter).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)).map(v => visitCard(v, role !== 'Doctor' && phase(v)==='Planned'))}{!patientAppointmentsLoading && appointmentLoadError?.patientId !== pi &&
-              !ownVisits.some(v => filter === 'All' || v.mode === filter) && <p>No matching appointments.</p>}</section>}
+                className={s === filter ? 'chosen' : ''} onClick={() => {
+                  U(s)
+                  setAppointmentPage(1)
+                }} key={s}>{s}</button>)}</div>
+              {appointmentLoadError?.patientId === pi && <p role="alert">{appointmentLoadError.message}</p>}
+              {patientAppointmentsLoading && <p role="status">Loading appointments…</p>}
+              {role !== 'Patient' && appointmentApiLoading && <p role="status">Loading appointments…</p>}
+              {ownVisits.filter(v => role === 'Doctor' || filter === 'All' || v.mode === filter).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)).map(v => visitCard(v, role !== 'Doctor' && phase(v)==='Planned'))}{!patientAppointmentsLoading && appointmentLoadError?.patientId !== pi &&
+                !ownVisits.some(v => filter === 'All' || v.mode === filter) && <p>No matching appointments.</p>}
+              {role === 'Doctor' && <div className="appointmentPagination" aria-label="Appointment pagination">
+                <button type="button" disabled={appointmentPage <= 1 || appointmentApiLoading} onClick={() => goToAppointmentPage(appointmentPage - 1)}>Previous</button>
+                {appointmentPageNumbers.map((pageNumber, index) => {
+                  const previousPage = appointmentPageNumbers[index - 1]
+                  return <span className="pageNumberGroup" key={pageNumber}>
+                    {previousPage && pageNumber - previousPage > 1 && <span aria-hidden="true">…</span>}
+                    <button
+                      type="button"
+                      aria-label={`Go to page ${pageNumber}`}
+                      aria-current={pageNumber === appointmentPage ? 'page' : undefined}
+                      className={pageNumber === appointmentPage ? 'currentPage' : ''}
+                      disabled={appointmentApiLoading}
+                      onClick={() => goToAppointmentPage(pageNumber)}
+                    >{pageNumber}</button>
+                  </span>
+                })}
+                <button type="button" disabled={appointmentPage >= appointmentTotalPages || appointmentApiLoading} onClick={() => goToAppointmentPage(appointmentPage + 1)}>Next</button>
+              </div>}</section>}
         {page === 'Medical records' && <section className="panel">
             <div className="panelTitle"><h2>Visit history</h2>{role === 'Doctor' && <button onClick={() => {
               setRestrict(false);

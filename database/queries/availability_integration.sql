@@ -85,10 +85,14 @@ BEGIN
  SELECT s.car INTO vehicle FROM cw_slots($1,$3,$2,$5,$6) s WHERE s.day::date=$3 AND s.t::time=$4;
  IF NOT FOUND THEN RAISE EXCEPTION 'Time unavailable. Refresh and select another slot.'; END IF;
  IF $5 IS NULL THEN
-   INSERT INTO appointment(doctor_id,patient_id,scheduled_start,scheduled_end,patrol_car_id,status)
-   VALUES($1,$2,$3+$4,$3+$4+interval '30 minutes',vehicle,'scheduled') RETURNING appointment_id INTO result;
+   INSERT INTO appointment(doctor_id,patient_id,scheduled_start,scheduled_end,patrol_car_id,appointment_type,status)
+   VALUES($1,$2,$3+$4,$3+$4+interval '30 minutes',vehicle,
+     CASE WHEN $6 THEN 'Clinic pickup' ELSE 'Online consultation' END,'scheduled')
+   RETURNING appointment_id INTO result;
  ELSE
-   UPDATE appointment SET doctor_id=$1,scheduled_start=$3+$4,scheduled_end=$3+$4+interval '30 minutes',patrol_car_id=vehicle
+   UPDATE appointment SET doctor_id=$1,scheduled_start=$3+$4,scheduled_end=$3+$4+interval '30 minutes',
+     patrol_car_id=vehicle,
+     appointment_type=CASE WHEN $6 THEN 'Clinic pickup' ELSE 'Online consultation' END
    WHERE appointment_id=$5 AND patient_id=$2 AND coalesce(status,'scheduled') IN ('init','scheduled','requested')
    AND scheduled_start>(now() AT TIME ZONE 'Asia/Taipei') RETURNING appointment_id INTO result;
    IF NOT FOUND THEN RAISE EXCEPTION 'This visit cannot be rescheduled.'; END IF;
