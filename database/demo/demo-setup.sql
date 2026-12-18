@@ -7,7 +7,7 @@
 -- ways_vertices_pgr):
 --     psql -f demo-setup.sql
 -- It can run again: it first removes the demo data it made before.
--- Remove all demo data:    SELECT demo.remove();
+-- Remove all demo data (tables and graph):    SELECT demo.remove();
 --
 -- Rows it adds to the tables of the app, all removed again by demo.remove():
 --   appointment          ids from 900001 (status 'scheduled', type 'Clinic pickup')
@@ -130,10 +130,165 @@ CREATE TABLE IF NOT EXISTS demo.event (
 );
 
 -- =====================================================================
+-- 2b. Keep the AGE graph in step with the demo rows
+-- =====================================================================
+-- graph_add puts the demo appointments, sessions and car days into healthcare_graph with the
+-- same labels and properties as graph-population.sql. Every node and edge it adds is listed
+-- here, so graph_remove takes away exactly those and the graph is as before.
+CREATE TABLE IF NOT EXISTS demo.graph_node (label TEXT, id ag_catalog.graphid);
+CREATE TABLE IF NOT EXISTS demo.graph_edge (label TEXT, id ag_catalog.graphid);
+-- covers edges of borrowed cars, taken out of the graph during the demo
+CREATE TABLE IF NOT EXISTS demo.graph_removed_edge (start_id ag_catalog.graphid, end_id ag_catalog.graphid, properties TEXT);
+-- hours of car days that existed before, as they were in the graph
+CREATE TABLE IF NOT EXISTS demo.graph_old_hours (id ag_catalog.graphid, properties TEXT);
+
+CREATE OR REPLACE FUNCTION demo.graph_ready() RETURNS BOOLEAN AS $$
+    SELECT to_regclass('healthcare_graph."Appointment"') IS NOT NULL
+       AND to_regclass('healthcare_graph."Operating_Schedule"') IS NOT NULL
+       AND to_regclass('healthcare_graph.covers') IS NOT NULL
+$$ LANGUAGE sql STABLE;
+
+CREATE OR REPLACE FUNCTION demo.graph_remove() RETURNS VOID AS $$
+DECLARE l TEXT;
+BEGIN
+    IF NOT demo.graph_ready() THEN RETURN; END IF;
+    FOR l IN SELECT DISTINCT label FROM demo.graph_edge LOOP
+        EXECUTE format('DELETE FROM healthcare_graph.%I WHERE id IN (SELECT id FROM demo.graph_edge WHERE label = %L)', l, l);
+    END LOOP;
+    FOR l IN SELECT DISTINCT label FROM demo.graph_node LOOP
+        EXECUTE format('DELETE FROM healthcare_graph.%I WHERE id IN (SELECT id FROM demo.graph_node WHERE label = %L)', l, l);
+    END LOOP;
+    INSERT INTO healthcare_graph.covers (start_id, end_id, properties)
+    SELECT start_id, end_id, properties::ag_catalog.agtype FROM demo.graph_removed_edge;
+    UPDATE healthcare_graph."Operating_Schedule" o SET properties = h.properties::ag_catalog.agtype
+      FROM demo.graph_old_hours h WHERE o.id = h.id;
+    TRUNCATE demo.graph_node, demo.graph_edge, demo.graph_removed_edge, demo.graph_old_hours;
+END $$ LANGUAGE plpgsql SET search_path = ag_catalog, public, pg_temp;
+
+CREATE OR REPLACE FUNCTION demo.graph_add() RETURNS TEXT AS $$
+BEGIN
+    IF NOT demo.graph_ready() THEN RETURN 'graph not found, skipped'; END IF;
+    PERFORM demo.graph_remove();
+
+    -- small maps from table keys to node ids
+    CREATE TEMP TABLE g_patient ON COMMIT DROP AS
+        SELECT id, (properties::text::jsonb ->> 'patient_id')::int AS k FROM healthcare_graph."Patient";
+    CREATE TEMP TABLE g_doctor ON COMMIT DROP AS
+        SELECT id, (properties::text::jsonb ->> 'doctor_id')::int AS k FROM healthcare_graph."Doctor";
+    CREATE TEMP TABLE g_car ON COMMIT DROP AS
+        SELECT id, (properties::text::jsonb ->> 'patrol_car_id')::int AS k FROM healthcare_graph."Patrol_Car";
+    CREATE TEMP TABLE g_area ON COMMIT DROP AS
+        SELECT id, (properties::text::jsonb ->> 'area_id')::int AS k FROM healthcare_graph."Area";
+
+    -- Appointment nodes, then schedules, assigned_to, allocated_to
+    WITH n AS (
+        INSERT INTO healthcare_graph."Appointment" (properties)
+        SELECT jsonb_build_object('appointment_id', appointment_id, 'priority', priority,
+                                  'scheduled_start', scheduled_start::text, 'scheduled_end', scheduled_end::text,
+                                  'status', status)::text::ag_catalog.agtype
+        FROM public.appointment WHERE appointment_id >= 900001 ORDER BY appointment_id
+        RETURNING id)
+    INSERT INTO demo.graph_node SELECT 'Appointment', id FROM n;
+
+    CREATE TEMP TABLE g_appt ON COMMIT DROP AS
+        SELECT g.id, (g.properties::text::jsonb ->> 'appointment_id')::int AS k
+        FROM healthcare_graph."Appointment" g WHERE g.id IN (SELECT id FROM demo.graph_node WHERE label = 'Appointment');
+
+    WITH e AS (INSERT INTO healthcare_graph.schedules (start_id, end_id)
+               SELECT p.id, ga.id FROM public.appointment a JOIN g_appt ga ON ga.k = a.appointment_id
+               JOIN g_patient p ON p.k = a.patient_id RETURNING id)
+    INSERT INTO demo.graph_edge SELECT 'schedules', id FROM e;
+    WITH e AS (INSERT INTO healthcare_graph.assigned_to (start_id, end_id)
+               SELECT ga.id, d.id FROM public.appointment a JOIN g_appt ga ON ga.k = a.appointment_id
+               JOIN g_doctor d ON d.k = a.doctor_id RETURNING id)
+    INSERT INTO demo.graph_edge SELECT 'assigned_to', id FROM e;
+    WITH e AS (INSERT INTO healthcare_graph.allocated_to (start_id, end_id)
+               SELECT ga.id, c.id FROM public.appointment a JOIN g_appt ga ON ga.k = a.appointment_id
+               JOIN g_car c ON c.k = a.patrol_car_id RETURNING id)
+    INSERT INTO demo.graph_edge SELECT 'allocated_to', id FROM e;
+
+    -- Doctor_Availability nodes of the afternoon sessions, with Doctor -[has]->
+    CREATE TEMP TABLE g_session ON COMMIT DROP AS
+    WITH n AS (
+        INSERT INTO healthcare_graph."Doctor_Availability" (properties)
+        SELECT jsonb_build_object(
+                 'doctor_id', da.doctor_id, 'available_day', da.available_day::text,
+                 'start_hour', da.start_hour::text, 'end_hour', da.end_hour::text,
+                 'availability_type', da.availability_type,
+                 'starts_at', (da.available_day + da.start_hour)::text, 'ends_at', (da.available_day + da.end_hour)::text,
+                 'slots', (EXTRACT(EPOCH FROM da.end_hour - da.start_hour) / 1800)::int)::text::ag_catalog.agtype
+        FROM public.doctor_availability da JOIN demo.added_session s
+          ON s.doctor_id = da.doctor_id AND s.available_day = da.available_day AND s.start_hour = da.start_hour
+        RETURNING id, properties)
+    SELECT id, (properties::text::jsonb ->> 'doctor_id')::int AS k FROM n;
+    INSERT INTO demo.graph_node SELECT 'Doctor_Availability', id FROM g_session;
+    WITH e AS (INSERT INTO healthcare_graph.has (start_id, end_id)
+               SELECT d.id, s.id FROM g_session s JOIN g_doctor d ON d.k = s.k RETURNING id)
+    INSERT INTO demo.graph_edge SELECT 'has', id FROM e;
+
+    -- Operating_Schedule: new car days get a node and Patrol_Car -[has]->, days that existed get their new hours
+    CREATE TEMP TABLE g_day ON COMMIT DROP AS
+        SELECT id, (properties::text::jsonb ->> 'patrol_car_id')::int AS k,
+               (properties::text::jsonb ->> 'operation_day')::date AS d
+        FROM healthcare_graph."Operating_Schedule";
+    INSERT INTO demo.graph_old_hours
+    SELECT g.id, o.properties::text FROM g_day g JOIN demo.added_schedule a ON a.patrol_car_id = g.k AND a.operation_day = g.d
+    JOIN healthcare_graph."Operating_Schedule" o ON o.id = g.id WHERE a.old_hours IS NOT NULL;
+    UPDATE healthcare_graph."Operating_Schedule" o
+       SET properties = (o.properties::text::jsonb || jsonb_build_object('hours_available', s.hours_available))::text::ag_catalog.agtype
+      FROM demo.graph_old_hours h, g_day g, public.operating_schedule s
+     WHERE o.id = h.id AND g.id = h.id AND s.patrol_car_id = g.k AND s.operation_day = g.d;
+    WITH n AS (
+        INSERT INTO healthcare_graph."Operating_Schedule" (properties)
+        SELECT jsonb_build_object('patrol_car_id', s.patrol_car_id, 'operation_day', s.operation_day::text,
+                                  'hours_available', s.hours_available)::text::ag_catalog.agtype
+        FROM public.operating_schedule s JOIN demo.added_schedule a
+          ON a.patrol_car_id = s.patrol_car_id AND a.operation_day = s.operation_day
+        WHERE a.old_hours IS NULL
+        RETURNING id, properties)
+    INSERT INTO g_day SELECT id, (properties::text::jsonb ->> 'patrol_car_id')::int,
+                             (properties::text::jsonb ->> 'operation_day')::date FROM n;
+    INSERT INTO demo.graph_node
+    SELECT 'Operating_Schedule', g.id FROM g_day g JOIN demo.added_schedule a
+      ON a.patrol_car_id = g.k AND a.operation_day = g.d WHERE a.old_hours IS NULL;
+    WITH e AS (INSERT INTO healthcare_graph.has (start_id, end_id)
+               SELECT c.id, n.id FROM demo.graph_node n JOIN g_day g ON g.id = n.id JOIN g_car c ON c.k = g.k
+               WHERE n.label = 'Operating_Schedule' RETURNING id)
+    INSERT INTO demo.graph_edge SELECT 'has', id FROM e;
+
+    -- covers: take out the afternoon covers of borrowed cars, add the demo covers
+    WITH gone AS (
+        DELETE FROM healthcare_graph.covers e
+        USING demo.removed_cover r, g_day g, g_area ar
+        WHERE g.k = r.patrol_car_id AND g.d = r.operation_day AND ar.k = r.area_id
+          AND e.start_id = g.id AND e.end_id = ar.id
+          AND e.properties::text::jsonb ->> 'start_hour' = r.start_hour::text
+        RETURNING e.start_id, e.end_id, e.properties::text)
+    INSERT INTO demo.graph_removed_edge SELECT * FROM gone;
+    WITH e AS (INSERT INTO healthcare_graph.covers (start_id, end_id, properties)
+               SELECT g.id, ar.id, jsonb_build_object('start_hour', c.start_hour::text,
+                                                      'end_hour', c.end_hour::text)::text::ag_catalog.agtype
+               FROM demo.added_cover a
+               JOIN public.covers c ON c.patrol_car_id = a.patrol_car_id AND c.operation_day = a.operation_day
+                                   AND c.area_id = a.area_id
+               JOIN g_day g ON g.k = a.patrol_car_id AND g.d = a.operation_day
+               JOIN g_area ar ON ar.k = a.area_id
+               RETURNING id)
+    INSERT INTO demo.graph_edge SELECT 'covers', id FROM e;
+
+    DROP TABLE g_patient, g_doctor, g_car, g_area, g_appt, g_session, g_day;
+    RETURN format('graph: %s nodes and %s edges added, %s covers edges taken out',
+                  (SELECT count(*) FROM demo.graph_node), (SELECT count(*) FROM demo.graph_edge),
+                  (SELECT count(*) FROM demo.graph_removed_edge));
+END $$ LANGUAGE plpgsql SET search_path = ag_catalog, public, pg_temp;
+
+-- =====================================================================
 -- 3. Remove the demo data
 -- =====================================================================
 CREATE OR REPLACE FUNCTION demo.remove() RETURNS TEXT AS $$
 BEGIN
+    -- the graph first, while the lists of demo rows still exist
+    PERFORM demo.graph_remove();
     DELETE FROM public.route WHERE route_id >= 900001;
     DELETE FROM public.appointment WHERE appointment_id >= 900001;
     DELETE FROM public.traffic_condition WHERE condition_id >= 900001;
@@ -539,6 +694,8 @@ BEGIN
             ORDER BY s.arrive_at LIMIT 1)
     FROM (SELECT DISTINCT patrol_car_id FROM demo.trip_stop) c
     CROSS JOIN generate_series(t0, t1, INTERVAL '1 minute') m(t);
+
+    PERFORM demo.graph_add();
 
     RETURN format('demo built: %s cars, %s appointments, %s route legs, %s traffic conditions, %s events, %s positions',
                   (SELECT count(DISTINCT patrol_car_id) FROM demo.trip_stop),
