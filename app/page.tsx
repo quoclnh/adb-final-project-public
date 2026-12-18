@@ -12,13 +12,11 @@ import {
 import { Schedule, Week } from './Week'
 import { Profile } from './Profile'
 import Relations from './Relations'
-import { Model } from './Model'
 import { PatientMap } from './PatientMap'
 import { CareOperationsWorkspace } from './CareOperationsWorkspace'
 import { DoctorVisitHistory } from './DoctorVisitHistory'
 import { AppointmentRouteMap } from './AppointmentRouteMap'
 import { useEffect, useState } from 'react'
-import { managerDirectory } from './components/dashboard-data'
 import type {
   Visit,
   PatientOption,
@@ -233,7 +231,7 @@ export default function App() {
     }
   }
   const audit = (record: string, action: string) => {
-    const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Nora Chen' : role;
+    const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Jing-Li Chen' : role;
     const user_id = role === 'Patient' ? 'P' + pi : role === 'Doctor' && doctorId ? 'D' + doctorId : role === 'Manager' ? '389' : 'M1';
     const data = [{
       actor,
@@ -547,11 +545,10 @@ export default function App() {
   const [query, setQuery] = useState('')
   const patientName = (v: { patient?: string }) => v.patient || name
 
-  const managers = managerDirectory
   const ownVisits = role === 'Patient'
     ? databasePatientVisits?.patientId === pi ? databasePatientVisits.visits : []
     : databaseRoleVisits
-  const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Nora Chen' : role
+  const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Jing-Li Chen' : role
   const liveActor = role === 'Patient' ? pi : role === 'Doctor' ? (doctorId || 0) : role === 'Manager' ? 389 : 1
   const live = {
     ...useVisits(role, pi, doctorId, revision),
@@ -777,7 +774,7 @@ export default function App() {
       })}</nav>
       <div className="sideBottom">
         <div className="account"><span
-          className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Admin' ? 'Care admin' : 'Nora Chen'}</strong><small>{role} account</small></span>
+          className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Admin' ? 'Guan-Li Yuan' : 'Jing-Li Chen'}</strong><small>{role} account</small></span>
         </div>
       </div>
     </aside>
@@ -831,15 +828,6 @@ export default function App() {
             <h1>{page}</h1>
           </div>
         </div>
-        {page === 'People directory' && role === 'Admin' &&
-            <section className="panel form"><label>Search people<input value={query}
-                                                                       onChange={e => setQuery(e.target.value)}
-                                                                       placeholder="Name or role"/></label>{[['Patients', patients], ['Doctors', doctors], ['Managers', managers]].map(([group, list]) =>
-              <section key={String(group)}>
-                <h2>{group} ({list.length})</h2>{(list as string[]).filter(x => (group + ' ' + x).toLowerCase().includes(query.toLowerCase())).map(x =>
-                <div className="timelineRow" key={x}>
-                  <strong>{x}</strong><span>{group === 'Manageristrators' ? 'Clinic manageristration' : ownVisits.filter(v => group === 'Doctors' ? v.doctor === x : patientName(v) === x).length + ' appointment(s)'}</span>
-                </div>)}</section>)}</section>}
         {loadError&&<p role="alert">{loadError}</p>}
         {role!=='Patient'&&!(role==='Manager'&&page==='Appointments')&&['Appointments','Pickup dispatch','Clinical workspace'].includes(page)&&<VisitBoard key={role+actor} {...live} visits={ownVisits as unknown as BoardVisit[]} page={page}/>}
         {role==='Manager'&&page==='People directory'&&<Fleet cars={fleet.rows}/>}
@@ -1146,11 +1134,6 @@ export default function App() {
         </select></label><Week
             key={carOwner} owner={carOwner} schedule={weekly} onSave={v => setWeek(carOwner, v)}/></section>}
         {page==='Access log'&&<AuditTrail role={role}/>}
-        {['Clinical workspace','Operations'].includes(page) &&
-            <Relations recordsOnly={page === 'Medical records'} key={role + doctor + pi} role={role} name={activePatient}
-                       patientId={String(pi)} onAudit={audit}
-                       doctorId={doctorId ? String(doctorId) : ''}/>}
-        {page === 'Database' && role === 'Admin' && <Model/>}
         {page === 'My profile' && role === 'Patient' &&
             <Profile key={pi} patientId={String(pi)} onSave={(n, a) => {
               if (pi === 1) {
