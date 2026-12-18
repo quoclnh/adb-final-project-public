@@ -1,34 +1,43 @@
 'use client'
-import { ConsentButtons, AuditTrail, VisitBoard, History, Fleet, useFleet, useVisits, label, type Visit } from './VisitBoard'
+import {
+  AuditTrail,
+  ConsentButtons,
+  Fleet,
+  History,
+  label,
+  useFleet,
+  useVisits,
+  type Visit,
+  VisitBoard
+} from './VisitBoard'
 import { Availability } from './Availability'
-import { Week, Schedule } from './Week'
+import { Schedule, Week } from './Week'
 import { CareLists } from './CareLists'
 import { Profile } from './Profile'
-import caseEvents from './caseEvents.json'
 import Relations from './Relations'
 import { Model } from './Model'
 import { PatientMap } from './PatientMap'
-import { useState, useEffect } from 'react'
+import { WorkflowWorkspace } from './WorkflowWorkspace'
+import { useEffect, useState } from 'react'
 import {
   Activity,
   CalendarDays,
   CalendarPlus,
-  Video,
   CarFront,
+  Check,
   ChevronRight,
-  Plus,
-  FileText,
+  ClipboardList,
+  FolderOpen,
+  HeartPulse,
   LayoutDashboard,
   MapPinned,
-  UserRound,
-  Check,
   Menu,
-  X,
-  ClipboardList,
-  HeartPulse,
-  FolderOpen,
-  ShieldCheck,
+  Plus,
   Route,
+  ShieldCheck,
+  UserRound,
+  Video,
+  X,
 } from 'lucide-react'
 
 type Visit = { patientId?:number; doctorId?:number;
@@ -80,7 +89,6 @@ type Note = {
 }
 const localDay = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 const fmt = (s: string, opt: Intl.DateTimeFormatOptions) => new Date(s + 'T12:00:00').toLocaleDateString('en-US', opt)
-const clinic = 'Hsinchu Community Clinic';
 
 function Town() {
   return <div className="town" aria-hidden="true">
@@ -103,9 +111,18 @@ function Town() {
 }
 
 export default function App() {
-  const [role, R] = useState('Patient'), [page, P] = useState('Overview'), [modal, M] = useState(''), [mobile, S] = useState(false), [notes, N] = useState<Note[]>([]), [ready, Q] = useState(false), [name, A] = useState('Maya Lin'), [addr, B] = useState('18 Guangfu Road, Hsinchu'), [mode, T] = useState('Clinic pickup'), [edit, E] = useState(0), [err, F] = useState(''), [sel, K] = useState<Note | null>(null), [filter, U] = useState('All'), [toast, Z] = useState(''), [confirm, C] = useState(0)
+  const [role, R] = useState('Patient');
+  const [page, P] = useState('Request appointment');
+  const [modal, M] = useState('');
+  const [mobile, S] = useState(false);
+  const [ready, Q] = useState(false);
+  const [name, A] = useState('');
+  const [mode, T] = useState('');
+  const [edit, E] = useState(0);
+  const [filter, U] = useState('All');
+  const [toast, Z] = useState('');
+  const [confirm, C] = useState(0)
   const [today, setToday] = useState(''), [currentTime, setCurrentTime] = useState('')
-  const [restrict, setRestrict] = useState(false)
   const [revision, reloadCalendar] = useState(0)
   const [patientRecords, setPatientRecords] = useState<PatientOption[]>([]), [patientLoadError, setPatientLoadError] = useState(false)
   const [databasePatientVisits, setDatabasePatientVisits] = useState<{
@@ -577,7 +594,7 @@ export default function App() {
   const [period, setPeriod] = useState('All periods'), [query, setQuery] = useState('')
   const patientName = (v: { patient?: string }) => v.patient || name
 
-  const admins = ['Nora Chen', 'Clinic coordinator']
+  const managers = ['Nora Chen', 'Clinic coordinator']
   const ownVisits = role === 'Patient'
     ? databasePatientVisits?.patientId === pi ? databasePatientVisits.visits : []
     : databaseRoleVisits
@@ -742,13 +759,15 @@ export default function App() {
     }, book = (m = 'Clinic pickup', v?: Visit) => {
       T(m);
       E(v?.id || 0);
-      F('');
       M('book')
     },
     next = ownVisits.filter(v => v.status!=='completed' && today && currentTime && v.day + 'T' + v.time >= today + 'T' + currentTime).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)),
     first = next[0]
-  const menus = role === 'Manager' ? ['Overview', 'Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log', 'Care directory'] : role === 'Patient' ? ['Overview', 'Appointments', 'Medical records', 'My profile', 'Patient map', 'My health', 'Care details'] : role === 'Doctor' ? ['Overview', 'Appointments', 'Medical records', 'Clinical workspace', 'Weekly availability'] : ['Overview', 'Appointments', 'Pickup dispatch', 'Operations', 'Car schedule', 'Access log'];
-  if(role!=='Doctor')menus.push('Weekly availability')
+  const menus =
+    role === 'Manager' ? ['Overview', 'Appointments', 'Pickup dispatch', 'Resource availability', 'Traffic and route disruption'] :
+    role === 'Patient' ? ['Request appointment', 'My appointments', 'Medical records', 'My profile', 'Patient map', 'My health', 'Care details'] :
+    role === 'Doctor' ? ['My appointments', 'Consultation', 'Appointments', 'Medical records', 'Clinical workspace', 'Weekly availability']
+        : ['Overview', 'Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log', 'Care directory']
   const icons = [LayoutDashboard, CalendarDays, role === 'Admin' ? Route : FolderOpen, UserRound, Route, ClipboardList, ShieldCheck, FolderOpen]
   const editing = ownVisits.find(v=>v.id===edit)
   const managerTimeline = <section className="panel managerTime">
@@ -806,9 +825,9 @@ export default function App() {
           <select aria-label="Demo workspace role"
                   value={role}
                   onChange={e => {
-                    R(e.target.value);
+                    const selectedRole = e.target.value
+                    R(selectedRole);
                     M('');
-                    K(null);
                     setPeriod('All periods');
                     setQuery('');
                     go('Overview')
@@ -818,7 +837,6 @@ export default function App() {
                     onChange={e => {
                       PI(Number(e.target.value));
                       M('');
-                      K(null)
                     }}>
               {patientRecords.map(patient => <option value={patient.patient_id} key={patient.patient_id}>
                 {patient.patient_id} - {patient.full_name}
@@ -832,7 +850,6 @@ export default function App() {
               chooseDoctor(selected?.full_name || '')
               setAppointmentPage(1)
               M('');
-              K(null)
             }}>{doctorRecords.map(row => <option key={row.doctor_id}
                                                  value={row.doctor_id}>{row.full_name}</option>)}</select>}
         </div>
@@ -847,7 +864,7 @@ export default function App() {
         {page === 'People directory' && role === 'Admin' &&
             <section className="panel form"><label>Search people<input value={query}
                                                                        onChange={e => setQuery(e.target.value)}
-                                                                       placeholder="Name or role"/></label>{[['Patients', patients], ['Doctors', doctors], ['Manageristrators', managers]].map(([group, list]) =>
+                                                                       placeholder="Name or role"/></label>{[['Patients', patients], ['Doctors', doctors], ['Managers', managers]].map(([group, list]) =>
               <section key={String(group)}>
                 <h2>{group} ({list.length})</h2>{(list as string[]).filter(x => (group + ' ' + x).toLowerCase().includes(query.toLowerCase())).map(x =>
                 <div className="timelineRow" key={x}>
@@ -893,7 +910,7 @@ export default function App() {
                   {role === 'Manager' ? next.filter(v => v.car).slice(0, 2).map(v => visitCard(v)) : recordList}</section>
             </div>
         </>}
-        {role === 'Manager' && page === 'Appointments' && <section className="panel managerTime managerUnassignedPanel">
+        {role === 'Admin' && page === 'Appointments' && <section className="panel managerTime managerUnassignedPanel">
           <div className="panelTitle">
             <h2>Appointments awaiting assignment ({unassignedTotal})</h2>
           </div>
@@ -1147,11 +1164,19 @@ export default function App() {
             <Profile key={pi} patientId={String(pi)} onSave={(n, a) => {
               if (pi === 1) {
                 A(n);
-                B(a);
               }
               Z('Profile saved')
             }}/>}
         {page === 'Patient map' && role === 'Patient' && <PatientMap key={pi} patientId={String(pi)}/>}
+        <WorkflowWorkspace
+          key={`${role}-${actor}`}
+          role={role as 'Patient' | 'Doctor' | 'Manager'}
+          page={page}
+          actor={actor}
+          revision={revision}
+          refresh={() => reloadCalendar(value => value + 1)}
+          notify={Z}
+        />
         <footer><ShieldCheck size={14}/> Database-backed care workspace <i/> PostgreSQL</footer>
       </div>
     </main>
@@ -1162,16 +1187,12 @@ export default function App() {
           {modal==='book'?<Availability role={role} doctors={doctorRecords} patients={patientRecords} mode={mode} doctorId={editing?.doctorId??doctorId} patientId={editing?.patientId??pi} initial={editing?.day} symptoms={editing?.symptoms} duration={editing&&new Date(editing.ended.replace(' ','T')).getTime()-new Date(editing.day+'T'+editing.time).getTime()===3600000?60:30} edit={edit} done={()=>{reloadCalendar(x=>x+1);M('');go('Appointments');Z(edit?'Appointment updated':'Appointment confirmed')}}/> : modal==='cancel'?<><h2>Cancel this visit?</h2><p>The reserved time will become available
             again.</p>
             <button className="primary" onClick={async () => {
-              try {
-                const response=await fetch('/api/pickup?role='+role+'&id='+actor,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancel',visit:confirm})})
-                const result = await response.json().catch(() => null)
-                if (!response.ok) throw new Error(result?.error || 'Unable to cancel appointment')
-                reloadCalendar(x => x + 1)
-                M('');
-                Z('Appointment cancelled')
-              } catch (error) {
-                F(error instanceof Error ? error.message : 'Unable to cancel appointment')
-              }
+              const response=await fetch('/api/pickup?role='+role+'&id='+actor,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancel',visit:confirm})})
+              const result = await response.json().catch(() => null)
+              if (!response.ok) throw new Error(result?.error || 'Unable to cancel appointment')
+              reloadCalendar(x => x + 1)
+              M('');
+              Z('Appointment cancelled')
             }}>Cancel appointment
             </button>
           </> : modal === 'detail' ? <><h2>Appointment details</h2>{ownVisits.filter(v => v.id === edit).map(v => <div
