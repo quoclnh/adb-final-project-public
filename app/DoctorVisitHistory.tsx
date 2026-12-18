@@ -45,6 +45,8 @@ export function DoctorVisitHistory({
   const [history, setHistory] = useState<HistoryState>({ visits: [], error: '' })
   const [loaded, setLoaded] = useState(false)
   const [expandedVisitId, setExpandedVisitId] = useState<number | null>(null)
+  const [loggingVisitId, setLoggingVisitId] = useState<number | null>(null)
+  const [accessLogError, setAccessLogError] = useState<{visitId: number; message: string} | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -66,6 +68,41 @@ export function DoctorVisitHistory({
 
     return () => controller.abort()
   }, [doctorId])
+
+  const toggleVisitDetails = async (visit: CompletedVisit) => {
+    if (expandedVisitId === visit.appointment_id) {
+      setExpandedVisitId(null)
+      setAccessLogError(null)
+      return
+    }
+
+    setAccessLogError(null)
+    if (visit.medical_record_id === null) {
+      setExpandedVisitId(visit.appointment_id)
+      return
+    }
+
+    setLoggingVisitId(visit.appointment_id)
+    try {
+      const response = await fetch(`/api/medical-records/${visit.medical_record_id}/access-log`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({accessType: 'viewed', doctorId}),
+      })
+      const result = await response.json()
+      if (!response.ok) {
+        throw new Error(result.error || 'Unable to record medical record access.')
+      }
+      setExpandedVisitId(visit.appointment_id)
+    } catch (error) {
+      setAccessLogError({
+        visitId: visit.appointment_id,
+        message: error instanceof Error ? error.message : 'Unable to record medical record access.',
+      })
+    } finally {
+      setLoggingVisitId(null)
+    }
+  }
 
   return <section className="panel">
     <div className="panelTitle">
@@ -92,10 +129,12 @@ export function DoctorVisitHistory({
           type="button"
           aria-expanded={expandedVisitId === visit.appointment_id}
           aria-controls={`visit-details-${visit.appointment_id}`}
-          onClick={() => setExpandedVisitId(current =>
-            current === visit.appointment_id ? null : visit.appointment_id,
-          )}
-        >{expandedVisitId === visit.appointment_id ? 'Hide details' : 'View details'}</button>
+          disabled={loggingVisitId !== null}
+          onClick={() => void toggleVisitDetails(visit)}
+        >{loggingVisitId === visit.appointment_id
+          ? 'Recording access…'
+          : expandedVisitId === visit.appointment_id ? 'Hide details' : 'View details'}</button>
+        {accessLogError?.visitId === visit.appointment_id && <p role="alert">{accessLogError.message}</p>}
         {expandedVisitId === visit.appointment_id && <div className="doctorVisitDetails" id={`visit-details-${visit.appointment_id}`}>
           {visit.is_diagnosis_secret
             ? <p role="status">This medical record is confidential. Please meet with the doctor directly to discuss it.</p>
