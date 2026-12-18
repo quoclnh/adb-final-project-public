@@ -142,7 +142,8 @@ END $body$;
 CREATE OR REPLACE FUNCTION cw_log_list()
 RETURNS TABLE(record_id int,actor text,action text,viewed_at text)
 LANGUAGE sql STABLE AS $body$
- SELECT l.medical_record_id,u.username::text,l.access_type::text,to_char(l.accessed_at,'YYYY-MM-DD HH24:MI:SS')
+ SELECT l.medical_record_id,u.username::text,l.access_type::text,
+        to_char(l.accessed_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Taipei','YYYY-MM-DD HH24:MI:SS')
  FROM access_log l JOIN app_user u USING(user_id) ORDER BY l.accessed_at DESC LIMIT 300
 $body$;
 
