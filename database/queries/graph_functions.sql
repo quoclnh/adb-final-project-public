@@ -1,4 +1,4 @@
--- graph-functions.sql
+-- graph_functions.sql
 -- Run after graph-setup.sql and graph-population.sql.
 LOAD 'age';
 SET search_path = ag_catalog, "$user", public;

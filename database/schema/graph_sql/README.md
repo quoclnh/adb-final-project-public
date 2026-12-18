@@ -8,7 +8,7 @@ PostgreSQL relational tables are the **source of truth**. Apache AGE maintains a
 
 - `graph-setup.sql` — creates the `healthcare_graph` and its vertex/edge labels. Run once during initial setup.
 - `graph-population.sql` — performs a full refresh from the current relational tables. It **deletes existing graph edges and nodes and rebuilds them**. Run after inserting or updating relational data whenever the graph needs refreshing.
-- `graph-functions.sql` — creates three SQL functions that wrap the AGE Cypher queries. Run once during setup, or again after modifying the function definitions. Application code can call these functions through Kysely without embedding Cypher queries.
+- `../../queries/graph_functions.sql` — creates three SQL functions that wrap the AGE Cypher queries. Run once during setup, or again after modifying the function definitions. Application code can call these functions through Kysely without embedding Cypher queries.
 - `graph-queries.sql` — contains example and diagnostic graph queries. Run after the graph has been populated.
 
 ## Prerequisites
@@ -27,7 +27,7 @@ From `psql`, connected to `healthcare_db`:
 ```sql
 \i graph-setup.sql
 \i graph-population.sql
-\i graph-functions.sql
+\i graph_functions.sql
 ```
 
 Or execute each file using your PostgreSQL GUI's SQL editor.
@@ -40,7 +40,7 @@ The scripts contain the necessary AGE loading and search-path configuration. The
 |---|---|
 | First graph initialization | `graph-setup.sql` |
 | After changing relational data and needing the graph refreshed | `graph-population.sql` |
-| Creating or updating graph query functions | `graph-functions.sql` |
+| Creating or updating graph query functions | `../../queries/graph_functions.sql` |
 | Testing or demonstrating graph queries | `graph-queries.sql` |
 
 For the current course-project implementation, graph synchronization is **manual**. After relevant relational data changes, rerun `graph-population.sql` to refresh the graph. No scheduler or automatic synchronization is currently implemented.
@@ -69,7 +69,7 @@ The graph intentionally stores minimal properties. It does not copy patient pers
 
 ## Graph query functions
 
-`graph-functions.sql` defines three functions for the main graph-based features.
+`../../queries/graph_functions.sql` defines three functions for the main graph-based features.
 
 | Function | Purpose |
 |---|---|
@@ -114,7 +114,7 @@ In particular, `find_doctor_car_combinations` returns relationship-based combina
 
 Because this is a full refresh, do not run it concurrently with graph queries or application operations that depend on the graph. It is intended for the project's development and demonstration workflow.
 
-If you change the graph model or add labels/relationships, update `graph-setup.sql`, `graph-population.sql`, and any affected functions in `graph-functions.sql` together.
+If you change the graph model or add labels/relationships, update `graph-setup.sql`, `graph-population.sql`, and any affected functions in `../../queries/graph_functions.sql` together.
 
 ## Compatibility note
 
