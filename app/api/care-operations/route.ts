@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { sql } from 'kysely'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { removeEvidence, storeEvidence } from '@/lib/evidence-storage'
+import { EvidenceStorageError, removeEvidence, storeEvidence } from '@/lib/evidence-storage'
 import {
   MAX_EVIDENCE_FILE_SIZE_MB,
   MAX_EVIDENCE_FILE_SIZE_BYTES,
@@ -28,6 +28,7 @@ type PreparedEvidence = {
   evidenceType: 'image' | 'video'
   filename: string
   bytes: Buffer
+  contentType: string
   fileHash: string
 }
 
@@ -79,6 +80,7 @@ async function prepareEvidence(files: File[]): Promise<PreparedEvidence[]> {
       evidenceType: format.evidenceType,
       filename: `${randomUUID()}.${format.extension}`,
       bytes,
+      contentType: file.type,
       fileHash: createHash('sha256').update(bytes).digest('hex'),
     })
   }
@@ -107,6 +109,16 @@ function databaseError(error: unknown) {
     column?: string
     constraint?: string
   }
+  if (error instanceof EvidenceStorageError) {
+    console.error('Careway evidence object storage is unavailable', {
+      code: error.code,
+      message: error.message,
+    })
+    return NextResponse.json(
+      { error: 'Evidence could not be saved to OCI Object Storage. Check the OCI namespace, bucket, credentials, and permissions.' },
+      { status: 503 },
+    )
+  }
   if (error instanceof TypeError || err.code?.startsWith('22')) {
     return NextResponse.json({ error: err.message || 'Check the submitted values.' }, { status: 400 })
   }
@@ -114,16 +126,6 @@ function databaseError(error: unknown) {
     return NextResponse.json(
       { error: err.code === 'P0001' ? err.message : 'This change conflicts with existing data. Refresh and retry.' },
       { status: 409 },
-    )
-  }
-  if (['EROFS', 'EACCES', 'EPERM', 'ENOSPC'].includes(err.code || '')) {
-    console.error('Careway evidence storage is unavailable', {
-      code: err.code,
-      message: err.message,
-    })
-    return NextResponse.json(
-      { error: 'Evidence cannot be saved on this deployment because its file storage is not writable. Configure persistent storage for uploads.' },
-      { status: 503 },
     )
   }
   if (['42883', '42P01', '42703'].includes(err.code || '')) {
@@ -449,7 +451,7 @@ export async function POST(request: NextRequest) {
       const storedEvidence: string[] = []
       try {
         for (const evidence of preparedEvidence) {
-          await storeEvidence(evidence.filename, evidence.bytes)
+          await storeEvidence(evidence.filename, evidence.bytes, evidence.contentType)
           storedEvidence.push(evidence.filename)
         }
 

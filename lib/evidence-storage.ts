@@ -1,45 +1,96 @@
-import { getStore } from '@netlify/blobs'
-import { readFile, rm, writeFile, mkdir } from 'node:fs/promises'
-import path from 'node:path'
+import { objectStorageClient } from '@/lib/oci'
 
-const STORE_NAME = 'careway-medical-evidence'
+const STORAGE_ERROR_CODE = 'EVIDENCE_STORAGE_UNAVAILABLE'
+const OBJECT_PREFIX = 'evidence/'
 
-export function isNetlifyRuntime() {
-  return Boolean(process.env.SITE_ID)
-    || process.env.NETLIFY === 'true'
-    || Boolean(process.env.CONTEXT)
+type ObjectStorageError = Error & {
+  statusCode?: number
+  code?: string
 }
 
-export async function storeEvidence(filename: string, bytes: Buffer) {
-  if (isNetlifyRuntime()) {
-    await getStore(STORE_NAME).set(filename, new Blob([new Uint8Array(bytes)]))
-    return
-  }
+export class EvidenceStorageError extends Error {
+  readonly code = STORAGE_ERROR_CODE
 
-  const directory = path.join(process.cwd(), 'public', 'uploads')
-  await mkdir(directory, { recursive: true })
-  await writeFile(path.join(directory, filename), bytes, { flag: 'wx' })
+  constructor(operation: string, cause: unknown) {
+    const message = cause instanceof Error ? cause.message : 'Unknown OCI error'
+    super(`OCI evidence ${operation} failed: ${message}`)
+    this.name = 'EvidenceStorageError'
+  }
+}
+
+function storageConfig() {
+  const namespaceName = process.env.OCI_NAMESPACE
+  const bucketName = process.env.OCI_BUCKET_NAME
+  if (!namespaceName || !bucketName) {
+    throw new EvidenceStorageError(
+      'configuration',
+      new Error('OCI_NAMESPACE and OCI_BUCKET_NAME must be set'),
+    )
+  }
+  return { namespaceName, bucketName }
+}
+
+function isNotFound(error: unknown) {
+  const storageError = error as ObjectStorageError
+  return storageError.statusCode === 404 || storageError.code === 'ObjectNotFound'
+}
+
+function objectName(filename: string) {
+  return `${OBJECT_PREFIX}${filename}`
+}
+
+export async function storeEvidence(filename: string, bytes: Buffer, contentType: string) {
+  try {
+    await objectStorageClient.putObject({
+      ...storageConfig(),
+      objectName: objectName(filename),
+      putObjectBody: bytes,
+      contentLength: bytes.length,
+      contentType,
+    })
+  } catch (error) {
+    if (error instanceof EvidenceStorageError) throw error
+    throw new EvidenceStorageError('upload', error)
+  }
 }
 
 export async function removeEvidence(filename: string) {
-  if (isNetlifyRuntime()) {
-    await getStore(STORE_NAME).delete(filename)
-    return
+  try {
+    await objectStorageClient.deleteObject({
+      ...storageConfig(),
+      objectName: objectName(filename),
+    })
+  } catch (error) {
+    if (isNotFound(error)) return
+    if (error instanceof EvidenceStorageError) throw error
+    throw new EvidenceStorageError('delete', error)
   }
-
-  await rm(path.join(process.cwd(), 'public', 'uploads', filename), { force: true })
 }
 
 export async function readEvidence(filename: string): Promise<Blob | null> {
-  if (isNetlifyRuntime()) {
-    return getStore(STORE_NAME).get(filename, { type: 'blob' })
+  let response
+  try {
+    response = await objectStorageClient.getObject({
+      ...storageConfig(),
+      objectName: objectName(filename),
+    })
+  } catch (error) {
+    if (isNotFound(error)) return null
+    if (error instanceof EvidenceStorageError) throw error
+    throw new EvidenceStorageError('read', error)
   }
 
+  if (!response.value) return null
   try {
-    const bytes = await readFile(path.join(process.cwd(), 'public', 'uploads', filename))
-    return new Blob([new Uint8Array(bytes)])
+    const chunks: Buffer[] = []
+    for await (const chunk of response.value) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+    }
+    const bytes = Buffer.concat(chunks)
+    const blobBytes = new Uint8Array(bytes.length)
+    blobBytes.set(bytes)
+    return new Blob([blobBytes])
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw error
+    throw new EvidenceStorageError('read', error)
   }
 }

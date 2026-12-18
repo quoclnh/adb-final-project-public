@@ -9,7 +9,6 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@netlify/blobs": "^11.1.14",
     "kysely": "^0.29.9",
     "leaflet": "^1.9.4",
     "lucide-react": "latest",
