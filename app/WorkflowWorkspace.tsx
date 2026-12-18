@@ -123,6 +123,12 @@ function dayKey(value: Date) {
 
 export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify }: Props) {
   const [appointments, setAppointments] = useState<Appointment[]>([])
+  const [consultationPage, setConsultationPage] = useState(1)
+  const [consultationTotal, setConsultationTotal] = useState(0)
+  const [consultationTotalPages, setConsultationTotalPages] = useState(1)
+  const [appointmentSearch, setAppointmentSearch] = useState('')
+  const [includePastAppointments, setIncludePastAppointments] = useState(false)
+  const [includeCompletedAppointments, setIncludeCompletedAppointments] = useState(false)
   const [details, setDetails] = useState<Details>(emptyDetails)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const selectedIdRef = useRef<number | null>(selectedId)
@@ -152,8 +158,21 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   const roleUrl = useMemo(() => {
     const query = new URLSearchParams({ role })
     if (role !== 'Manager') query.set('actor', String(actor))
+    if (role === 'Doctor' && page === 'Consultation') {
+      query.set('page', String(consultationPage))
+      if (appointmentSearch.trim()) query.set('appointmentId', appointmentSearch.trim())
+      if (includePastAppointments) query.set('includePast', '1')
+      if (includeCompletedAppointments) query.set('includeCompleted', '1')
+    }
     return `/api/workflow?${query.toString()}`
-  }, [role, actor])
+  }, [role, actor, page, consultationPage, appointmentSearch, includePastAppointments, includeCompletedAppointments])
+  const consultationPageNumbers = Array.from(new Set([
+    1, 2, 3,
+    consultationPage - 1,
+    consultationPage,
+    consultationPage + 1,
+    consultationTotalPages,
+  ])).filter(pageNumber => pageNumber >= 1 && pageNumber <= consultationTotalPages).sort((a, b) => a - b)
 
   useEffect(() => {
     setRequestDate(dayKey(new Date()))
@@ -167,18 +186,28 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
     try {
       const data = await requestJson(roleUrl, signal ? { signal } : undefined)
       setError('')
-      setAppointments(data.appointments || [])
+      const loadedAppointments: Appointment[] = data.appointments || []
+      if (role === 'Doctor' && page === 'Consultation') {
+        const totalPages = data.totalPages || 1
+        setConsultationTotal(data.total || 0)
+        setConsultationTotalPages(totalPages)
+        if (consultationPage > totalPages) {
+          setConsultationPage(totalPages)
+          return
+        }
+      }
+      setAppointments(loadedAppointments)
       if (role === 'Manager') {
         const currentId = selectedIdRef.current
-        const nextId = currentId && data.appointments.some((item: Appointment) => item.appointment_id === currentId)
+        const nextId = currentId && loadedAppointments.some((item: Appointment) => item.appointment_id === currentId)
           ? currentId
-          : data.appointments[0]?.appointment_id || null
+          : loadedAppointments[0]?.appointment_id || null
         setSelectedId(nextId)
       } else if (role === 'Doctor') {
-        const current = data.appointments.find((appointment: Appointment) =>
+        const current = loadedAppointments.find((appointment: Appointment) =>
           appointment.appointment_id === selectedIdRef.current && appointment.status === 'scheduled',
         )
-        const selected = current || data.appointments.find((appointment: Appointment) => appointment.status === 'scheduled')
+        const selected = current || loadedAppointments.find((appointment: Appointment) => appointment.status === 'scheduled')
         setSelectedId(selected?.appointment_id || null)
         if (selected) {
           setSymptoms(selected.symptoms || selected.request_symptoms || '')
@@ -192,7 +221,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
     } finally {
       if (!signal?.aborted) setLoading(false)
     }
-  }, [roleUrl, role])
+  }, [roleUrl, role, page, consultationPage])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -425,21 +454,102 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   if (role === 'Doctor') {
     return <div className="workflowStack">
       <section className="panel">
-        <div className="panelTitle"><h2>Assigned appointments</h2><button onClick={() => void load()}>Refresh</button></div>
+        <div className="panelTitle">
+          <h2>Assigned appointments{page === 'Consultation' ? ` (${consultationTotal})` : ''}</h2>
+          {page === 'Consultation' && <div className="consultationFilters">
+            <label>
+              <input
+                type="checkbox"
+                checked={includePastAppointments}
+                onChange={event => {
+                  setIncludePastAppointments(event.target.checked)
+                  setConsultationPage(1)
+                  setLoading(true)
+                }}
+              />
+              Include past appointments
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={includeCompletedAppointments}
+                onChange={event => {
+                  setIncludeCompletedAppointments(event.target.checked)
+                  setConsultationPage(1)
+                  setLoading(true)
+                }}
+              />
+              Include completed
+            </label>
+          </div>}
+          {page === 'Consultation' && <input
+            className="workflowAppointmentSearch"
+            type="search"
+            aria-label="Search by appointment ID"
+            placeholder="Search appointment ID"
+            value={appointmentSearch}
+            onChange={event => {
+              setAppointmentSearch(event.target.value)
+              setConsultationPage(1)
+              setLoading(true)
+            }}
+          />}
+          <button onClick={() => void load()}>Refresh</button>
+        </div>
         {loading && <p role="status">Loading assigned appointments…</p>}
-        {!loading && !appointments.length && <p>No appointments are assigned to this doctor.</p>}
+        {!loading && !appointments.length && <p>{page === 'Consultation'
+          ? 'No upcoming appointments are assigned to this doctor.'
+          : 'No appointments are assigned to this doctor.'}</p>}
         {appointments.map(appointment => <button
           className={`workflowAppointment workflowSelect ${selectedId === appointment.appointment_id ? 'selected' : ''}`}
           key={appointment.appointment_id}
           onClick={() => {
             setSelectedId(appointment.appointment_id)
-            setSymptoms(appointment.symptoms || '')
+            setSymptoms(appointment.symptoms || appointment.request_symptoms || '')
             setConsultationTime(slotStart(appointment).replace(' ', 'T').slice(0, 16))
           }}>
-          <strong>#{appointment.appointment_id} · {appointment.patient_name}</strong>
-          <span>{formattedSlot(slotStart(appointment), slotEnd(appointment))} · {appointment.status}</span>
-          <span>{appointment.clinic_address || 'Clinic not set'} · {appointment.symptoms || 'No symptoms provided'}</span>
+          <strong>
+            #{appointment.appointment_id}
+            {appointment.patient_name && <> · {appointment.patient_name}</>}
+          </strong>
+          {(slotStart(appointment) || appointment.status) && <span>
+            {slotStart(appointment) && formattedSlot(slotStart(appointment), slotEnd(appointment))}
+            {slotStart(appointment) && appointment.status && ' · '}
+            {appointment.status}
+          </span>}
+          {(appointment.clinic_address || appointment.symptoms || appointment.request_symptoms) && <span>
+            {[appointment.clinic_address, appointment.symptoms || appointment.request_symptoms]
+              .filter((value): value is string => Boolean(value))
+              .join(' · ')}
+          </span>}
         </button>)}
+        {page === 'Consultation' && <div className="appointmentPagination" aria-label="Assigned appointment pagination">
+          <span>{consultationTotal} appointments · 20 per page</span>
+          <button
+            type="button"
+            disabled={consultationPage <= 1 || loading}
+            onClick={() => setConsultationPage(current => current - 1)}
+          >Previous</button>
+          {consultationPageNumbers.map((pageNumber, index) => {
+            const previousPage = consultationPageNumbers[index - 1]
+            return <span className="pageNumberGroup" key={pageNumber}>
+              {previousPage && pageNumber - previousPage > 1 && <span aria-hidden="true">…</span>}
+              <button
+                type="button"
+                aria-label={`Go to appointment page ${pageNumber}`}
+                aria-current={pageNumber === consultationPage ? 'page' : undefined}
+                className={pageNumber === consultationPage ? 'currentPage' : ''}
+                disabled={loading}
+                onClick={() => setConsultationPage(pageNumber)}
+              >{pageNumber}</button>
+            </span>
+          })}
+          <button
+            type="button"
+            disabled={consultationPage >= consultationTotalPages || loading}
+            onClick={() => setConsultationPage(current => current + 1)}
+          >Next</button>
+        </div>}
       </section>
       {page === 'Consultation' && selected && selected.status === 'scheduled' && <form className="panel form workflowForm" onSubmit={async event => {
         event.preventDefault()
