@@ -10,6 +10,7 @@ type RoutineParameter = {
 
 type Routine = {
   id: string
+  schema_name: string
   name: string
   signature: string
   volatility: 'i' | 's' | 'v'
@@ -18,8 +19,13 @@ type Routine = {
 }
 
 const routineQuery = `
+  WITH user_functions AS (
+    SELECT schema_name, function_name, arguments
+    FROM public.get_user_functions()
+  )
   SELECT
     p.oid::text AS id,
+    n.nspname AS schema_name,
     p.proname AS name,
     pg_catalog.pg_get_function_identity_arguments(p.oid) AS signature,
     p.provolatile AS volatility,
@@ -28,6 +34,10 @@ const routineQuery = `
   FROM pg_catalog.pg_proc p
   JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
   JOIN pg_catalog.pg_type t ON t.oid = p.prorettype
+  JOIN user_functions f
+    ON f.schema_name = n.nspname
+    AND f.function_name = p.proname
+    AND f.arguments = pg_catalog.pg_get_function_arguments(p.oid)
   LEFT JOIN LATERAL (
     SELECT COALESCE(
       json_agg(
@@ -57,8 +67,7 @@ const routineQuery = `
       WHERE all_args.mode IN ('i', 'b', 'v')
     ) input_args
   ) args ON TRUE
-  WHERE n.nspname = 'public'
-    AND p.prokind = 'f'
+  WHERE p.prokind = 'f'
     AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)
   ORDER BY p.proname, signature
 `
@@ -162,7 +171,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Provide values for all required function parameters' }, { status: 400 })
     }
 
-    const quotedName = `"public"."${routine.name.replace(/"/g, '""')}"`
+    const quotedName = `"${routine.schema_name.replace(/"/g, '""')}"."${routine.name.replace(/"/g, '""')}"`
     const placeholders = args.map((_, index) =>
       `$${index + 1}::${routine.parameters[index].type}`,
     )

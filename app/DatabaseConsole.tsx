@@ -11,6 +11,7 @@ type RoutineParameter = {
 
 type Routine = {
   id: string
+  schema_name: string
   name: string
   signature: string
   volatility: 'i' | 's' | 'v'
@@ -182,7 +183,7 @@ export function DatabaseConsole({ role }: { role: string }) {
             >
               {functions.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.name}({item.signature})
+                  {item.schema_name}.{item.name}({item.signature})
                 </option>
               ))}
             </select>
