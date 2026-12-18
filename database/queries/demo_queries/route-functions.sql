@@ -5,6 +5,7 @@
 -- The legacy route table stores standalone legs. The appointment_route_plan
 -- tables added by migration 005 group full pickup-to-clinic proposals and persist
 -- Manager approval. The routing engine still supplies all route geometries.
+-- Authorization remains the responsibility of the calling server.
 -- ============================================================================
 
 -- 1. Save one calculated route leg. Use a distinct calculated_at for each
@@ -202,43 +203,10 @@ CREATE OR REPLACE FUNCTION public.assign_route_car_to_appointment(
 RETURNS VOID
 LANGUAGE plpgsql
 AS $$
-DECLARE
-    v_start TIMESTAMP;
-    v_end TIMESTAMP;
-    v_patient_id INTEGER;
-    v_area_id INTEGER;
 BEGIN
-    SELECT a.scheduled_start, a.scheduled_end, a.patient_id
-    INTO v_start, v_end, v_patient_id
-    FROM public.appointment a
-    WHERE a.appointment_id = p_appointment_id
-      AND a.status NOT IN ('cancelled', 'completed')
-    FOR UPDATE;
-
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'Appointment % does not exist or is not active', p_appointment_id;
-    END IF;
-
-    SELECT ar.area_id INTO v_area_id
-    FROM public.appointment a
-    JOIN public.patient p ON p.patient_id = a.patient_id
-    JOIN public.area ar
-      ON ST_Covers(ar.geographical_area, COALESCE(a.pickup_location, p.current_location))
-    WHERE a.appointment_id = p_appointment_id
-    ORDER BY ar.area_id LIMIT 1;
-
-    IF v_area_id IS NULL OR NOT public.is_patrol_car_available_for_slot(
-        p_patrol_car_id, v_area_id, v_start, v_end, p_appointment_id
-    ) THEN
-        RAISE EXCEPTION 'Patrol car % is not available for this appointment', p_patrol_car_id;
-    END IF;
-
-    UPDATE public.appointment
-    SET patrol_car_id = p_patrol_car_id
-    WHERE appointment_id = p_appointment_id;
-EXCEPTION
-    WHEN exclusion_violation THEN
-        RAISE EXCEPTION 'Selected patrol car conflicts with another appointment';
+    PERFORM public.reassign_appointment(
+        p_appointment_id, NULL, p_patrol_car_id
+    );
 END;
 $$;
 
@@ -324,7 +292,7 @@ DECLARE
     v_expected_from GEOMETRY(Point, 4326);
     v_expected_to GEOMETRY(Point, 4326);
 BEGIN
-    IF p_leg_order NOT IN (1, 2) THEN
+    IF p_leg_order IS NULL OR p_leg_order NOT IN (1, 2) THEN
         RAISE EXCEPTION 'Route leg order must be 1 (car to pickup) or 2 (pickup to clinic)';
     END IF;
     IF p_from_location IS NULL OR p_to_location IS NULL OR p_path IS NULL
@@ -422,6 +390,22 @@ BEGIN
     IF v_plan_car_id IS DISTINCT FROM v_current_car_id THEN
         RAISE EXCEPTION 'Route plan car no longer matches the appointment assignment';
     END IF;
+    IF EXISTS (
+        SELECT 1
+        FROM public.appointment_route_plan_leg l
+        JOIN public.appointment_route_plan rp ON rp.route_plan_id = l.route_plan_id
+        JOIN public.appointment a ON a.appointment_id = rp.appointment_id
+        JOIN public.traffic_condition tc
+          ON tc.travel_time IS NULL
+         AND tc.start_time <= a.scheduled_start
+         AND (tc.end_time IS NULL OR tc.end_time > a.scheduled_start)
+         AND ST_DWithin(
+             l.path::geography, tc.road_section::geography, 20
+         )
+        WHERE l.route_plan_id = p_route_plan_id
+    ) THEN
+        RAISE EXCEPTION 'Route plan crosses an active road closure at the appointment time';
+    END IF;
     IF (SELECT count(*) FROM public.appointment_route_plan_leg l
         WHERE l.route_plan_id = p_route_plan_id) <> 2 THEN
         RAISE EXCEPTION 'Both car-to-pickup and pickup-to-clinic legs are required';
@@ -441,6 +425,41 @@ BEGIN
           )
     ) THEN
         RAISE EXCEPTION 'Route legs must connect at the patient pickup location';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.appointment_route_plan rp
+        JOIN public.appointment a ON a.appointment_id = rp.appointment_id
+        JOIN public.patient p ON p.patient_id = a.patient_id
+        JOIN public.patrol_car pc ON pc.patrol_car_id = rp.patrol_car_id
+        LEFT JOIN public.doctor d ON d.doctor_id = a.doctor_id
+        LEFT JOIN public.clinic c ON c.clinic_id = d.clinic_id
+        JOIN public.appointment_route_plan_leg pickup
+          ON pickup.route_plan_id = rp.route_plan_id AND pickup.leg_order = 1
+        JOIN public.appointment_route_plan_leg clinic
+          ON clinic.route_plan_id = rp.route_plan_id AND clinic.leg_order = 2
+        WHERE rp.route_plan_id = p_route_plan_id
+          AND a.patrol_car_id = rp.patrol_car_id
+          AND a.status NOT IN ('cancelled', 'completed')
+          AND pc.current_location IS NOT NULL
+          AND COALESCE(a.pickup_location, p.current_location) IS NOT NULL
+          AND c.clinic_location IS NOT NULL
+          AND ST_DWithin(
+              pickup.from_location::geography, pc.current_location::geography, 20
+          )
+          AND ST_DWithin(
+              pickup.to_location::geography,
+              COALESCE(a.pickup_location, p.current_location)::geography, 20
+          )
+          AND ST_DWithin(
+              clinic.from_location::geography,
+              COALESCE(a.pickup_location, p.current_location)::geography, 20
+          )
+          AND ST_DWithin(
+              clinic.to_location::geography, c.clinic_location::geography, 20
+          )
+    ) THEN
+        RAISE EXCEPTION 'Route plan endpoints no longer match the current appointment locations';
     END IF;
 
     UPDATE public.appointment_route_plan
@@ -496,6 +515,29 @@ AS $$
       ON l.route_plan_id = sp.route_plan_id
     ORDER BY CASE sp.plan_type WHEN 'original' THEN 1 ELSE 2 END,
              l.leg_order;
+$$;
+
+-- Patient-facing route read: only the currently approved plan is returned.
+CREATE OR REPLACE FUNCTION public.get_approved_appointment_route_plan(
+    p_appointment_id INTEGER
+)
+RETURNS TABLE (
+    leg_order SMALLINT,
+    leg_type VARCHAR,
+    distance_m NUMERIC,
+    travel_time INTERVAL,
+    path_geojson TEXT
+)
+LANGUAGE sql STABLE
+AS $$
+    SELECT l.leg_order, l.leg_type, l.distance_m, l.travel_time,
+           ST_AsGeoJSON(l.path)
+    FROM public.appointment_route_plan rp
+    JOIN public.appointment_route_plan_leg l
+      ON l.route_plan_id = rp.route_plan_id
+    WHERE rp.appointment_id = p_appointment_id
+      AND rp.status = 'approved'
+    ORDER BY l.leg_order;
 $$;
 
 -- Legacy route-table comparison (use get_appointment_route_plan_comparison for
