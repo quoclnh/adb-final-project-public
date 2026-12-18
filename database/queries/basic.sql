@@ -513,7 +513,8 @@ RETURNS TABLE (
     location_no INT,
     location GEOMETRY(Point, 4326),
     longitude DOUBLE PRECISION,
-    latitude DOUBLE PRECISION
+    latitude DOUBLE PRECISION,
+    emergency_address VARCHAR
 ) AS $$
 BEGIN
     RETURN QUERY
@@ -522,7 +523,8 @@ BEGIN
         el.location_no,
         el.location,
         ST_X(el.location) AS longitude,
-        ST_Y(el.location) AS latitude
+        ST_Y(el.location) AS latitude,
+        el.emergency_address
     FROM public.emergency_location el
     WHERE el.patient_id = p_id
     ORDER BY el.location_no;

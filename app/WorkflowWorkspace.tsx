@@ -1,9 +1,18 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Check, Pencil } from 'lucide-react'
 import { LocationMap } from './LocationMap'
 import { WorkflowRouteMap, type RouteLeg } from './WorkflowRouteMap'
 import './workflow.css'
+
+type PickupLocation = {
+  id: string
+  label: string
+  address: string
+  latitude: number
+  longitude: number
+}
 
 type Props = {
   role: 'Patient' | 'Doctor' | 'Manager'
@@ -138,10 +147,15 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   const [notice, setNotice] = useState('')
   const [symptoms, setSymptoms] = useState('')
   const [pickupAddress, setPickupAddress] = useState('')
+  const [isPickupAddressEditable, setIsPickupAddressEditable] = useState(false)
+  const pickupAddressInputRef = useRef<HTMLInputElement>(null)
   const [start, setStart] = useState('')
   const [requestDate, setRequestDate] = useState('')
   const [latitude, setLatitude] = useState<number | null>(null)
   const [longitude, setLongitude] = useState<number | null>(null)
+  const [pickupLocations, setPickupLocations] = useState<PickupLocation[]>([])
+  const [selectedPickupLocationId, setSelectedPickupLocationId] = useState<string | null>(null)
+  const [pickupLocationsLoading, setPickupLocationsLoading] = useState(false)
   const [submissionKey, setSubmissionKey] = useState('')
   const [priority, setPriority] = useState(3)
   const [doctorChoice, setDoctorChoice] = useState('')
@@ -180,6 +194,74 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   useEffect(() => {
     setRequestDate(dayKey(new Date()))
   }, [])
+
+  useEffect(() => {
+    if (role !== 'Patient' || page !== 'Request appointment') return
+    const controller = new AbortController()
+
+    Promise.resolve().then(() => {
+      if (controller.signal.aborted) return null
+      setPickupLocationsLoading(true)
+      setPickupLocations([])
+      setSelectedPickupLocationId(null)
+      setPickupAddress('')
+      setIsPickupAddressEditable(false)
+      setLatitude(null)
+      setLongitude(null)
+      return Promise.all([
+        requestJson(`/api/patients/${actor}/profile`, {signal: controller.signal}),
+        requestJson(`/api/patients/${actor}/emergency-locations`, {signal: controller.signal}),
+      ])
+    }).then(result => {
+      if (!result || controller.signal.aborted) return
+      const [profile, emergencyLocations] = result
+      const options: PickupLocation[] = []
+      const currentLat = profile.latitude == null ? null : Number(profile.latitude)
+      const currentLng = profile.longitude == null ? null : Number(profile.longitude)
+      if (currentLat !== null && currentLng !== null
+        && Number.isFinite(currentLat) && Number.isFinite(currentLng)
+        && currentLat >= -90 && currentLat <= 90 && currentLng >= -180 && currentLng <= 180) {
+        options.push({
+          id: 'current',
+          label: 'Current location',
+          address: profile.current_address?.trim() || 'Current profile location',
+          latitude: currentLat,
+          longitude: currentLng,
+        })
+      }
+
+      for (const item of emergencyLocations as Array<{location_no: number; latitude: number | string; longitude: number | string; emergency_address: string | null}>) {
+        const lat = Number(item.latitude)
+        const lng = Number(item.longitude)
+        if (!Number.isInteger(Number(item.location_no)) || !Number.isFinite(lat) || !Number.isFinite(lng)
+          || lat < -90 || lat > 90 || lng < -180 || lng > 180) continue
+        options.push({
+          id: `emergency-${item.location_no}`,
+          label: `Emergency location ${item.location_no}`,
+          address: item.emergency_address?.trim() || `Emergency location ${item.location_no}`,
+          latitude: lat,
+          longitude: lng,
+        })
+      }
+
+      setPickupLocations(options)
+      const first = options[0]
+      if (first) {
+        setSelectedPickupLocationId(first.id)
+        setPickupAddress(first.address)
+        setLatitude(first.latitude)
+        setLongitude(first.longitude)
+        setError('')
+      } else {
+        setError('No saved pickup locations are available. Add a current location or emergency location in your profile first.')
+      }
+    }).catch(reason => {
+      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Unable to load your saved pickup locations.')
+    }).finally(() => {
+      if (!controller.signal.aborted) setPickupLocationsLoading(false)
+    })
+    return () => controller.abort()
+  }, [role, page, actor])
 
   useEffect(() => {
     selectedIdRef.current = selectedId
@@ -319,6 +401,9 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!start) return setError('Choose a requested date and time.')
+    if (!selectedPickupLocationId || latitude === null || longitude === null) {
+      return setError('Choose one of your saved pickup locations.')
+    }
     const requestedStart = new Date(start)
     const requestedEnd = new Date(requestedStart.getTime() + 30 * 60000)
     const requestKey = submissionKey || crypto.randomUUID()
@@ -334,10 +419,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
     })
     if (saved) {
       setSymptoms('')
-      setPickupAddress('')
       setStart('')
-      setLatitude(null)
-      setLongitude(null)
       setSubmissionKey('')
       setNotice('Request submitted. You can follow it under My appointment.')
     }
@@ -392,21 +474,16 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   if (role === 'Patient') {
     if (page === 'Request appointment') return <div className="workflowStack">
       <section className="panel form workflowForm">
-        <div>
-          <h2>Tell us what care and pickup you need</h2>
-          <p>Choose your pickup point on the map and request a 30-minute appointment slot. A manager will confirm the doctor and patrol car.</p>
-        </div>
         <form className="form" onSubmit={submitRequest}>
           <label>Symptoms<textarea required maxLength={4000} value={symptoms} onChange={event => setSymptoms(event.target.value)} placeholder="Describe what you are experiencing."/></label>
-          <label>Pickup address<input required maxLength={500} value={pickupAddress} onChange={event => setPickupAddress(event.target.value)} placeholder="Street address or pickup directions"/></label>
           <div className="requestedSlotGrid">
-            <strong>Requested date and time</strong>
-            <label>
+            <label className="requestedDateField">
               Date
               <input
                 aria-label="Requested date"
                 required
                 type="date"
+                min={dayKey(new Date())}
                 value={requestDate}
                 onChange={event => {
                   setRequestDate(event.target.value)
@@ -414,9 +491,10 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
                 }}
               />
             </label>
-            {requestDate && <div className="requestedSlotRow">
-              <strong>{new Date(`${requestDate}T12:00:00`).toLocaleDateString('en-US', {weekday: 'long', month: 'short', day: 'numeric'})}</strong>
-              <div>
+            <div className="requestedTimeField">
+              <strong className="fieldLabel">Time</strong>
+              {requestDate && <>
+                <div className="requestedTimeOptions">
                 {Array.from({length: 16}, (_, timeIndex) => {
                   const totalMinutes = 9 * 60 + timeIndex * 30
                   const hours = String(Math.floor(totalMinutes / 60)).padStart(2, '0')
@@ -430,19 +508,73 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
                     onClick={() => setStart(value)}
                   >{time}</button>
                 })}
+                </div>
+              </>}
+            </div>
+            {start ? <p className="requestedTimeSummary">Selected: {start.replace('T', ' · ')}</p> : null}
+          </div>
+          <div className="pickupLocationPicker">
+            <div className="pickupDetailsRow">
+              <div className="pickupLocationField">
+                <label htmlFor="pickup-location-select">Pickup location</label>
+                {pickupLocationsLoading
+                  ? <p role="status">Loading your saved locations…</p>
+                  : pickupLocations.length
+                    ? <select id="pickup-location-select" required value={selectedPickupLocationId || ''} onChange={event => {
+                      const location = pickupLocations.find(item => item.id === event.target.value)
+                      if (!location) return
+                      setSelectedPickupLocationId(location.id)
+                      setPickupAddress(location.address)
+                      setIsPickupAddressEditable(false)
+                      setLatitude(location.latitude)
+                      setLongitude(location.longitude)
+                    }}>
+                      {pickupLocations.map(location => <option key={location.id} value={location.id}>{location.label}</option>)}
+                    </select>
+                    : <p className="pickupLocationEmpty">No saved locations found. Add a current or emergency location in your patient profile.</p>}
               </div>
-            </div>}
-            <p>{start ? `Selected: ${start.replace('T', ' · ')}` : 'Choose a time above.'}</p>
+              <div className="pickupAddressField">
+                <label htmlFor="pickup-address">Pickup address</label>
+                <div className="pickupAddressControl">
+                  <input
+                    ref={pickupAddressInputRef}
+                    id="pickup-address"
+                    type="text"
+                    required
+                    maxLength={500}
+                    value={pickupAddress}
+                    readOnly={!isPickupAddressEditable}
+                    placeholder="Choose a saved pickup location"
+                    onChange={event => setPickupAddress(event.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="pickupAddressEdit"
+                    aria-label={isPickupAddressEditable ? 'Save pickup address edit' : 'Edit pickup address'}
+                    title={isPickupAddressEditable ? 'Save address' : 'Edit address'}
+                    onClick={() => {
+                      setIsPickupAddressEditable(!isPickupAddressEditable)
+                      pickupAddressInputRef.current?.focus()
+                    }}
+                  >
+                    {isPickupAddressEditable ? <Check size={18} aria-hidden="true"/> : <Pencil size={18} aria-hidden="true"/>}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <LocationMap latitude={latitude} longitude={longitude} interactive={false}
+              locations={pickupLocations} selectedLocationId={selectedPickupLocationId}
+              onSelectLocation={id => {
+                const location = pickupLocations.find(item => item.id === id)
+                if (!location) return
+                setSelectedPickupLocationId(location.id)
+                setPickupAddress(location.address)
+                setIsPickupAddressEditable(false)
+                setLatitude(location.latitude)
+                setLongitude(location.longitude)
+              }}/>
           </div>
-          <div>
-            <strong>Pickup location</strong>
-            <LocationMap latitude={latitude} longitude={longitude} onChange={(lat, lng) => {
-              setLatitude(lat)
-              setLongitude(lng)
-            }}/>
-            {latitude !== null && longitude !== null && <small>Selected coordinates: {latitude.toFixed(5)}, {longitude.toFixed(5)}</small>}
-          </div>
-          <button className="primary" disabled={busy || !start}>{busy ? 'Submitting…' : 'Submit request'}</button>
+          <button className="primary" disabled={busy || pickupLocationsLoading || !selectedPickupLocationId || !start}>{busy ? 'Submitting…' : 'Submit request'}</button>
         </form>
       </section>
       <WorkflowFeedback error={error} notice={notice}/>
