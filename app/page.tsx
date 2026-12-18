@@ -1,4 +1,5 @@
 'use client'
+import EvidenceRetention from './EvidenceRetention'
 import {
   AuditTrail,
   ConsentButtons,
@@ -638,7 +639,7 @@ export default function App() {
       }
   }
   const menus =
-    role === 'Manager' ? ['Appointments', 'Pickup dispatch', 'Resource availability', 'Traffic and route disruption'] :
+    role === 'Manager' ? ['Appointments', 'Pickup dispatch', 'Resource availability', 'Traffic and route disruption', 'Evidence retention'] :
     role === 'Patient' ? ['Request appointment', 'My appointments', 'Medical records', 'My profile', 'Patient map'] :
     role === 'Doctor' ? ['Consultation', 'Appointments', 'Medical records', 'Clinical workspace']
         : ['Database', 'Access log']
@@ -659,6 +660,7 @@ export default function App() {
     'Traffic and route disruption': Route,
     'Clinical workspace': ClipboardList,
     'Database': LayoutDashboard,
+    'Evidence retention': ShieldCheck,
     'Access log': ShieldCheck,
   }
   const recordList = <History key={role+actor} {...live} compact={page!=="Medical records"}/>
@@ -1033,6 +1035,7 @@ export default function App() {
         </section>}
         {page==='Pickup dispatch'&&<><Fleet cars={fleet.rows}/><section className="panel"><h2>Pickup history</h2>{ownVisits.filter(v=>v.mode==='Clinic pickup').map(v=>visitCard(v))}</section></>}
         {page === 'Database' && role === 'Admin' && <DatabaseConsole role={role}/>}
+        {role==='Manager' && page==='Evidence retention' && <EvidenceRetention/>}
         {page==='Access log'&&<AuditTrail role={role}/>}
         {page === 'My profile' && role === 'Patient' &&
             <Profile key={pi} patientId={String(pi)} onSave={(n) => {
