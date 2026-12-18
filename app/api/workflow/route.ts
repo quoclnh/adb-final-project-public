@@ -1,9 +1,87 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+import path from 'node:path'
 import { sql } from 'kysely'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 
 type DemoRole = 'Patient' | 'Doctor' | 'Manager'
 type Body = Record<string, unknown>
+
+const MAX_EVIDENCE_FILES = 5
+const MAX_EVIDENCE_FILE_SIZE = 25 * 1024 * 1024
+const MAX_EVIDENCE_TOTAL_SIZE = 50 * 1024 * 1024
+
+const evidenceMimeTypes = {
+  'image/jpeg': { evidenceType: 'image', extension: 'jpg' },
+  'image/png': { evidenceType: 'image', extension: 'png' },
+  'image/gif': { evidenceType: 'image', extension: 'gif' },
+  'image/webp': { evidenceType: 'image', extension: 'webp' },
+  'video/mp4': { evidenceType: 'video', extension: 'mp4' },
+  'video/quicktime': { evidenceType: 'video', extension: 'mov' },
+  'video/webm': { evidenceType: 'video', extension: 'webm' },
+} as const
+
+type PreparedEvidence = {
+  evidenceType: 'image' | 'video'
+  filename: string
+  bytes: Buffer
+  fileHash: string
+}
+
+function hasExpectedFileSignature(mimeType: string, bytes: Buffer) {
+  switch (mimeType) {
+    case 'image/jpeg':
+      return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+    case 'image/png':
+      return bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    case 'image/gif':
+      return bytes.subarray(0, 6).toString('ascii') === 'GIF87a'
+        || bytes.subarray(0, 6).toString('ascii') === 'GIF89a'
+    case 'image/webp':
+      return bytes.subarray(0, 4).toString('ascii') === 'RIFF'
+        && bytes.subarray(8, 12).toString('ascii') === 'WEBP'
+    case 'video/mp4':
+    case 'video/quicktime':
+      return bytes.length >= 12 && bytes.subarray(4, 8).toString('ascii') === 'ftyp'
+    case 'video/webm':
+      return bytes.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))
+    default:
+      return false
+  }
+}
+
+async function prepareEvidence(files: File[]): Promise<PreparedEvidence[]> {
+  if (files.length > MAX_EVIDENCE_FILES) {
+    throw new TypeError(`You can upload at most ${MAX_EVIDENCE_FILES} evidence files.`)
+  }
+  const totalSize = files.reduce((total, file) => total + file.size, 0)
+  if (totalSize > MAX_EVIDENCE_TOTAL_SIZE) {
+    throw new TypeError('Evidence files must total 50 MB or less.')
+  }
+
+  const prepared: PreparedEvidence[] = []
+  for (const file of files) {
+    const format = evidenceMimeTypes[file.type as keyof typeof evidenceMimeTypes]
+    if (!format) {
+      throw new TypeError('Evidence must be a supported image or video file.')
+    }
+    if (file.size < 1 || file.size > MAX_EVIDENCE_FILE_SIZE) {
+      throw new TypeError('Each evidence file must be between 1 byte and 25 MB.')
+    }
+    const bytes = Buffer.from(await file.arrayBuffer())
+    if (!hasExpectedFileSignature(file.type, bytes)) {
+      throw new TypeError('An evidence file does not match its declared image or video type.')
+    }
+    prepared.push({
+      evidenceType: format.evidenceType,
+      filename: `${randomUUID()}.${format.extension}`,
+      bytes,
+      fileHash: createHash('sha256').update(bytes).digest('hex'),
+    })
+  }
+  return prepared
+}
 
 function positiveId(value: unknown) {
   const id = Number(value)
@@ -84,6 +162,90 @@ export async function GET(request: NextRequest) {
     }
 
     if (role === 'Doctor') {
+      if (query.has('page')) {
+        const page = Number(query.get('page'))
+        const appointmentSearch = query.get('appointmentId')?.trim() ?? ''
+        const includePast = query.get('includePast') === '1'
+        const includeCompleted = query.get('includeCompleted') === '1'
+        const pageSize = 20
+        const offset = (page - 1) * pageSize
+        if (
+          !Number.isSafeInteger(page) ||
+          page < 1 ||
+          !Number.isSafeInteger(offset) ||
+          appointmentSearch.length > 20
+        ) {
+          return NextResponse.json({ error: 'Invalid appointment page.' }, { status: 400 })
+        }
+
+        const result = await sql<{
+          total: number
+          appointments: Array<Record<string, unknown>> | string
+        }>`
+          WITH filtered AS (
+            SELECT
+              a.appointment_id,
+              a.scheduled_start,
+              a.scheduled_end,
+              a.status,
+              a.priority,
+              p.patient_id,
+              p.full_name AS patient_name,
+              a.request_symptoms AS symptoms,
+              COALESCE(a.pickup_address, p.current_address) AS pickup_address,
+              c.clinic_id,
+              c.clinic_address,
+              a.patrol_car_id
+            FROM public.appointment a
+            JOIN public.patient p ON p.patient_id = a.patient_id
+            JOIN public.doctor d ON d.doctor_id = a.doctor_id
+            LEFT JOIN public.clinic c ON c.clinic_id = d.clinic_id
+            WHERE a.doctor_id = ${actor}::integer
+              AND (
+                a.status = 'scheduled'
+                OR (${includeCompleted}::boolean AND a.status = 'completed')
+              )
+              AND (
+                ${includePast}::boolean
+                OR a.scheduled_start >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Taipei')
+              )
+              AND (
+                ${appointmentSearch} = ''
+                OR a.appointment_id::text ILIKE '%' || ${appointmentSearch} || '%'
+              )
+          )
+          SELECT
+            (SELECT count(*) FROM filtered) AS total,
+            COALESCE(
+              (
+                SELECT json_agg(
+                  row_to_json(page_rows)
+                  ORDER BY page_rows.scheduled_start, page_rows.appointment_id
+                )
+                FROM (
+                  SELECT *
+                  FROM filtered
+                  ORDER BY scheduled_start, appointment_id
+                  LIMIT ${pageSize} OFFSET ${offset}
+                ) page_rows
+              ),
+              '[]'::json
+            ) AS appointments
+        `.execute(db)
+        const row = result.rows[0]
+        const appointments = typeof row.appointments === 'string'
+          ? JSON.parse(row.appointments)
+          : row.appointments
+        const total = Number(row.total)
+        return NextResponse.json({
+          appointments,
+          total,
+          page,
+          pageSize,
+          totalPages: Math.max(1, Math.ceil(total / pageSize)),
+        })
+      }
+
       const appointments = await sql`
         SELECT * FROM public.get_doctor_appointments(${actor}::integer)
       `.execute(db)
@@ -145,15 +307,34 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   let body: Body
+  let evidenceFiles: File[] = []
   try {
-    body = await request.json() as Body
+    if (request.headers.get('content-type')?.includes('multipart/form-data')) {
+      const contentLength = Number(request.headers.get('content-length'))
+      if (Number.isFinite(contentLength) && contentLength > MAX_EVIDENCE_TOTAL_SIZE + 1024 * 1024) {
+        return NextResponse.json({ error: 'Evidence request must be 51 MB or less.' }, { status: 413 })
+      }
+      const formData = await request.formData()
+      body = {}
+      for (const [key, value] of formData.entries()) {
+        if (typeof value === 'string') body[key] = value
+      }
+      evidenceFiles = formData.getAll('evidence').filter(
+        (value): value is File => typeof value !== 'string' && Boolean(value.name),
+      )
+    } else {
+      body = await request.json() as Body
+    }
   } catch {
-    return NextResponse.json({ error: 'Request body must be valid JSON.' }, { status: 400 })
+    return NextResponse.json({ error: 'Request body must be valid JSON or multipart form data.' }, { status: 400 })
   }
 
   try {
     const role = demoRole(body.role)
     const action = String(body.action || '')
+    if (evidenceFiles.length && (action !== 'consultation' || role !== 'Doctor')) {
+      return NextResponse.json({ error: 'Evidence uploads are only supported for doctor consultations.' }, { status: 400 })
+    }
 
     if (action === 'request' && role === 'Patient') {
       const patientId = positiveId(body.actor)
@@ -188,25 +369,114 @@ export async function POST(request: NextRequest) {
     if (action === 'consultation' && role === 'Doctor') {
       const doctorId = positiveId(body.actor)
       const appointmentId = positiveId(body.appointmentId)
-      const ownsAppointment = await sql`
-        SELECT 1 FROM public.appointment
-        WHERE appointment_id = ${appointmentId}::integer
-          AND doctor_id = ${doctorId}::integer
-          AND status = 'scheduled'
+      const isSecret = body.isSecret === true || body.isSecret === 'true'
+      const secretReason = String(body.secretReason || '').trim()
+      if (isSecret && !secretReason) {
+        throw new TypeError('A secret reason is required when the diagnosis is marked secret.')
+      }
+      if (secretReason.length > 4000) {
+        throw new TypeError('Secret reason must be 4000 characters or fewer.')
+      }
+      if (evidenceFiles.length && body.recordingConsentConfirmed !== 'true') {
+        throw new TypeError('Patient or guardian recording consent is required before uploading evidence.')
+      }
+      const ownsAppointment = await sql<{ scheduled_start: string; user_id: number | null }>`
+        SELECT to_char(a.scheduled_start, 'YYYY-MM-DD HH24:MI:SS.US') AS scheduled_start,
+               u.user_id
+        FROM public.appointment AS a
+        LEFT JOIN public.app_user AS u
+          ON u.doctor_id = a.doctor_id AND u.is_active
+        WHERE a.appointment_id = ${appointmentId}::integer
+          AND a.doctor_id = ${doctorId}::integer
+          AND a.status = 'scheduled'
       `.execute(db)
       if (!ownsAppointment.rows.length) {
         return NextResponse.json({ error: 'This appointment is not assigned to the selected doctor.' }, { status: 403 })
       }
-      const result = await sql<{ complete_appointment_consultation: number }>`
-        SELECT public.complete_appointment_consultation(
-          ${appointmentId}::integer,
-          ${String(body.diagnosis || '')},
-          ${String(body.symptoms || '')},
-          ${String(body.treatment || '')},
-          ${String(body.diagnosisDatetime || '')}::timestamp
-        )
-      `.execute(db)
-      return NextResponse.json({ medical_record_id: result.rows[0]?.complete_appointment_consultation })
+      if (!ownsAppointment.rows[0].user_id) {
+        return NextResponse.json({ error: 'An active doctor account is required to save this consultation.' }, { status: 403 })
+      }
+      const preparedEvidence = await prepareEvidence(evidenceFiles)
+      const uploadDirectory = path.join(process.cwd(), 'public', 'uploads')
+      const writtenPaths: string[] = []
+      try {
+        if (preparedEvidence.length) await mkdir(uploadDirectory, { recursive: true })
+        for (const evidence of preparedEvidence) {
+          const filePath = path.join(uploadDirectory, evidence.filename)
+          await writeFile(filePath, evidence.bytes, { flag: 'wx' })
+          writtenPaths.push(filePath)
+        }
+
+        const result = await db.transaction().execute(async transaction => {
+          await sql`
+            SELECT set_config('app.user_id', ${String(ownsAppointment.rows[0].user_id)}, true)
+          `.execute(transaction)
+
+          const completed = await sql<{ complete_appointment_consultation: number }>`
+            SELECT public.complete_appointment_consultation(
+              ${appointmentId}::integer,
+              ${String(body.diagnosis || '')},
+              ${String(body.symptoms || '')},
+              ${String(body.treatment || '')},
+              ${ownsAppointment.rows[0].scheduled_start}::timestamp
+            )
+          `.execute(transaction)
+          const medicalRecordId = completed.rows[0]?.complete_appointment_consultation
+          if (!medicalRecordId) throw new Error('Consultation did not return a medical record ID.')
+
+          await sql`
+            UPDATE public.medical_record
+            SET is_diagnosis_secret = ${isSecret},
+                secret_reason = ${isSecret ? secretReason : null}
+            WHERE medical_record_id = ${medicalRecordId}::integer
+          `.execute(transaction)
+
+          if (preparedEvidence.length) {
+            await sql`
+              INSERT INTO public.consent (medical_record_id, consent_type, agreed_by, agreed_at)
+              SELECT ${medicalRecordId}::integer, 'recording', patient.full_name, LOCALTIMESTAMP
+              FROM public.medical_record AS record
+              JOIN public.patient AS patient ON patient.patient_id = record.patient_id
+              WHERE record.medical_record_id = ${medicalRecordId}::integer
+            `.execute(transaction)
+          }
+
+          const evidence = []
+          for (const item of preparedEvidence) {
+            const filePath = `/uploads/${item.filename}`
+            const registered = await sql<{ add_record_evidence: number }>`
+              SELECT public.add_record_evidence(
+                ${medicalRecordId}::integer,
+                ${item.evidenceType},
+                ${filePath},
+                ${item.bytes.length}::bigint,
+                ${item.fileHash},
+                LOCALTIMESTAMP,
+                LOCALTIMESTAMP
+              )
+            `.execute(transaction)
+            evidence.push({
+              evidence_no: registered.rows[0]?.add_record_evidence,
+              file_path: filePath,
+            })
+          }
+          return { medicalRecordId, evidence }
+        })
+        return NextResponse.json({
+          medical_record_id: result.medicalRecordId,
+          appointment_id: appointmentId,
+          evidence: result.evidence,
+        }, { status: 201 })
+      } catch (error) {
+        for (const filePath of writtenPaths) {
+          try {
+            await rm(filePath, { force: true })
+          } catch (cleanupError) {
+            console.error('Failed to remove an unregistered consultation evidence file', cleanupError)
+          }
+        }
+        throw error
+      }
     }
 
     if (role !== 'Manager') {

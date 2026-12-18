@@ -28,13 +28,126 @@
   margin-bottom: 12px;
 }
 
+.workflowAppointmentSearch {
+  width: min(250px, 42%);
+  min-width: 150px;
+  padding: 8px 10px;
+  border: 1px solid #dbe1e5;
+  border-radius: 7px;
+  color: #223047;
+  font: inherit;
+  font-size: 13px;
+}
+
+.consultationFilters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.consultationFilters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #526b78;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.consultationFilters input {
+  accent-color: #4263eb;
+}
+
 .workflowForm {
   align-content: start;
+}
+
+.requestedSlotGrid {
+  display: grid;
+  grid-template-columns: minmax(145px, 190px) minmax(0, 1fr) minmax(150px, max-content);
+  align-items: start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.requestedDateField,
+.requestedTimeField {
+  min-width: 0;
+}
+
+.requestedDateField input {
+  box-sizing: border-box;
+}
+
+.requestedTimeField {
+  display: grid;
+  gap: 6px;
+}
+
+.requestedSlotDay {
+  color: #647988;
+  font-size: 13px;
+}
+
+.requestedTimeOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.requestedTimeOptions button {
+  min-width: 80px;
+}
+
+.requestedTimeSummary {
+  align-self: center;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #f3f7f6;
+  color: #245c50;
+  font-weight: 600;
+}
+
+.workflowStack .requestedSlotGrid button {
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: #155a51;
+  background: #e5f5ed;
+  border: 1px solid #cae9e1;
+}
+
+.workflowStack .requestedSlotGrid button[aria-pressed="true"] {
+  background: #14675c;
+  color: white;
 }
 
 .workflowForm > p,
 .workflowForm > div > p {
   margin: 0;
+}
+
+.workflowForm .recordingConsent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.workflowForm .secretCheckbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.workflowForm .secretCheckbox input {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.workflowForm .recordingConsent input {
+  flex: 0 0 auto;
+  width: auto;
+  margin-top: 3px;
 }
 
 .workflowAppointment {
@@ -233,9 +346,119 @@
   color: #647988;
 }
 
+.pickupLocationPicker {
+  display: grid;
+  gap: 9px;
+}
+
+.pickupDetailsRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.pickupAddressField,
+.pickupLocationField {
+  min-width: 0;
+}
+
+.pickupAddressField > label,
+.pickupLocationField > label {
+  display: block;
+  font-weight: 600;
+}
+
+.pickupAddressControl {
+  display: flex;
+  gap: 7px;
+  margin-top: 6px;
+}
+
+.pickupAddressControl input,
+.pickupLocationField select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #bfced6;
+  border-radius: 7px;
+  background: #fff;
+  color: #203b48;
+}
+
+.workflowForm .pickupAddressControl input {
+  min-width: 0;
+  margin-top: 0;
+}
+
+.pickupAddressControl input[readonly] {
+  background: #f7f9fb;
+}
+
+.workflowStack .pickupAddressControl .pickupAddressEdit {
+  display: inline-flex;
+  width: 42px;
+  min-width: 42px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+}
+
+.pickupLocationField select {
+  display: block;
+  margin-top: 6px;
+}
+
+.pickupLocationField > p[role="status"],
+.pickupLocationField > .pickupLocationEmpty {
+  margin-top: 6px;
+}
+
+.pickupLocationPicker .profileMap {
+  height: 320px;
+  overflow: hidden;
+  border: 1px solid #d5dfe6;
+  border-radius: 10px;
+}
+
+.pickupLocationEmpty {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff7dd;
+  color: #70511a;
+  font-size: 13px;
+}
+
+.pickupMapMarker {
+  background: transparent;
+  border: 0;
+}
+
+.pickupMapMarker span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 4px;
+  border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: #647988;
+  box-shadow: 0 1px 5px #17313b66;
+  transform: rotate(-45deg);
+}
+
+.pickupMapMarker.selected span {
+  background: #0b806e;
+  box-shadow: 0 0 0 4px #0b806e33, 0 1px 5px #17313b66;
+}
+
 @media (max-width: 900px) {
   .workflowColumns {
     grid-template-columns: 1fr;
+  }
+
+  .requestedSlotGrid {
+    grid-template-columns: minmax(130px, 170px) minmax(0, 1fr) minmax(135px, max-content);
+    gap: 10px;
   }
 }
 
@@ -244,7 +467,19 @@
     grid-template-columns: 1fr;
   }
 
+  .requestedSlotGrid {
+    grid-template-columns: 1fr;
+  }
+
   .workflowRouteMap {
     height: 280px;
+  }
+
+  .pickupLocationPicker .profileMap {
+    height: 260px;
+  }
+
+  .pickupDetailsRow {
+    grid-template-columns: 1fr;
   }
 }

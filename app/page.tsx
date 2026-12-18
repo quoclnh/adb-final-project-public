@@ -7,7 +7,7 @@ import {
   label,
   useFleet,
   useVisits,
-  type Visit,
+  type Visit as BoardVisit,
   VisitBoard
 } from './VisitBoard'
 import { Availability } from './Availability'
@@ -18,7 +18,22 @@ import Relations from './Relations'
 import { Model } from './Model'
 import { PatientMap } from './PatientMap'
 import { WorkflowWorkspace } from './WorkflowWorkspace'
+import { AppointmentRouteMap } from './AppointmentRouteMap'
 import { useEffect, useState } from 'react'
+import { PatientDashboard } from './components/patient-dashboard'
+import { DoctorDashboard } from './components/doctor-dashboard'
+import { AdminDashboard } from './components/admin-dashboard'
+import { ManagerDashboard } from './components/manager-dashboard'
+import { Town } from './components/dashboard-ui'
+import { managerDirectory } from './components/dashboard-data'
+import type {
+  Visit,
+  PatientOption,
+  DoctorOption,
+  NearbyDoctorOption,
+  PatrolCarOption,
+  NearbyPatrolCarOption,
+} from './components/dashboard-types'
 import {
   Activity,
   CalendarDays,
@@ -40,75 +55,9 @@ import {
   X,
 } from 'lucide-react'
 
-type Visit = { patientId?:number; doctorId?:number;
-  id: number,
-  day: string,
-  time: string,
-  priority?: number,
-  doctor: string,
-  mode: string,
-  car: number | null,
-  patient?: string
-}
-type PatientOption = {
-  patient_id: number
-  full_name: string
-}
-type DoctorOption = {
-  doctor_id: number
-  full_name: string
-  specialty: string
-  is_available: boolean
-}
-type NearbyDoctorOption = {
-  patient_id: number
-  doctor_id: number
-  full_name: string
-  clinic_id: number
-  clinic_name: string
-  distance_km: number | null
-}
-type PatrolCarOption = {
-  patrol_car_id: number
-  is_available: boolean
-}
-type NearbyPatrolCarOption = {
-  patient_id: number
-  patrol_car_id: number
-  distance_km: number | null
-}
-type Note = {
-  title: string,
-  day: string,
-  doctor: string,
-  body: string,
-  reason?: string,
-  symptoms?: string,
-  secret?: boolean,
-  patient?: string
-}
+const visitLabel = (visit: Visit) => label(visit as unknown as BoardVisit)
 const localDay = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 const fmt = (s: string, opt: Intl.DateTimeFormatOptions) => new Date(s + 'T12:00:00').toLocaleDateString('en-US', opt)
-
-function Town() {
-  return <div className="town" aria-hidden="true">
-    <div className="sun"/>
-    <div className="cloud"/>
-    <div className="cloud second"/>
-    <div className="hill"/>
-    <div className="hill two"/>
-    <div className="ground"/>
-    <div className="building left">{Array.from({length: 9}, (_, i) => <i key={i}/>)}</div>
-    <div className="building right">{Array.from({length: 6}, (_, i) => <i key={i}/>)}</div>
-    <div className="clinic"><b>✚</b>
-      <div className="awning"/>
-      <div className="door"/>
-    </div>
-    <div className="tree"/>
-    <div className="tree small"/>
-    <div className="van"><i/><b>✚</b></div>
-  </div>
-}
 
 export default function App() {
   const [role, R] = useState('Patient');
@@ -144,11 +93,13 @@ export default function App() {
   const [managerTotalPages, setManagerTotalPages] = useState(1)
   const [managerAppointmentsLoading, setManagerAppointmentsLoading] = useState(false)
   const [managerAppointmentsError, setManagerAppointmentsError] = useState('')
+  const [managerBookingSearch, setManagerBookingSearch] = useState('')
   const managerPageSize = 10
   const [unassignedAppointments, setUnassignedAppointments] = useState<Visit[]>([])
   const [unassignedTotal, setUnassignedTotal] = useState(0)
   const [unassignedTotalPages, setUnassignedTotalPages] = useState(1)
   const [unassignedPage, setUnassignedPage] = useState(1)
+  const [unassignedBookingSearch, setUnassignedBookingSearch] = useState('')
   const [unassignedLoading, setUnassignedLoading] = useState(false)
   const [unassignedError, setUnassignedError] = useState('')
   const [nearbyDoctorOptions, setNearbyDoctorOptions] = useState<Record<number, NearbyDoctorOption[]>>({})
@@ -160,6 +111,7 @@ export default function App() {
   const [priorityUpdateId, setPriorityUpdateId] = useState<number | null>(null)
   const [priorityUpdateError, setPriorityUpdateError] = useState('')
   const [editingManagerAppointmentId, setEditingManagerAppointmentId] = useState<number | null>(null)
+  const [routeMapAppointmentId, setRouteMapAppointmentId] = useState<number | null>(null)
   const [managerEditDate, setManagerEditDate] = useState('')
   const [managerEditTime, setManagerEditTime] = useState('')
   const [managerEditDoctorId, setManagerEditDoctorId] = useState<number | null>(null)
@@ -441,7 +393,13 @@ export default function App() {
   useEffect(() => {
     if (role !== 'Manager' || page !== 'Appointments') return
     const controller = new AbortController()
-    fetch(`/api/calendar?visits=1&manager=1&page=${managerPage}`, {signal: controller.signal})
+    const searchParams = new URLSearchParams({
+      visits: '1',
+      manager: '1',
+      page: String(managerPage),
+    })
+    if (managerBookingSearch.trim()) searchParams.set('bookingId', managerBookingSearch.trim())
+    fetch(`/api/calendar?${searchParams}`, {signal: controller.signal})
       .then(response => response.ok
         ? response.json()
         : response.json().then(body => Promise.reject(new Error(body.error || 'Unable to load appointments'))))
@@ -489,11 +447,17 @@ export default function App() {
         if (!controller.signal.aborted) setManagerAppointmentsLoading(false)
       })
     return () => controller.abort()
-  }, [revision, role, page, managerPage, today])
+  }, [revision, role, page, managerPage, managerBookingSearch, today])
   useEffect(() => {
     if (role !== 'Manager' || page !== 'Appointments') return
     const controller = new AbortController()
-    fetch(`/api/calendar?manager=1&unassigned=1&page=${unassignedPage}`, {signal: controller.signal})
+    const searchParams = new URLSearchParams({
+      manager: '1',
+      unassigned: '1',
+      page: String(unassignedPage),
+    })
+    if (unassignedBookingSearch.trim()) searchParams.set('bookingId', unassignedBookingSearch.trim())
+    fetch(`/api/calendar?${searchParams}`, {signal: controller.signal})
       .then(response => response.ok
         ? response.json()
         : response.json().then(body => Promise.reject(new Error(body.error || 'Unable to load unassigned appointments'))))
@@ -554,8 +518,11 @@ export default function App() {
         setNearbyDoctorOptions(doctorsByPatient)
         setNearbyPatrolCarOptions(patrolCarsByPatient)
         setAssignmentChoices(Object.fromEntries(rows.map(row => [row.id, {
-          doctorId: row.doctorId ? String(row.doctorId) : '',
-          patrolCarId: row.car != null
+          doctorId: row.doctorId != null
+            ? String(row.doctorId)
+            : String(doctorsByPatient[row.patientId ?? -1]?.find(doctor => doctor.distance_km !== null)?.doctor_id ?? ''),
+          patrolCarId: row.car != null &&
+            patrolCarsByPatient[row.patientId ?? -1]?.some(car => car.patrol_car_id === row.car)
             ? String(row.car)
             : String(patrolCarsByPatient[row.patientId ?? -1]?.find(car => car.distance_km !== null)?.patrol_car_id ?? ''),
         }])))
@@ -573,7 +540,7 @@ export default function App() {
         if (!controller.signal.aborted) setUnassignedLoading(false)
       })
     return () => controller.abort()
-  }, [revision, role, page, unassignedPage, today])
+  }, [revision, role, page, unassignedPage, unassignedBookingSearch, today])
   useEffect(() => {
     if (toast) {
       const t = setTimeout(() => Z(''), 3500);
@@ -594,10 +561,21 @@ export default function App() {
   const [period, setPeriod] = useState('All periods'), [query, setQuery] = useState('')
   const patientName = (v: { patient?: string }) => v.patient || name
 
-  const managers = ['Nora Chen', 'Clinic coordinator']
+  const managers = managerDirectory
   const ownVisits = role === 'Patient'
     ? databasePatientVisits?.patientId === pi ? databasePatientVisits.visits : []
     : databaseRoleVisits
+  const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Nora Chen' : role
+  const liveActor = role === 'Patient' ? pi : role === 'Doctor' ? (doctorId || 0) : role === 'Manager' ? 389 : 1
+  const live = {
+    ...useVisits(role, pi, doctorId, revision),
+    role,
+    actor: liveActor,
+    revision,
+    refresh: () => reloadCalendar(value => value + 1),
+  }
+  const loadError = live.error
+  const clinic = 'Central clinic'
   const sortedManagerAppointments = [...managerAppointments].sort((a, b) =>
     (a.day + a.time).localeCompare(b.day + b.time) ||
     (a.priority ?? 1) - (b.priority ?? 1) ||
@@ -668,6 +646,9 @@ export default function App() {
         throw new Error(result.error || 'Unable to update priority')
       }
       setManagerAppointments(current => current.map(appointment =>
+        appointment.id === appointmentId ? {...appointment, priority} : appointment
+      ))
+      setUnassignedAppointments(current => current.map(appointment =>
         appointment.id === appointmentId ? {...appointment, priority} : appointment
       ))
       reloadCalendar(current => current + 1)
@@ -777,7 +758,7 @@ export default function App() {
                                                                                           onClick={() => setPeriod(t)}>{t} ({ownVisits.filter(v => t === 'All periods' || phase(v) === t).length})</button>)}</div>
     {ownVisits.filter(v => period === 'All periods' || phase(v) === period).sort((a, b) => (b.day + b.time).localeCompare(a.day + a.time)).slice(0,12).map(v =>
       <div className="timelineRow" key={v.id}>
-        <strong>{patientName(v)} · {v.doctor}</strong><span>{v.day} · {v.time} · {v.mode} · {phase(v)} · {label(v)}</span>
+        <strong>{patientName(v)} · {v.doctor}</strong><span>{v.day} · {v.time} · {v.mode} · {phase(v)} · {visitLabel(v)}</span>
       </div>)}{!ownVisits.some(v => period === 'All periods' || phase(v) === period) && <p>No visits in this period.</p>}
   </section>
   const recordList = <History key={role+actor} {...live} compact={page!=="Medical records"}/>
@@ -787,8 +768,8 @@ export default function App() {
       <strong>{v.mode}</strong><small>{v.doctor} · {v.time}</small><small>{v.mode === 'Clinic pickup' ? clinic : 'Online appointment'}</small>
       {role === 'Doctor' && <small>Appointment ID: {v.id}</small>}
     </div>
-    {actions && role==="Patient" && <ConsentButtons visit={v} refresh={live.refresh}/>}
-    {actions && !['transport','arrived','completed'].includes(v.stage) && <div className="actions">
+    {actions && role==="Patient" && <ConsentButtons visit={v as unknown as BoardVisit} refresh={live.refresh}/>}
+    {actions && !['transport','arrived','completed'].includes(v.stage || '') && <div className="actions">
         <button onClick={() => book(v.mode, v)}>Reschedule</button>
         <button onClick={() => {
           C(v.id);
@@ -871,48 +852,77 @@ export default function App() {
                   <strong>{x}</strong><span>{group === 'Manageristrators' ? 'Clinic manageristration' : ownVisits.filter(v => group === 'Doctors' ? v.doctor === x : patientName(v) === x).length + ' appointment(s)'}</span>
                 </div>)}</section>)}</section>}
         {loadError&&<p role="alert">{loadError}</p>}
-        {role!=='Patient'&&['Overview','Appointments','Pickup dispatch','Clinical workspace'].includes(page)&&<VisitBoard key={role+actor} {...live} visits={ownVisits} page={page}/>}
+        {role!=='Patient'&&!(role==='Manager'&&page==='Appointments')&&['Overview','Appointments','Pickup dispatch','Clinical workspace'].includes(page)&&<VisitBoard key={role+actor} {...live} visits={ownVisits as unknown as BoardVisit[]} page={page}/>}
         {role==='Manager'&&page==='People directory'&&<Fleet cars={fleet.rows}/>}
         {fleet.error&&<p role="alert">{fleet.error}</p>}
-        {page === 'Overview' && <>{role === 'Manager' && managerTimeline}
-            <section className="hero"><Town/>
-                <div className="heroText"><span className="heroLabel"><CalendarDays size={15}/>NEXT APPOINTMENT</span>
-                    <h2>{first ? first.mode : 'No upcoming visits'}</h2>
-                    <div className="heroMeta">{first ? <>{fmt(first.day, {
-                      weekday: 'long',
-                      month: 'short',
-                      day: 'numeric'
-                    })} <b>·</b> {first.time} · {label(first)}</> : 'Your next appointment will appear here.'}</div>
-                  {first && <button className="heroLink" onClick={() => {
-                    E(first.id);
-                    M('detail')
-                  }}>View appointment <ChevronRight size={15}/></button>}</div>
-            </section>
-            <div className="sectionTitle"><h2>Quick actions</h2></div>
-            <div
-                className="quick">{(role === 'Patient' ? [[CarFront, 'Clinic pickup', 'Arrange a ride to your clinic', () => book()], [Video, 'Online consultation', 'Schedule a remote visit', () => book('Online consultation')], [HeartPulse, 'My health', 'View conditions and treatments', () => go('My health')]] : role === 'Doctor' ? [[CalendarDays, 'Visit schedule', 'See upcoming appointments', () => go('Appointments')], [ClipboardList, 'New assessment', 'Document a consultation', () => {
-              go('Appointments')
-            }], [FolderOpen, 'Medical records', 'Review visit history', () => go('Medical records')]] : [[CarFront, 'Pickup dispatch', 'Review assigned vehicles', () => go('Pickup dispatch')], [CalendarPlus, 'Book a visit', 'Reserve a time slot', () => book()], [CalendarDays, 'Visit schedule', 'Review appointments', () => go('Appointments')]]).map(([Icon, title, sub, fn]: any, i) =>
-              <button key={title} className="quickCard" onClick={fn}>
-                <div className={'tileIcon i' + i}><Icon size={23}/></div>
-                <strong>{title}</strong><small>{sub}</small><ChevronRight className="edge" size={16}/></button>)}</div>
-            <div className="lower">
-                <section className="panel">
-                    <div className="panelTitle"><h2>Upcoming visits</h2>
-                        <button onClick={() => go('Appointments')}>View all</button>
-                    </div>
-                  {next.slice(0, 2).map(v => visitCard(v))}{!next.length && <p>No upcoming appointments.</p>}</section>
-                <section className="panel">
-                    <div className="panelTitle"><h2>{role === 'Manager' ? 'Pickup queue' : 'Recent records'}</h2>
-                        <button onClick={() => go(role === 'Manager' ? 'Pickup dispatch' : 'Medical records')}>View all
-                        </button>
-                    </div>
-                  {role === 'Manager' ? next.filter(v => v.car).slice(0, 2).map(v => visitCard(v)) : recordList}</section>
-            </div>
-        </>}
-        {role === 'Admin' && page === 'Appointments' && <section className="panel managerTime managerUnassignedPanel">
+        {page === 'Overview' && role === 'Patient' &&
+          <PatientDashboard
+            town={<Town/>}
+            nextAppointment={<h2>{first ? first.mode : 'No upcoming visits'}</h2>}
+            firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
+            onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
+            onBookPickup={() => book()}
+            onBookOnline={() => book('Online consultation')}
+            onHealth={() => go('My health')}
+            onAppointments={() => go('Appointments')}
+            upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
+            recentRecords={recordList}
+            onMedicalRecords={() => go('Medical records')}
+          />}
+        {page === 'Overview' && role === 'Doctor' &&
+          <DoctorDashboard
+            town={<Town/>}
+            nextAppointment={<h2>{first ? first.mode : 'No upcoming visits'}</h2>}
+            firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
+            onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
+            onAppointments={() => go('Appointments')}
+            onMedicalRecords={() => go('Medical records')}
+            upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
+            recentRecords={recordList}
+            onNewAssessment={() => go('Appointments')}
+          />}
+        {page === 'Overview' && role === 'Admin' &&
+          <AdminDashboard
+            town={<Town/>}
+            nextAppointment={<h2>{first ? first.mode : 'No upcoming visits'}</h2>}
+            firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
+            onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
+            onDispatch={() => go('Pickup dispatch')}
+            onBook={() => book()}
+            onAppointments={() => go('Appointments')}
+            upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
+            pickupHistory={next.filter(v=>v.mode==='Clinic pickup').slice(0,2).map(v=>visitCard(v))}
+            onPickupDispatch={() => go('Pickup dispatch')}
+          />}
+        {page === 'Overview' && role === 'Manager' &&
+          <ManagerDashboard
+            town={<Town/>}
+            timeline={managerTimeline}
+            nextAppointment={<h2>{first ? first.mode : 'No upcoming visits'}</h2>}
+            firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
+            onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
+            onDispatch={() => go('Pickup dispatch')}
+            onBook={() => book()}
+            onAppointments={() => go('Appointments')}
+            upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
+            pickupQueue={next.filter(v=>v.car).slice(0,2).map(v=>visitCard(v))}
+          />}
+        {role === 'Manager' && page === 'Appointments' && <section className="panel managerTime managerUnassignedPanel">
           <div className="panelTitle">
             <h2>Appointments awaiting assignment ({unassignedTotal})</h2>
+            <input
+              className="assignmentSearch"
+              type="search"
+              aria-label="Search booking ID"
+              placeholder="Search booking ID"
+              value={unassignedBookingSearch}
+              onChange={event => {
+                setUnassignedBookingSearch(event.target.value)
+                setUnassignedPage(1)
+                setUnassignedLoading(true)
+                setUnassignedError('')
+              }}
+            />
           </div>
           <p className="assignmentHint">Clinic pickups without a patrol car and any appointments without a doctor are listed here.</p>
           {unassignedLoading && <p role="status">Loading unassigned appointments…</p>}
@@ -927,7 +937,7 @@ export default function App() {
             return <div className="assignmentRow timelineRow" key={appointment.id}>
               <div className="managerAppointmentDetails">
                 <strong>Booking ID: {appointment.id} · Patient: {patientName(appointment)} (ID: {appointment.patientId})</strong>
-                <span>{appointment.day} · {appointment.time} · {appointment.mode} · Priority {appointment.priority}</span>
+                <span>{appointment.day} · {appointment.time} · {appointment.mode}</span>
               </div>
               <label>
                 Doctor
@@ -964,17 +974,33 @@ export default function App() {
                       }))}
                     >
                       <option value="">Select patrol car</option>
-                      {currentCar && !currentCar.is_available &&
-                        <option value={currentCar.patrol_car_id}>Car {currentCar.patrol_car_id} (unavailable)</option>}
                       {nearbyCars.map(car =>
                         <option key={car.patrol_car_id} value={car.patrol_car_id}>
                           Car {car.patrol_car_id} · {car.distance_km === null ? 'distance unavailable' : `${car.distance_km.toFixed(1)} km`}
                         </option>
                       )}
+                      {currentCar && !currentCar.is_available &&
+                        <option value={currentCar.patrol_car_id}>Car {currentCar.patrol_car_id} (unavailable)</option>}
                       {nearbyCars.length === 0 && <option value="" disabled>No available patrol cars</option>}
                     </select>
                   </label>
                 : <span>Patrol car not required</span>}
+              <label className="assignmentPriority">
+                Priority
+                <span className={`priorityControl priority-${appointment.priority ?? 1}`}>
+                  <b>Priority {appointment.priority ?? 1}</b>
+                  <select
+                    aria-label={`Priority for appointment ${appointment.id}`}
+                    value={appointment.priority ?? 1}
+                    disabled={priorityUpdateId !== null || assignmentSavingId !== null}
+                    onChange={event => updateManagerPriority(appointment.id, Number(event.target.value))}
+                  >
+                    {[1, 2, 3, 4, 5].map(priority =>
+                      <option key={priority} value={priority}>{priority}</option>
+                    )}
+                  </select>
+                </span>
+              </label>
               <button
                 type="button"
                 className="managerEditButton"
@@ -984,7 +1010,9 @@ export default function App() {
             </div>
           })}
           {!unassignedLoading && !unassignedError && unassignedAppointments.length === 0 &&
-            <p>No appointments are waiting for assignment.</p>}
+            <p>{unassignedBookingSearch.trim()
+              ? 'No matching booking IDs are waiting for assignment.'
+              : 'No upcoming appointments are waiting for assignment.'}</p>}
           <div className="appointmentPagination" aria-label="Unassigned appointment pagination">
             <span>Showing {unassignedTotal ? (unassignedPage - 1) * 10 + 1 : 0}–{Math.min(unassignedPage * 10, unassignedTotal)} of {unassignedTotal}</span>
             <button type="button" disabled={unassignedPage <= 1 || unassignedLoading}
@@ -1007,8 +1035,23 @@ export default function App() {
               onClick={() => goToUnassignedPage(unassignedPage + 1)}>Next</button>
           </div>
         </section>}
-        {role === 'Manager' && page === 'Appointments' && <section className="panel managerTime">
-          <div className="panelTitle"><h2>Appointments ({managerTotal})</h2></div>
+        {role === 'Manager' && page === 'Appointments' && <section className="panel managerTime managerUnassignedPanel">
+          <div className="panelTitle">
+            <h2>Appointments ({managerTotal})</h2>
+            <input
+              className="assignmentSearch"
+              type="search"
+              aria-label="Search appointments by booking ID"
+              placeholder="Search booking ID"
+              value={managerBookingSearch}
+              onChange={event => {
+                setManagerBookingSearch(event.target.value)
+                setManagerPage(1)
+                setManagerAppointmentsLoading(true)
+                setManagerAppointmentsError('')
+              }}
+            />
+          </div>
           {managerAppointmentsLoading && <p role="status">Loading appointments…</p>}
           {managerAppointmentsError && <p role="alert">{managerAppointmentsError}</p>}
           {priorityUpdateError && <p role="alert">{priorityUpdateError}</p>}
@@ -1080,16 +1123,27 @@ export default function App() {
                     </div>
                     {managerEditError && <p role="alert">{managerEditError}</p>}
                   </form>
-                : <button type="button" className="managerEditButton" onClick={() => {
-                    setEditingManagerAppointmentId(v.id)
-                    setManagerEditDate(v.day)
-                    setManagerEditTime(v.time)
-                    setManagerEditDoctorId(v.doctorId ?? null)
-                    setManagerEditError('')
-                  }}>Edit</button>}
+                : <div style={{ display: 'flex', gap: 8 }}>
+                    {v.mode === 'Clinic pickup' && v.car != null &&
+                      <button type="button" className="managerEditButton"
+                        aria-expanded={routeMapAppointmentId === v.id}
+                        onClick={() => setRouteMapAppointmentId(routeMapAppointmentId === v.id ? null : v.id)}>
+                        {routeMapAppointmentId === v.id ? 'Hide map' : 'Route map'}
+                      </button>}
+                    <button type="button" className="managerEditButton" onClick={() => {
+                      setEditingManagerAppointmentId(v.id)
+                      setManagerEditDate(v.day)
+                      setManagerEditTime(v.time)
+                      setManagerEditDoctorId(v.doctorId ?? null)
+                      setManagerEditError('')
+                    }}>Edit</button>
+                  </div>}
+              {routeMapAppointmentId === v.id && <AppointmentRouteMap appointmentId={v.id}/>}
             </div>)}
           {!managerAppointmentsLoading && !managerAppointmentsError && managerAppointments.length === 0 &&
-            <p>No appointments from today onward.</p>}
+            <p>{managerBookingSearch.trim()
+              ? 'No appointments match that booking ID.'
+              : 'No appointments from today onward.'}</p>}
           <div className="appointmentPagination" aria-label="Appointment pagination">
             <span>Showing {managerTotal ? (managerPage - 1) * managerPageSize + 1 : 0}–{Math.min(managerPage * managerPageSize, managerTotal)} of {managerTotal}</span>
             <button type="button" disabled={managerPage <= 1 || managerAppointmentsLoading}
@@ -1168,15 +1222,15 @@ export default function App() {
               Z('Profile saved')
             }}/>}
         {page === 'Patient map' && role === 'Patient' && <PatientMap key={pi} patientId={String(pi)}/>}
-        <WorkflowWorkspace
+        {!(role === 'Manager' && page === 'Appointments') && <WorkflowWorkspace
           key={`${role}-${actor}`}
           role={role as 'Patient' | 'Doctor' | 'Manager'}
           page={page}
-          actor={actor}
+          actor={liveActor}
           revision={revision}
           refresh={() => reloadCalendar(value => value + 1)}
           notify={Z}
-        />
+        />}
         <footer><ShieldCheck size={14}/> Database-backed care workspace <i/> PostgreSQL</footer>
       </div>
     </main>
@@ -1184,7 +1238,7 @@ export default function App() {
         <section className={modal === 'book' ? 'dialog booking' : 'dialog'} role="dialog" aria-modal="true"
                  aria-label="Care details">
             <button className="close" aria-label="Close dialog" onClick={() => M('')}><X size={19}/></button>
-          {modal==='book'?<Availability role={role} doctors={doctorRecords} patients={patientRecords} mode={mode} doctorId={editing?.doctorId??doctorId} patientId={editing?.patientId??pi} initial={editing?.day} symptoms={editing?.symptoms} duration={editing&&new Date(editing.ended.replace(' ','T')).getTime()-new Date(editing.day+'T'+editing.time).getTime()===3600000?60:30} edit={edit} done={()=>{reloadCalendar(x=>x+1);M('');go('Appointments');Z(edit?'Appointment updated':'Appointment confirmed')}}/> : modal==='cancel'?<><h2>Cancel this visit?</h2><p>The reserved time will become available
+          {modal==='book'?<Availability role={role} doctors={doctorRecords} patients={patientRecords} mode={mode} doctorId={editing?.doctorId??doctorId} patientId={editing?.patientId??pi} initial={editing?.day} symptoms={editing?.symptoms} duration={editing&&editing.ended?new Date(editing.ended.replace(' ','T')).getTime()-new Date(editing.day+'T'+editing.time).getTime()===3600000?60:30:30} edit={edit} done={()=>{reloadCalendar(x=>x+1);M('');go('Appointments');Z(edit?'Appointment updated':'Appointment confirmed')}}/> : modal==='cancel'?<><h2>Cancel this visit?</h2><p>The reserved time will become available
             again.</p>
             <button className="primary" onClick={async () => {
               const response=await fetch('/api/pickup?role='+role+'&id='+actor,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancel',visit:confirm})})
@@ -1197,7 +1251,7 @@ export default function App() {
             </button>
           </> : modal === 'detail' ? <><h2>Appointment details</h2>{ownVisits.filter(v => v.id === edit).map(v => <div
             key={v.id}>{visitCard(v)}
-            <p>{v.mode==='Clinic pickup'?v.address+' · '+label(v):'Online consultation'}</p>
+            <p>{v.mode==='Clinic pickup'?(v.address || 'Clinic pickup')+' · '+visitLabel(v):'Online consultation'}</p>
           </div>)}</> : null}</section>
     </div>}{toast && <div role="status" className="toast"><Check size={16}/>{toast}</div>}</div>
 }

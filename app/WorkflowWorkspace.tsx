@@ -1,9 +1,18 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Check, Pencil } from 'lucide-react'
 import { LocationMap } from './LocationMap'
 import { WorkflowRouteMap, type RouteLeg } from './WorkflowRouteMap'
 import './workflow.css'
+
+type PickupLocation = {
+  id: string
+  label: string
+  address: string
+  latitude: number
+  longitude: number
+}
 
 type Props = {
   role: 'Patient' | 'Doctor' | 'Manager'
@@ -114,8 +123,21 @@ function formattedSlot(start?: string, end?: string) {
   return `${start.replace('T', ' ').slice(0, 16)}${end ? ` – ${end.replace('T', ' ').slice(11, 16)}` : ''}`
 }
 
+function dayKey(value: Date) {
+  const year = value.getFullYear()
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  const day = String(value.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify }: Props) {
   const [appointments, setAppointments] = useState<Appointment[]>([])
+  const [consultationPage, setConsultationPage] = useState(1)
+  const [consultationTotal, setConsultationTotal] = useState(0)
+  const [consultationTotalPages, setConsultationTotalPages] = useState(1)
+  const [appointmentSearch, setAppointmentSearch] = useState('')
+  const [includePastAppointments, setIncludePastAppointments] = useState(false)
+  const [includeCompletedAppointments, setIncludeCompletedAppointments] = useState(false)
   const [details, setDetails] = useState<Details>(emptyDetails)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const selectedIdRef = useRef<number | null>(selectedId)
@@ -125,9 +147,15 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   const [notice, setNotice] = useState('')
   const [symptoms, setSymptoms] = useState('')
   const [pickupAddress, setPickupAddress] = useState('')
+  const [isPickupAddressEditable, setIsPickupAddressEditable] = useState(false)
+  const pickupAddressInputRef = useRef<HTMLInputElement>(null)
   const [start, setStart] = useState('')
+  const [requestDate, setRequestDate] = useState('')
   const [latitude, setLatitude] = useState<number | null>(null)
   const [longitude, setLongitude] = useState<number | null>(null)
+  const [pickupLocations, setPickupLocations] = useState<PickupLocation[]>([])
+  const [selectedPickupLocationId, setSelectedPickupLocationId] = useState<string | null>(null)
+  const [pickupLocationsLoading, setPickupLocationsLoading] = useState(false)
   const [submissionKey, setSubmissionKey] = useState('')
   const [priority, setPriority] = useState(3)
   const [doctorChoice, setDoctorChoice] = useState('')
@@ -139,13 +167,101 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   const [routeTime, setRouteTime] = useState('')
   const [diagnosis, setDiagnosis] = useState('')
   const [treatment, setTreatment] = useState('')
-  const [consultationTime, setConsultationTime] = useState('')
+  const [isSecret, setIsSecret] = useState(false)
+  const [secretReason, setSecretReason] = useState('')
+  const [evidenceFiles, setEvidenceFiles] = useState<File[]>([])
+  const [recordingConsentConfirmed, setRecordingConsentConfirmed] = useState(false)
 
   const roleUrl = useMemo(() => {
     const query = new URLSearchParams({ role })
     if (role !== 'Manager') query.set('actor', String(actor))
+    if (role === 'Doctor' && page === 'Consultation') {
+      query.set('page', String(consultationPage))
+      if (appointmentSearch.trim()) query.set('appointmentId', appointmentSearch.trim())
+      if (includePastAppointments) query.set('includePast', '1')
+      if (includeCompletedAppointments) query.set('includeCompleted', '1')
+    }
     return `/api/workflow?${query.toString()}`
-  }, [role, actor])
+  }, [role, actor, page, consultationPage, appointmentSearch, includePastAppointments, includeCompletedAppointments])
+  const consultationPageNumbers = Array.from(new Set([
+    1, 2, 3,
+    consultationPage - 1,
+    consultationPage,
+    consultationPage + 1,
+    consultationTotalPages,
+  ])).filter(pageNumber => pageNumber >= 1 && pageNumber <= consultationTotalPages).sort((a, b) => a - b)
+
+  useEffect(() => {
+    setRequestDate(dayKey(new Date()))
+  }, [])
+
+  useEffect(() => {
+    if (role !== 'Patient' || page !== 'Request appointment') return
+    const controller = new AbortController()
+
+    Promise.resolve().then(() => {
+      if (controller.signal.aborted) return null
+      setPickupLocationsLoading(true)
+      setPickupLocations([])
+      setSelectedPickupLocationId(null)
+      setPickupAddress('')
+      setIsPickupAddressEditable(false)
+      setLatitude(null)
+      setLongitude(null)
+      return Promise.all([
+        requestJson(`/api/patients/${actor}/profile`, {signal: controller.signal}),
+        requestJson(`/api/patients/${actor}/emergency-locations`, {signal: controller.signal}),
+      ])
+    }).then(result => {
+      if (!result || controller.signal.aborted) return
+      const [profile, emergencyLocations] = result
+      const options: PickupLocation[] = []
+      const currentLat = profile.latitude == null ? null : Number(profile.latitude)
+      const currentLng = profile.longitude == null ? null : Number(profile.longitude)
+      if (currentLat !== null && currentLng !== null
+        && Number.isFinite(currentLat) && Number.isFinite(currentLng)
+        && currentLat >= -90 && currentLat <= 90 && currentLng >= -180 && currentLng <= 180) {
+        options.push({
+          id: 'current',
+          label: 'Current location',
+          address: profile.current_address?.trim() || 'Current profile location',
+          latitude: currentLat,
+          longitude: currentLng,
+        })
+      }
+
+      for (const item of emergencyLocations as Array<{location_no: number; latitude: number | string; longitude: number | string; emergency_address: string | null}>) {
+        const lat = Number(item.latitude)
+        const lng = Number(item.longitude)
+        if (!Number.isInteger(Number(item.location_no)) || !Number.isFinite(lat) || !Number.isFinite(lng)
+          || lat < -90 || lat > 90 || lng < -180 || lng > 180) continue
+        options.push({
+          id: `emergency-${item.location_no}`,
+          label: `Emergency location ${item.location_no}`,
+          address: item.emergency_address?.trim() || `Emergency location ${item.location_no}`,
+          latitude: lat,
+          longitude: lng,
+        })
+      }
+
+      setPickupLocations(options)
+      const first = options[0]
+      if (first) {
+        setSelectedPickupLocationId(first.id)
+        setPickupAddress(first.address)
+        setLatitude(first.latitude)
+        setLongitude(first.longitude)
+        setError('')
+      } else {
+        setError('No saved pickup locations are available. Add a current location or emergency location in your profile first.')
+      }
+    }).catch(reason => {
+      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Unable to load your saved pickup locations.')
+    }).finally(() => {
+      if (!controller.signal.aborted) setPickupLocationsLoading(false)
+    })
+    return () => controller.abort()
+  }, [role, page, actor])
 
   useEffect(() => {
     selectedIdRef.current = selectedId
@@ -155,22 +271,31 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
     try {
       const data = await requestJson(roleUrl, signal ? { signal } : undefined)
       setError('')
-      setAppointments(data.appointments || [])
+      const loadedAppointments: Appointment[] = data.appointments || []
+      if (role === 'Doctor' && page === 'Consultation') {
+        const totalPages = data.totalPages || 1
+        setConsultationTotal(data.total || 0)
+        setConsultationTotalPages(totalPages)
+        if (consultationPage > totalPages) {
+          setConsultationPage(totalPages)
+          return
+        }
+      }
+      setAppointments(loadedAppointments)
       if (role === 'Manager') {
         const currentId = selectedIdRef.current
-        const nextId = currentId && data.appointments.some((item: Appointment) => item.appointment_id === currentId)
+        const nextId = currentId && loadedAppointments.some((item: Appointment) => item.appointment_id === currentId)
           ? currentId
-          : data.appointments[0]?.appointment_id || null
+          : loadedAppointments[0]?.appointment_id || null
         setSelectedId(nextId)
       } else if (role === 'Doctor') {
-        const current = data.appointments.find((appointment: Appointment) =>
+        const current = loadedAppointments.find((appointment: Appointment) =>
           appointment.appointment_id === selectedIdRef.current && appointment.status === 'scheduled',
         )
-        const selected = current || data.appointments.find((appointment: Appointment) => appointment.status === 'scheduled')
+        const selected = current || loadedAppointments.find((appointment: Appointment) => appointment.status === 'scheduled')
         setSelectedId(selected?.appointment_id || null)
         if (selected) {
           setSymptoms(selected.symptoms || selected.request_symptoms || '')
-          setConsultationTime(slotStart(selected).replace(' ', 'T').slice(0, 16))
         }
       }
     } catch (reason) {
@@ -180,7 +305,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
     } finally {
       if (!signal?.aborted) setLoading(false)
     }
-  }, [roleUrl, role])
+  }, [roleUrl, role, page, consultationPage])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -230,15 +355,35 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
     ? details.appointment
     : null
   const assignedCarCandidate = details.cars.find(car => car.patrol_car_id === managerDetail?.patrol_car_id)
-  const request = useCallback(async (action: string, values: Record<string, unknown>) => {
+  const request = useCallback(async (
+    action: string,
+    values: Record<string, unknown>,
+    files: File[] = [],
+    consentConfirmed = false,
+  ) => {
     setBusy(true)
     setError('')
     setNotice('')
     try {
+      const payload = { role, actor, action, ...values }
+      let body: BodyInit
+      let headers: HeadersInit | undefined
+      if (files.length) {
+        const formData = new FormData()
+        for (const [key, value] of Object.entries(payload)) {
+          formData.append(key, value == null ? '' : String(value))
+        }
+        formData.append('recordingConsentConfirmed', String(consentConfirmed))
+        for (const file of files) formData.append('evidence', file)
+        body = formData
+      } else {
+        headers = { 'Content-Type': 'application/json' }
+        body = JSON.stringify(payload)
+      }
       await requestJson('/api/workflow', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role, actor, action, ...values }),
+        headers,
+        body,
       })
       setNotice('Saved successfully.')
       refresh()
@@ -256,6 +401,9 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!start) return setError('Choose a requested date and time.')
+    if (!selectedPickupLocationId || latitude === null || longitude === null) {
+      return setError('Choose one of your saved pickup locations.')
+    }
     const requestedStart = new Date(start)
     const requestedEnd = new Date(requestedStart.getTime() + 30 * 60000)
     const requestKey = submissionKey || crypto.randomUUID()
@@ -271,10 +419,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
     })
     if (saved) {
       setSymptoms('')
-      setPickupAddress('')
       setStart('')
-      setLatitude(null)
-      setLongitude(null)
       setSubmissionKey('')
       setNotice('Request submitted. You can follow it under My appointment.')
     }
@@ -329,23 +474,106 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   if (role === 'Patient') {
     if (page === 'Request appointment') return <div className="workflowStack">
       <section className="panel form workflowForm">
-        <div>
-          <h2>Tell us what care and pickup you need</h2>
-          <p>Choose your pickup point on the map and request a 30-minute appointment slot. A manager will confirm the doctor and patrol car.</p>
-        </div>
         <form className="form" onSubmit={submitRequest}>
           <label>Symptoms<textarea required maxLength={4000} value={symptoms} onChange={event => setSymptoms(event.target.value)} placeholder="Describe what you are experiencing."/></label>
-          <label>Pickup address<input required maxLength={500} value={pickupAddress} onChange={event => setPickupAddress(event.target.value)} placeholder="Street address or pickup directions"/></label>
-          <label>Requested date and time<input required type="datetime-local" value={start} onChange={event => setStart(event.target.value)}/></label>
-          <div>
-            <strong>Pickup location</strong>
-            <LocationMap latitude={latitude} longitude={longitude} onChange={(lat, lng) => {
-              setLatitude(lat)
-              setLongitude(lng)
-            }}/>
-            {latitude !== null && longitude !== null && <small>Selected coordinates: {latitude.toFixed(5)}, {longitude.toFixed(5)}</small>}
+          <div className="requestedSlotGrid">
+            <label className="requestedDateField">
+              Date
+              <input
+                aria-label="Requested date"
+                required
+                type="date"
+                value={requestDate}
+                onChange={event => {
+                  setRequestDate(event.target.value)
+                  setStart('')
+                }}
+              />
+            </label>
+            <div className="requestedTimeField">
+              <strong className="fieldLabel">Time</strong>
+              {requestDate && <>
+                <div className="requestedTimeOptions">
+                {Array.from({length: 16}, (_, timeIndex) => {
+                  const totalMinutes = 9 * 60 + timeIndex * 30
+                  const hours = String(Math.floor(totalMinutes / 60)).padStart(2, '0')
+                  const minutes = String(totalMinutes % 60).padStart(2, '0')
+                  const time = `${hours}:${minutes}`
+                  const value = `${requestDate}T${time}`
+                  return <button
+                    type="button"
+                    key={value}
+                    aria-pressed={start === value}
+                    onClick={() => setStart(value)}
+                  >{time}</button>
+                })}
+                </div>
+              </>}
+            </div>
+            {start ? <p className="requestedTimeSummary">Selected: {start.replace('T', ' · ')}</p> : null}
           </div>
-          <button className="primary" disabled={busy}>{busy ? 'Submitting…' : 'Submit request'}</button>
+          <div className="pickupLocationPicker">
+            <div className="pickupDetailsRow">
+              <div className="pickupLocationField">
+                <label htmlFor="pickup-location-select">Pickup location</label>
+                {pickupLocationsLoading
+                  ? <p role="status">Loading your saved locations…</p>
+                  : pickupLocations.length
+                    ? <select id="pickup-location-select" required value={selectedPickupLocationId || ''} onChange={event => {
+                      const location = pickupLocations.find(item => item.id === event.target.value)
+                      if (!location) return
+                      setSelectedPickupLocationId(location.id)
+                      setPickupAddress(location.address)
+                      setIsPickupAddressEditable(false)
+                      setLatitude(location.latitude)
+                      setLongitude(location.longitude)
+                    }}>
+                      {pickupLocations.map(location => <option key={location.id} value={location.id}>{location.label}</option>)}
+                    </select>
+                    : <p className="pickupLocationEmpty">No saved locations found. Add a current or emergency location in your patient profile.</p>}
+              </div>
+              <div className="pickupAddressField">
+                <label htmlFor="pickup-address">Pickup address</label>
+                <div className="pickupAddressControl">
+                  <input
+                    ref={pickupAddressInputRef}
+                    id="pickup-address"
+                    type="text"
+                    required
+                    maxLength={500}
+                    value={pickupAddress}
+                    readOnly={!isPickupAddressEditable}
+                    placeholder="Choose a saved pickup location"
+                    onChange={event => setPickupAddress(event.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="pickupAddressEdit"
+                    aria-label={isPickupAddressEditable ? 'Save pickup address edit' : 'Edit pickup address'}
+                    title={isPickupAddressEditable ? 'Save address' : 'Edit address'}
+                    onClick={() => {
+                      setIsPickupAddressEditable(!isPickupAddressEditable)
+                      pickupAddressInputRef.current?.focus()
+                    }}
+                  >
+                    {isPickupAddressEditable ? <Check size={18} aria-hidden="true"/> : <Pencil size={18} aria-hidden="true"/>}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <LocationMap latitude={latitude} longitude={longitude} interactive={false}
+              locations={pickupLocations} selectedLocationId={selectedPickupLocationId}
+              onSelectLocation={id => {
+                const location = pickupLocations.find(item => item.id === id)
+                if (!location) return
+                setSelectedPickupLocationId(location.id)
+                setPickupAddress(location.address)
+                setIsPickupAddressEditable(false)
+                setLatitude(location.latitude)
+                setLongitude(location.longitude)
+              }}/>
+          </div>
+          <button className="primary" disabled={busy || pickupLocationsLoading || !selectedPickupLocationId || !start}>{busy ? 'Submitting…' : 'Submit request'}</button>
         </form>
       </section>
       <WorkflowFeedback error={error} notice={notice}/>
@@ -379,42 +607,167 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   if (role === 'Doctor') {
     return <div className="workflowStack">
       <section className="panel">
-        <div className="panelTitle"><h2>Assigned appointments</h2><button onClick={() => void load()}>Refresh</button></div>
+        <div className="panelTitle">
+          <h2>Assigned appointments{page === 'Consultation' ? ` (${consultationTotal})` : ''}</h2>
+          {page === 'Consultation' && <div className="consultationFilters">
+            <label>
+              <input
+                type="checkbox"
+                checked={includePastAppointments}
+                onChange={event => {
+                  setIncludePastAppointments(event.target.checked)
+                  setConsultationPage(1)
+                  setLoading(true)
+                }}
+              />
+              Include past appointments
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={includeCompletedAppointments}
+                onChange={event => {
+                  setIncludeCompletedAppointments(event.target.checked)
+                  setConsultationPage(1)
+                  setLoading(true)
+                }}
+              />
+              Include completed
+            </label>
+          </div>}
+          {page === 'Consultation' && <input
+            className="workflowAppointmentSearch"
+            type="search"
+            aria-label="Search by appointment ID"
+            placeholder="Search appointment ID"
+            value={appointmentSearch}
+            onChange={event => {
+              setAppointmentSearch(event.target.value)
+              setConsultationPage(1)
+              setLoading(true)
+            }}
+          />}
+          <button onClick={() => void load()}>Refresh</button>
+        </div>
         {loading && <p role="status">Loading assigned appointments…</p>}
-        {!loading && !appointments.length && <p>No appointments are assigned to this doctor.</p>}
+        {!loading && !appointments.length && <p>{page === 'Consultation'
+          ? 'No upcoming appointments are assigned to this doctor.'
+          : 'No appointments are assigned to this doctor.'}</p>}
         {appointments.map(appointment => <button
           className={`workflowAppointment workflowSelect ${selectedId === appointment.appointment_id ? 'selected' : ''}`}
           key={appointment.appointment_id}
           onClick={() => {
             setSelectedId(appointment.appointment_id)
-            setSymptoms(appointment.symptoms || '')
-            setConsultationTime(slotStart(appointment).replace(' ', 'T').slice(0, 16))
+            setSymptoms(appointment.symptoms || appointment.request_symptoms || '')
+            setEvidenceFiles([])
+            setRecordingConsentConfirmed(false)
           }}>
-          <strong>#{appointment.appointment_id} · {appointment.patient_name}</strong>
-          <span>{formattedSlot(slotStart(appointment), slotEnd(appointment))} · {appointment.status}</span>
-          <span>{appointment.clinic_address || 'Clinic not set'} · {appointment.symptoms || 'No symptoms provided'}</span>
+          <strong>
+            #{appointment.appointment_id}
+            {appointment.patient_name && <> · {appointment.patient_name}</>}
+          </strong>
+          {(slotStart(appointment) || appointment.status) && <span>
+            {slotStart(appointment) && formattedSlot(slotStart(appointment), slotEnd(appointment))}
+            {slotStart(appointment) && appointment.status && ' · '}
+            {appointment.status}
+          </span>}
+          {(appointment.clinic_address || appointment.symptoms || appointment.request_symptoms) && <span>
+            {[appointment.clinic_address, appointment.symptoms || appointment.request_symptoms]
+              .filter((value): value is string => Boolean(value))
+              .join(' · ')}
+          </span>}
         </button>)}
+        {page === 'Consultation' && <div className="appointmentPagination" aria-label="Assigned appointment pagination">
+          <span>{consultationTotal} appointments · 20 per page</span>
+          <button
+            type="button"
+            disabled={consultationPage <= 1 || loading}
+            onClick={() => setConsultationPage(current => current - 1)}
+          >Previous</button>
+          {consultationPageNumbers.map((pageNumber, index) => {
+            const previousPage = consultationPageNumbers[index - 1]
+            return <span className="pageNumberGroup" key={pageNumber}>
+              {previousPage && pageNumber - previousPage > 1 && <span aria-hidden="true">…</span>}
+              <button
+                type="button"
+                aria-label={`Go to appointment page ${pageNumber}`}
+                aria-current={pageNumber === consultationPage ? 'page' : undefined}
+                className={pageNumber === consultationPage ? 'currentPage' : ''}
+                disabled={loading}
+                onClick={() => setConsultationPage(pageNumber)}
+              >{pageNumber}</button>
+            </span>
+          })}
+          <button
+            type="button"
+            disabled={consultationPage >= consultationTotalPages || loading}
+            onClick={() => setConsultationPage(current => current + 1)}
+          >Next</button>
+        </div>}
       </section>
       {page === 'Consultation' && selected && selected.status === 'scheduled' && <form className="panel form workflowForm" onSubmit={async event => {
         event.preventDefault()
+        if (evidenceFiles.length && !recordingConsentConfirmed) {
+          setError('Confirm that the patient or guardian consented before recording and uploading evidence.')
+          return
+        }
         const saved = await request('consultation', {
           appointmentId: selected.appointment_id,
           diagnosis,
           symptoms,
           treatment,
-          diagnosisDatetime: consultationTime,
-        })
+          isSecret,
+          secretReason,
+        }, evidenceFiles, recordingConsentConfirmed)
         if (saved) {
           setDiagnosis('')
           setTreatment('')
+          setIsSecret(false)
+          setSecretReason('')
+          setEvidenceFiles([])
+          setRecordingConsentConfirmed(false)
         }
       }}>
-        <h2>Consultation · {selected.patient_name}</h2>
+        <h2>Consultation · Appointment #{selected.appointment_id} · {selected.patient_name}</h2>
         <p>{formattedSlot(slotStart(selected), slotEnd(selected))} · {selected.clinic_address || 'Clinic not set'}</p>
         <p><b>Reported symptoms:</b> {selected.symptoms || 'No symptoms provided'}</p>
-        <label>Consultation time<input required type="datetime-local" value={consultationTime} onChange={event => setConsultationTime(event.target.value)}/></label>
+        <p>Consultation time is fixed to the appointment start time.</p>
         <label>Diagnosis<textarea required maxLength={4000} value={diagnosis} onChange={event => setDiagnosis(event.target.value)}/></label>
         <label>Treatment provided<textarea maxLength={4000} value={treatment} onChange={event => setTreatment(event.target.value)}/></label>
+        <label className="secretCheckbox">
+          <input
+            type="checkbox"
+            checked={isSecret}
+            onChange={event => {
+              setIsSecret(event.target.checked)
+              if (!event.target.checked) setSecretReason('')
+            }}
+          />
+          Is secret
+        </label>
+        {isSecret && <label>Secret reason<textarea required maxLength={4000} value={secretReason} onChange={event => setSecretReason(event.target.value)}/></label>}
+        <label>Images or videos
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm"
+            multiple
+            onChange={event => {
+              setEvidenceFiles(Array.from(event.target.files || []))
+              setRecordingConsentConfirmed(false)
+            }}
+          />
+        </label>
+        {evidenceFiles.length > 0 && <>
+          <p>{evidenceFiles.length} file(s) selected. Maximum 5 files, 25 MB each and 50 MB total.</p>
+          <label className="recordingConsent">
+            <input
+              type="checkbox"
+              checked={recordingConsentConfirmed}
+              onChange={event => setRecordingConsentConfirmed(event.target.checked)}
+            />
+            I confirm the patient or guardian consented before the evidence was recorded and stored.
+          </label>
+        </>}
         <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save record and complete appointment'}</button>
       </form>}
       {page === 'Consultation' && (!selected || selected.status !== 'scheduled') && <section className="panel"><p>Select one of your scheduled appointments to complete its consultation.</p></section>}

@@ -46,6 +46,7 @@ export async function GET(req: NextRequest) {
       q.has("page")
     ) {
       const page = Number(q.get("page") || 1);
+      const bookingSearch = q.get("bookingId")?.trim() ?? "";
       const pageSize = 10;
       const offset = (page - 1) * pageSize;
       if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(offset))
@@ -74,6 +75,11 @@ export async function GET(req: NextRequest) {
           JOIN patient p USING(patient_id)
           LEFT JOIN doctor d USING(doctor_id)
           WHERE a.status IS DISTINCT FROM 'cancelled'
+            AND a.scheduled_start >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Taipei')
+            AND (
+              ${bookingSearch} = ''
+              OR a.appointment_id::text ILIKE '%' || ${bookingSearch} || '%'
+            )
             AND (
               a.doctor_id IS NULL
               OR (a.appointment_type = 'Clinic pickup' AND a.patrol_car_id IS NULL)
@@ -111,6 +117,7 @@ export async function GET(req: NextRequest) {
     }
     if (q.get("manager") === "1" && q.has("visits")) {
       const page = Number(q.get("page") || 1);
+      const bookingSearch = q.get("bookingId")?.trim() ?? "";
       const pageSize = 10;
       const offset = (page - 1) * pageSize;
       if (
@@ -147,6 +154,10 @@ export async function GET(req: NextRequest) {
           WHERE a.status IS DISTINCT FROM 'cancelled'
             AND a.scheduled_start >=
               ((now() AT TIME ZONE 'Asia/Taipei')::date)::timestamp
+            AND (
+              ${bookingSearch} = ''
+              OR a.appointment_id::text ILIKE '%' || ${bookingSearch} || '%'
+            )
         )
         SELECT
           (SELECT count(*) FROM filtered) AS total,
