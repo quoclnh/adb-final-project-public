@@ -6,7 +6,7 @@ const reply = (data: unknown, status = 200) =>
     status,
     headers: { "Cache-Control": "private, no-store" },
   });
-const actor = "Jing-Li Chen (Manager)";
+const actor = "Demo manager (unauthenticated)";
 async function clear(ticket: string) {
   await db.transaction().execute(async (tx) => {
     const path = (
@@ -31,11 +31,12 @@ async function clear(ticket: string) {
 
 export async function POST(req: Request) {
   const host = req.headers.get("host")?.toLowerCase();
+  // Public classroom demo only. Origin checks do not authenticate individual managers.
+  const origin = req.headers.get("origin");
+  const local = !!host && /^(localhost|127[.]0[.]0[.]1|\[::1\])(:[0-9]+)?$/.test(host);
   const editable =
-    process.env.NODE_ENV === "development" &&
-    !!host &&
-    /^(localhost|127[.]0[.]0[.]1|\[::1\])(:[0-9]+)?$/.test(host) &&
-    req.headers.get("origin") === "http://" + host &&
+    (origin === "https://adb-careway.netlify.app" ||
+      (local && origin === "http://" + host && process.env.NODE_ENV === "development")) &&
     req.headers.get("content-type")?.split(";")[0] === "application/json";
   const b = await req.json().catch(() => null);
   if (!b) return reply({ error: "Invalid request" }, 400);
@@ -138,3 +139,4 @@ export async function POST(req: Request) {
     );
   }
 }
+
