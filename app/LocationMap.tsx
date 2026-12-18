@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import type { Map as LeafletMap, Marker as LeafletMarker } from 'leaflet'
+import type { GeoJSON as LeafletGeoJSON, Map as LeafletMap, Marker as LeafletMarker } from 'leaflet'
 
 type Props = {
   latitude: number | null
@@ -10,15 +10,17 @@ type Props = {
   locations?: Array<{id: string; label: string; latitude: number; longitude: number; highlight?: boolean}>
   selectedLocationId?: string | null
   onSelectLocation?: (id: string) => void
+  route?: GeoJSON.LineString | null
 }
 
 const defaultCenter: [number, number] = [24.804, 120.971]
 
-export function LocationMap({latitude, longitude, onChange, interactive = true, locations, selectedLocationId, onSelectLocation}: Props) {
+export function LocationMap({latitude, longitude, onChange, interactive = true, locations, selectedLocationId, onSelectLocation, route}: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<LeafletMap | null>(null)
   const markerRef = useRef<LeafletMarker | null>(null)
   const optionMarkersRef = useRef<Map<string, LeafletMarker>>(new Map())
+  const routeLayerRef = useRef<LeafletGeoJSON | null>(null)
   const onChangeRef = useRef(onChange || (() => {}))
   const onSelectRef = useRef(onSelectLocation)
   const initialLocationRef = useRef({latitude, longitude})
@@ -115,6 +117,10 @@ export function LocationMap({latitude, longitude, onChange, interactive = true, 
 
     if (locations !== undefined) {
       import('leaflet').then(L => {
+        if (routeLayerRef.current) {
+          map.removeLayer(routeLayerRef.current)
+          routeLayerRef.current = null
+        }
         const ids = new Set(locations.map(location => location.id))
         for (const [id, marker] of optionMarkersRef.current) {
           if (!ids.has(id)) {
@@ -142,7 +148,12 @@ export function LocationMap({latitude, longitude, onChange, interactive = true, 
           }
         }
         const selected = locations.find(location => location.id === selectedLocationId)
-        if (selected) map.setView([selected.latitude, selected.longitude], Math.max(map.getZoom(), 14))
+        if (route) {
+          routeLayerRef.current = L.geoJSON(route, {
+            style: {color: '#2563eb', weight: 5, opacity: 0.85},
+          }).addTo(map)
+          map.fitBounds(routeLayerRef.current.getBounds(), {padding: [32, 32], maxZoom: 15})
+        } else if (selected) map.setView([selected.latitude, selected.longitude], Math.max(map.getZoom(), 14))
         else if (locations.length > 1) map.fitBounds(L.latLngBounds(locations.map(location => [location.latitude, location.longitude] as [number, number])), {padding: [24, 24]})
         else if (locations.length === 1) map.setView([locations[0].latitude, locations[0].longitude], 15)
       }).catch(error => {
@@ -156,6 +167,10 @@ export function LocationMap({latitude, longitude, onChange, interactive = true, 
       map.removeLayer(marker)
     }
     optionMarkersRef.current.clear()
+    if (routeLayerRef.current) {
+      map.removeLayer(routeLayerRef.current)
+      routeLayerRef.current = null
+    }
 
     if (latitude === null || longitude === null) {
       if (markerRef.current) {
@@ -188,7 +203,7 @@ export function LocationMap({latitude, longitude, onChange, interactive = true, 
       console.error('Failed to update the location marker', error)
       setMapError('The selected point could not be shown on the map.')
     })
-  }, [latitude, longitude, interactive, locations, selectedLocationId, mapReady])
+  }, [latitude, longitude, interactive, locations, selectedLocationId, route, mapReady])
 
   return <>
     <div className="profileMap" ref={containerRef} aria-label={locations !== undefined ? 'Map of saved pickup locations' : 'OpenStreetMap location picker'}/>

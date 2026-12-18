@@ -22,6 +22,13 @@ type NearbyClinic = {
   distance_m: number
 }
 
+type ClinicRoute = {
+  route: GeoJSON.LineString
+  meters: number
+  minutes: number
+  road: boolean
+}
+
 export function PatientMap({patientId}: Props) {
   const [location, setLocation] = useState<PatientLocation | null>(null)
   const [loading, setLoading] = useState(true)
@@ -30,7 +37,12 @@ export function PatientMap({patientId}: Props) {
   const [clinics, setClinics] = useState<NearbyClinic[]>([])
   const [clinicsLoading, setClinicsLoading] = useState(false)
   const [clinicsError, setClinicsError] = useState('')
+  const [selectedClinicId, setSelectedClinicId] = useState<string | null>(null)
+  const [clinicRoute, setClinicRoute] = useState<ClinicRoute | null>(null)
+  const [routeLoading, setRouteLoading] = useState(false)
+  const [routeError, setRouteError] = useState('')
   const clinicSearchController = useRef<AbortController | null>(null)
+  const routeController = useRef<AbortController | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -56,6 +68,7 @@ export function PatientMap({patientId}: Props) {
     return () => {
       controller.abort()
       clinicSearchController.current?.abort()
+      routeController.current?.abort()
     }
   }, [patientId])
 
@@ -65,6 +78,11 @@ export function PatientMap({patientId}: Props) {
     setClinicsError('')
     setClinicsLoading(false)
     clinicSearchController.current?.abort()
+    routeController.current?.abort()
+    setSelectedClinicId(null)
+    setClinicRoute(null)
+    setRouteError('')
+    setRouteLoading(false)
 
     if (value !== 'nearest-clinics') return
 
@@ -86,6 +104,33 @@ export function PatientMap({patientId}: Props) {
       }
     } finally {
       if (!controller.signal.aborted) setClinicsLoading(false)
+    }
+  }
+
+  const selectClinic = async (clinicId: string) => {
+    setSelectedClinicId(clinicId)
+    setClinicRoute(null)
+    setRouteError('')
+    routeController.current?.abort()
+    const controller = new AbortController()
+    routeController.current = controller
+    setRouteLoading(true)
+    try {
+      const response = await fetch(
+        `/api/patients/${patientId}/nearby-clinics/${clinicId}/route`,
+        {signal: controller.signal},
+      )
+      const result = await response.json()
+      if (!response.ok) {
+        throw new Error(result.error || 'Unable to calculate a route to the clinic')
+      }
+      setClinicRoute(result as ClinicRoute)
+    } catch (reason) {
+      if (reason instanceof Error && reason.name !== 'AbortError') {
+        setRouteError(reason.message)
+      }
+    } finally {
+      if (!controller.signal.aborted) setRouteLoading(false)
     }
   }
 
@@ -131,14 +176,31 @@ export function PatientMap({patientId}: Props) {
           highlight: true,
         }))
         : undefined}
+      selectedLocationId={selectedClinicId}
+      onSelectLocation={id => void selectClinic(id)}
+      route={clinicRoute?.route ?? null}
     />
+    {routeLoading && <p role="status">Calculating route to clinic…</p>}
+    {routeError && <p role="alert">{routeError}</p>}
+    {clinicRoute && selectedClinicId && <p role="status">
+      Route to {clinics.find(clinic => String(clinic.clinic_id) === selectedClinicId)?.clinic_name || `Clinic ${selectedClinicId}`}:
+      {' '}{(clinicRoute.meters / 1000).toFixed(1)} km, about {clinicRoute.minutes} min
+      {!clinicRoute.road && ' (straight-line estimate; road route unavailable)'}
+    </p>}
     {selectedFunction === 'nearest-clinics' && !clinicsLoading && !clinicsError && (
       clinics.length
         ? <ol className="nearestClinicList">
           {clinics.map((clinic, index) => (
-            <li key={clinic.clinic_id}>
+            <li key={clinic.clinic_id} aria-current={selectedClinicId === String(clinic.clinic_id) ? 'location' : undefined}>
               <strong>{index + 1}. {clinic.clinic_name || `Clinic ${clinic.clinic_id}`}</strong>
               <span>{clinic.clinic_address} · {(clinic.distance_m / 1000).toFixed(1)} km</span>
+              <button
+                type="button"
+                disabled={routeLoading}
+                onClick={() => void selectClinic(String(clinic.clinic_id))}
+              >
+                {selectedClinicId === String(clinic.clinic_id) ? 'Show route' : 'Route here'}
+              </button>
             </li>
           ))}
         </ol>
