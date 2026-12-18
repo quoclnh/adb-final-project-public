@@ -8,7 +8,7 @@ PostgreSQL relational tables are the **source of truth**. Apache AGE maintains a
 
 - `graph-setup.sql` — creates the `healthcare_graph` and its vertex/edge labels. Run once during initial setup.
 - `graph-population.sql` — performs a full refresh from the current relational tables. It **deletes existing graph edges and nodes and rebuilds them**. Run after inserting or updating relational data whenever the graph needs refreshing.
-- `../../queries/graph_functions.sql` — creates three SQL functions that wrap the AGE Cypher queries. Run once during setup, or again after modifying the function definitions. Application code can call these functions through Kysely without embedding Cypher queries.
+- `../../queries/demo_queries/graph-functions.sql` — creates three SQL functions that wrap the AGE Cypher queries. Run once during setup, or again after modifying the function definitions. Application code can call these functions through Kysely without embedding Cypher queries.
 - `graph-queries.sql` — contains example and diagnostic graph queries. Run after the graph has been populated.
 
 ## Prerequisites
@@ -27,7 +27,7 @@ From `psql`, connected to `healthcare_db`:
 ```sql
 \i graph-setup.sql
 \i graph-population.sql
-\i graph_functions.sql
+\i ../../queries/demo_queries/graph-functions.sql
 ```
 
 Or execute each file using your PostgreSQL GUI's SQL editor.
@@ -40,7 +40,7 @@ The scripts contain the necessary AGE loading and search-path configuration. The
 |---|---|
 | First graph initialization | `graph-setup.sql`, then `graph-population.sql` |
 | After changing relational data and needing the graph refreshed | `graph-setup.sql`, then `graph-population.sql` (population only adds, so always start from setup) |
-| Creating or updating graph query functions | `../../queries/graph_functions.sql` |
+| Creating or updating graph query functions | `../../queries/demo_queries/graph-functions.sql` |
 | Testing or demonstrating graph queries | `graph-queries.sql` |
 
 For the current course-project implementation, graph synchronization is **manual**. After relevant relational data changes, rerun `graph-population.sql` to refresh the graph. No scheduler or automatic synchronization is currently implemented.
@@ -76,7 +76,7 @@ Times are stored as text (`'2026-12-02 10:00:00'`, `'09:00:00'`), so Cypher comp
 
 ## Graph query functions
 
-`../../queries/graph_functions.sql` defines three functions for the main graph-based features.
+`../../queries/demo_queries/graph-functions.sql` defines three functions for the main graph-based features.
 
 | Function | Purpose |
 |---|---|
@@ -89,17 +89,15 @@ These functions return AGE `agtype` results and can be called directly from Post
 ### Example calls
 
 ```sql
--- Find doctor/car combinations for area 1 on a date, or on every coming Thursday, at 10:00
+-- Find doctor/car combinations for area 1 on 24 December, 10:00 to 10:30
 SELECT *
-FROM public.find_doctor_car_combinations(1, '2026-12-24', '10:00:00');
-SELECT *
-FROM public.find_doctor_car_combinations(1, 'THURSDAY', '10:00:00');
+FROM public.find_doctor_car_combinations(1, '2026-12-24', '2026-12-24 10:00', '2026-12-24 10:30');
 
--- Find alternative doctors for patient 1
+-- Find alternative doctors for appointment 1
 SELECT *
 FROM public.find_alternative_doctors(1);
 
--- Find alternative patrol cars for car 1
+-- Find alternative patrol cars for appointment 1
 SELECT *
 FROM public.find_alternative_patrol_cars(1);
 ```
@@ -123,7 +121,7 @@ In particular, `find_doctor_car_combinations` returns relationship-based combina
 
 Because this is a full refresh, do not run it concurrently with graph queries or application operations that depend on the graph. It is intended for the project's development and demonstration workflow.
 
-If you change the graph model or add labels/relationships, update `graph-setup.sql`, `graph-population.sql`, and any affected functions in `../../queries/graph_functions.sql` together.
+If you change the graph model or add labels/relationships, update `graph-setup.sql`, `graph-population.sql`, and any affected functions in `../../queries/demo_queries/graph-functions.sql` together.
 
 ## Compatibility note
 

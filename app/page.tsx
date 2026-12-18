@@ -19,6 +19,7 @@ import { Model } from './Model'
 import { PatientMap } from './PatientMap'
 import { WorkflowWorkspace } from './WorkflowWorkspace'
 import { DoctorVisitHistory } from './DoctorVisitHistory'
+import { AppointmentRouteMap } from './AppointmentRouteMap'
 import { useEffect, useState } from 'react'
 import { PatientDashboard } from './components/patient-dashboard'
 import { DoctorDashboard } from './components/doctor-dashboard'
@@ -111,6 +112,7 @@ export default function App() {
   const [priorityUpdateId, setPriorityUpdateId] = useState<number | null>(null)
   const [priorityUpdateError, setPriorityUpdateError] = useState('')
   const [editingManagerAppointmentId, setEditingManagerAppointmentId] = useState<number | null>(null)
+  const [routeMapAppointmentId, setRouteMapAppointmentId] = useState<number | null>(null)
   const [managerEditDate, setManagerEditDate] = useState('')
   const [managerEditTime, setManagerEditTime] = useState('')
   const [managerEditDoctorId, setManagerEditDoctorId] = useState<number | null>(null)
@@ -1122,13 +1124,22 @@ export default function App() {
                     </div>
                     {managerEditError && <p role="alert">{managerEditError}</p>}
                   </form>
-                : <button type="button" className="managerEditButton" onClick={() => {
-                    setEditingManagerAppointmentId(v.id)
-                    setManagerEditDate(v.day)
-                    setManagerEditTime(v.time)
-                    setManagerEditDoctorId(v.doctorId ?? null)
-                    setManagerEditError('')
-                  }}>Edit</button>}
+                : <div style={{ display: 'flex', gap: 8 }}>
+                    {v.mode === 'Clinic pickup' && v.car != null &&
+                      <button type="button" className="managerEditButton"
+                        aria-expanded={routeMapAppointmentId === v.id}
+                        onClick={() => setRouteMapAppointmentId(routeMapAppointmentId === v.id ? null : v.id)}>
+                        {routeMapAppointmentId === v.id ? 'Hide map' : 'Route map'}
+                      </button>}
+                    <button type="button" className="managerEditButton" onClick={() => {
+                      setEditingManagerAppointmentId(v.id)
+                      setManagerEditDate(v.day)
+                      setManagerEditTime(v.time)
+                      setManagerEditDoctorId(v.doctorId ?? null)
+                      setManagerEditError('')
+                    }}>Edit</button>
+                  </div>}
+              {routeMapAppointmentId === v.id && <AppointmentRouteMap appointmentId={v.id}/>}
             </div>)}
           {!managerAppointmentsLoading && !managerAppointmentsError && managerAppointments.length === 0 &&
             <p>{managerBookingSearch.trim()
