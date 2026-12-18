@@ -26,17 +26,18 @@ export const emptyOnlineConsultation: OnlineConsultationValue = {
   consentAnswer: '',
 }
 
-// Returns a message when the form is not complete, otherwise an empty string
-export function onlineConsultationProblem(value: OnlineConsultationValue) {
-  if (!value.identityDocument) return 'Add a document image for identity verification.'
-  if (!value.faceImage) return 'Add a face image for identity verification.'
-  if (!value.syntheticConfirmed) return 'Confirm that the files are synthetic.'
-  if (!value.assessmentAgreed) return 'Agree to the remote assessment and identity checks.'
-  if (value.consentAnswer !== 'yes') return 'Read the informed consent and choose Yes.'
+// Lists what is still missing in the online consultation part of the form
+export function onlineConsultationProblems(value: OnlineConsultationValue) {
+  const problems: string[] = []
+  if (!value.identityDocument) problems.push('Document image (identity verification)')
+  if (!value.faceImage) problems.push('Face image (identity verification)')
+  if (value.consentAnswer !== 'yes') problems.push('Read the informed consent and choose Yes')
+  if (!value.syntheticConfirmed) problems.push('Tick: these are synthetic files')
+  if (!value.assessmentAgreed) problems.push('Tick: I agree to remote assessment and identity checks')
   const total = [value.symptomPicture, value.symptomVideo, value.identityDocument, value.faceImage]
     .reduce((sum, file) => sum + (file?.size ?? 0), 0)
-  if (total > MAX_EVIDENCE_TOTAL_SIZE_MB * 1024 * 1024) return `All files together must be ${MAX_EVIDENCE_TOTAL_SIZE_MB} MB or less.`
-  return ''
+  if (total > MAX_EVIDENCE_TOTAL_SIZE_MB * 1024 * 1024) problems.push(`All files together must be ${MAX_EVIDENCE_TOTAL_SIZE_MB} MB or less`)
+  return problems
 }
 
 // Adapted from a hospital telemedicine consent form, for this course project
