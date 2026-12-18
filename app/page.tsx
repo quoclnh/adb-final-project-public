@@ -17,7 +17,7 @@ import { Profile } from './Profile'
 import Relations from './Relations'
 import { Model } from './Model'
 import { PatientMap } from './PatientMap'
-import { WorkflowWorkspace } from './WorkflowWorkspace'
+import { CareOperationsWorkspace } from './CareOperationsWorkspace'
 import { useEffect, useState } from 'react'
 import { PatientDashboard } from './components/patient-dashboard'
 import { DoctorDashboard } from './components/doctor-dashboard'
@@ -1211,7 +1211,7 @@ export default function App() {
               Z('Profile saved')
             }}/>}
         {page === 'Patient map' && role === 'Patient' && <PatientMap key={pi} patientId={String(pi)}/>}
-        {!(role === 'Manager' && page === 'Appointments') && <WorkflowWorkspace
+        {!(role === 'Manager' && page === 'Appointments') && <CareOperationsWorkspace
           key={`${role}-${actor}`}
           role={role as 'Patient' | 'Doctor' | 'Manager'}
           page={page}

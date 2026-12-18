@@ -15,7 +15,7 @@ export type RouteLeg = {
   path_geojson: string
 }
 
-export function WorkflowRouteMap({ legs }: { legs: RouteLeg[] }) {
+export function CareRouteMap({ legs }: { legs: RouteLeg[] }) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<LeafletMap | null>(null)
   const [error, setError] = useState('')
@@ -63,7 +63,7 @@ export function WorkflowRouteMap({ legs }: { legs: RouteLeg[] }) {
   }, [legs])
 
   return <>
-    <div className="workflowRouteMap" ref={container} aria-label="Appointment route comparison map" />
+    <div className="careOperationsRouteMap" ref={container} aria-label="Appointment route comparison map" />
     {error && <p role="alert">{error}</p>}
   </>
 }

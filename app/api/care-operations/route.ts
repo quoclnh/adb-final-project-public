@@ -97,7 +97,7 @@ function demoRole(value: unknown): DemoRole {
 }
 
 function databaseError(error: unknown) {
-  const err = error as { code?: string; message?: string }
+  const err = error as { code?: string; message?: string; detail?: string; hint?: string; where?: string; schema?: string; table?: string; column?: string; constraint?: string }
   if (error instanceof TypeError || err.code?.startsWith('22')) {
     return NextResponse.json({ error: err.message || 'Check the submitted values.' }, { status: 400 })
   }
@@ -107,11 +107,8 @@ function databaseError(error: unknown) {
       { status: 409 },
     )
   }
-  console.error('Careway workflow API failed', err.code)
-  return NextResponse.json(
-    { error: 'Workflow unavailable. Check that migration 005 and the demo SQL functions are installed.' },
-    { status: 503 },
-  )
+  console.error('Careway Care Operations API failed', { code: err.code, message: err.message, detail: err.detail, hint: err.hint, where: err.where, schema: err.schema, table: err.table, column: err.column, constraint: err.constraint })
+  return NextResponse.json({ error: 'Care Operations are temporarily unavailable. Check the server logs and database setup.' }, { status: 503 })
 }
 
 export async function GET(request: NextRequest) {
@@ -590,7 +587,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true })
     }
 
-    return NextResponse.json({ error: 'Unknown workflow action.' }, { status: 400 })
+    return NextResponse.json({ error: 'Unknown Care Operations action.' }, { status: 400 })
   } catch (error) {
     return databaseError(error)
   }
