@@ -461,7 +461,6 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
                 aria-label="Requested date"
                 required
                 type="date"
-                min={dayKey(new Date())}
                 value={requestDate}
                 onChange={event => {
                   setRequestDate(event.target.value)
