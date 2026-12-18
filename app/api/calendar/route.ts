@@ -40,12 +40,217 @@ export async function GET(req: NextRequest) {
     const q = req.nextUrl.searchParams;
     const patient = q.has("patient") ? id(q.get("patient")) : null;
     const doctor = q.has("doctor") ? id(q.get("doctor")) : null;
+    if (
+      q.get("manager") === "1" &&
+      q.get("unassigned") === "1" &&
+      q.has("page")
+    ) {
+      const page = Number(q.get("page") || 1);
+      const pageSize = 10;
+      const offset = (page - 1) * pageSize;
+      if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(offset))
+        throw new TypeError();
+
+      const result = await sql<{
+        total: number;
+        rows: Array<{
+          appointment_id: number;
+          patient_id: number;
+          patient_name: string;
+          doctor_id: number | null;
+          doctor_name: string | null;
+          scheduled_start: string;
+          appointment_type: string;
+          patrol_car_id: number | null;
+          priority: number;
+        }>;
+      }>`
+        WITH filtered AS (
+          SELECT a.appointment_id,a.patient_id,p.full_name::text AS patient_name,
+                 a.doctor_id,d.full_name::text AS doctor_name,
+                 to_char(a.scheduled_start,'YYYY-MM-DD HH24:MI') AS scheduled_start,
+                 a.appointment_type,a.patrol_car_id,a.priority
+          FROM appointment a
+          JOIN patient p USING(patient_id)
+          LEFT JOIN doctor d USING(doctor_id)
+          WHERE a.status IS DISTINCT FROM 'cancelled'
+            AND (
+              a.doctor_id IS NULL
+              OR (a.appointment_type = 'Clinic pickup' AND a.patrol_car_id IS NULL)
+            )
+        )
+        SELECT
+          (SELECT count(*) FROM filtered) AS total,
+          COALESCE(
+            (
+              SELECT json_agg(
+                row_to_json(page_rows)
+                ORDER BY page_rows.scheduled_start, page_rows.appointment_id
+              )
+              FROM (
+                SELECT * FROM filtered
+                ORDER BY scheduled_start,appointment_id
+                LIMIT ${pageSize} OFFSET ${offset}
+              ) page_rows
+            ),
+            '[]'::json
+          ) AS rows
+      `.execute(db);
+
+      const data = result.rows[0];
+      const rows =
+        typeof data.rows === "string" ? JSON.parse(data.rows) : data.rows;
+      const total = Number(data.total);
+      return json({
+        rows,
+        total,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      });
+    }
+    if (q.get("manager") === "1" && q.has("visits")) {
+      const page = Number(q.get("page") || 1);
+      const pageSize = 10;
+      const offset = (page - 1) * pageSize;
+      if (
+        !Number.isSafeInteger(page) ||
+        page < 1 ||
+        !Number.isSafeInteger(offset)
+      )
+        throw new TypeError();
+
+      const result = await sql<{
+        total: number;
+        rows: Array<{
+          appointment_id: number;
+          patient_id: number;
+          patient_name: string;
+          doctor_id: number;
+          doctor_name: string;
+          scheduled_start: string;
+          scheduled_end: string;
+          priority: number;
+          appointment_type: string;
+          patrol_car_id: number | null;
+        }>;
+      }>`
+        WITH filtered AS (
+          SELECT a.appointment_id,a.patient_id,p.full_name::text AS patient_name,
+                 a.doctor_id,d.full_name::text AS doctor_name,
+                 to_char(a.scheduled_start,'YYYY-MM-DD HH24:MI') AS scheduled_start,
+                 to_char(a.scheduled_end,'YYYY-MM-DD HH24:MI') AS scheduled_end,
+                 a.priority,a.appointment_type,a.patrol_car_id
+          FROM appointment a
+          JOIN doctor d USING(doctor_id)
+          JOIN patient p USING(patient_id)
+          WHERE a.status IS DISTINCT FROM 'cancelled'
+            AND a.scheduled_start >=
+              ((now() AT TIME ZONE 'Asia/Taipei')::date)::timestamp
+        )
+        SELECT
+          (SELECT count(*) FROM filtered) AS total,
+          COALESCE(
+            (
+              SELECT json_agg(
+                row_to_json(page_rows)
+                ORDER BY page_rows.scheduled_start ASC,
+                         page_rows.priority ASC,
+                         page_rows.appointment_id ASC
+              )
+              FROM (
+                SELECT * FROM filtered
+                ORDER BY scheduled_start ASC,priority ASC,appointment_id ASC
+                LIMIT ${pageSize} OFFSET ${offset}
+              ) page_rows
+            ),
+            '[]'::json
+          ) AS rows
+      `.execute(db);
+
+      const data = result.rows[0];
+      const rows =
+        typeof data.rows === "string" ? JSON.parse(data.rows) : data.rows;
+      const total = Number(data.total);
+      return json({
+        rows,
+        total,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      });
+    }
+    if (q.has("visits") && doctor && q.has("page")) {
+      const page = Math.max(1, Number(q.get("page")) || 1);
+      const pageSize = 10;
+      const offset = (page - 1) * pageSize;
+      const mode = q.get("mode") || "All";
+      if (!["All", "Clinic pickup", "Online consultation"].includes(mode))
+        throw new TypeError();
+
+      const result = await sql<{
+        appointment_id: number;
+        patient_id: number;
+        patient_name: string;
+        doctor_id: number;
+        doctor_name: string;
+        scheduled_start: string;
+        scheduled_end: string;
+        priority: number;
+        appointment_type: string;
+        patrol_car_id: number | null;
+        total_count: number;
+      }>`
+        WITH filtered AS (
+          SELECT a.appointment_id,a.patient_id,p.full_name::text AS patient_name,
+                 a.doctor_id,d.full_name::text AS doctor_name,
+                 to_char(a.scheduled_start,'YYYY-MM-DD HH24:MI') AS scheduled_start,
+                 to_char(a.scheduled_end,'YYYY-MM-DD HH24:MI') AS scheduled_end,
+                 a.priority,a.appointment_type,a.patrol_car_id
+          FROM appointment a
+          JOIN doctor d USING(doctor_id)
+          JOIN patient p USING(patient_id)
+          WHERE a.doctor_id=${doctor}
+            AND a.status IS DISTINCT FROM 'cancelled'
+            AND a.scheduled_start >= (now() AT TIME ZONE 'Asia/Taipei')
+            AND (${mode} = 'All'
+              OR a.appointment_type = ${mode})
+        ),
+        paged AS (
+          SELECT *, count(*) OVER () AS total_count
+          FROM filtered
+          ORDER BY scheduled_start ASC, appointment_id ASC
+          LIMIT ${pageSize} OFFSET ${offset}
+        )
+        SELECT * FROM paged
+      `.execute(db);
+
+      const total = result.rows.length ? Number(result.rows[0].total_count) : 0;
+      return json({
+        rows: result.rows,
+        total,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      });
+    }
     if (q.has("visits"))
       return json(
         (
-          await sql`select * from cw_live_calendar(${patient}::int,${doctor}::int)`.execute(
-            db,
-          )
+          await sql`
+            SELECT a.appointment_id,a.patient_id,p.full_name::text AS patient_name,
+                   a.doctor_id,d.full_name::text AS doctor_name,
+                   to_char(a.scheduled_start,'YYYY-MM-DD HH24:MI') AS scheduled_start,
+                   to_char(a.scheduled_end,'YYYY-MM-DD HH24:MI') AS scheduled_end,
+                   a.priority,a.appointment_type,a.patrol_car_id
+            FROM appointment a
+            JOIN doctor d USING(doctor_id)
+            JOIN patient p USING(patient_id)
+            WHERE (${patient}::int IS NULL OR a.patient_id=${patient}::int)
+              AND (${doctor}::int IS NULL OR a.doctor_id=${doctor}::int)
+              AND a.status IS DISTINCT FROM 'cancelled'
+            ORDER BY a.scheduled_start
+          `.execute(db)
         ).rows,
       );
     if (!doctor || !q.get("day")) throw new TypeError();

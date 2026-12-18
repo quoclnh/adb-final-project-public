@@ -510,6 +510,42 @@ footer i {
   border-color: #9dc8b1
 }
 
+.appointmentPagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e3e9ed;
+  color: #647988;
+  font-size: 13px
+}
+
+.appointmentPagination button {
+  border: 1px solid #dbe1e5;
+  border-radius: 7px;
+  background: white;
+  padding: 7px 10px
+}
+
+.appointmentPagination button:disabled {
+  opacity: 0.45;
+  cursor: default
+}
+
+.pageNumberGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px
+}
+
+.appointmentPagination button.currentPage {
+  border-color: var(--role-button);
+  background: var(--role-button);
+  color: white
+}
+
 .form {
   display: grid;
   gap: 15px
@@ -816,6 +852,19 @@ footer i {
 }
 
 @media (max-width: 760px) {
+  .managerAppointmentRow {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch
+  }
+
+  .assignmentRow {
+    grid-template-columns: minmax(0, 1fr)
+  }
+
+  .managerAppointmentEditor {
+    width: 100%
+  }
+
   aside {
     transform: translateX(-100%);
     width: 230px
@@ -971,6 +1020,45 @@ footer i {
   margin-bottom: 18px
 }
 
+.managerUnassignedPanel {
+  border-color: #e8c98d
+}
+
+.assignmentHint {
+  margin: 0 0 8px;
+  color: #647988;
+  font-size: 13px
+}
+
+.assignmentRow {
+  grid-template-columns: minmax(200px, 1fr) minmax(150px, 210px) minmax(130px, 180px) auto;
+  align-items: center;
+  gap: 12px
+}
+
+.assignmentRow label {
+  display: grid;
+  gap: 4px;
+  color: #526b78;
+  font-size: 12px
+}
+
+.assignmentRow select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dbe1e5;
+  border-radius: 6px;
+  background: white;
+  padding: 7px;
+  color: #223047;
+  font-size: 13px
+}
+
+.assignmentRow button:disabled {
+  opacity: 0.55;
+  cursor: default
+}
+
 .managerTime .tabs {
   margin-top: 12px
 }
@@ -985,6 +1073,125 @@ footer i {
 .timelineRow span {
   color: #526b78;
   font-size: 14px
+}
+
+.managerAppointmentRow {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px
+}
+
+.managerAppointmentDetails {
+  display: grid;
+  min-width: 0;
+  gap: 5px
+}
+
+.managerEditButton,
+.managerAppointmentEditorActions button {
+  border: 1px solid #dbe1e5;
+  border-radius: 7px;
+  background: white;
+  padding: 7px 12px;
+  color: var(--role-text);
+  font-weight: 600
+}
+
+.managerAppointmentEditor {
+  display: grid;
+  width: min(250px, 35vw);
+  gap: 8px
+}
+
+.managerAppointmentEditor label {
+  display: grid;
+  gap: 3px;
+  color: #526b78;
+  font-size: 12px
+}
+
+.managerAppointmentEditor input,
+.managerAppointmentEditor select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dbe1e5;
+  border-radius: 6px;
+  background: white;
+  padding: 6px;
+  color: #223047;
+  font-size: 13px
+}
+
+.managerAppointmentEditorActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px
+}
+
+.managerAppointmentEditorActions button[type="submit"] {
+  border-color: var(--role-button);
+  background: var(--role-button);
+  color: white
+}
+
+.managerAppointmentEditorActions button:disabled {
+  opacity: 0.55;
+  cursor: default
+}
+
+.managerAppointmentEditor p {
+  margin: 0;
+  color: #b42318;
+  font-size: 12px
+}
+
+.priorityControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid;
+  border-radius: 7px;
+  padding: 2px 5px;
+  font-size: 12px;
+  font-weight: 600
+}
+
+.priorityControl select {
+  border: 1px solid #dbe1e5;
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  padding: 2px 6px
+}
+
+.priority-1 {
+  color: #b42318;
+  border-color: #f0aaa5;
+  background: #fff0ef
+}
+
+.priority-2 {
+  color: #c2410c;
+  border-color: #fdba9a;
+  background: #fff3eb
+}
+
+.priority-3 {
+  color: #a16207;
+  border-color: #f2d27b;
+  background: #fff9e6
+}
+
+.priority-4 {
+  color: #4d7c0f;
+  border-color: #c5dc86;
+  background: #f5fae9
+}
+
+.priority-5 {
+  color: #15803d;
+  border-color: #9bd5ad;
+  background: #eaf8ef
 }
 
 .profileGrid, .modelControls {
