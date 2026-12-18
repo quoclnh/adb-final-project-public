@@ -45,7 +45,6 @@ export function Dispatch({vis, names}: { vis: Stop[], names: string[] }) {
     {ids.length ? <><strong>Car {car} · {plan.bestCost} demo road blocks</strong>
       <ol>{plan.order.map(i => <li key={i}>{names[i]} · clinic
         appointment {selected.filter(v => v.i === i).map(v => v.time).join(', ')}</li>)}
-        <li>Hsinchu Community Clinic</li>
       </ol>
     </> : <p>No assigned pickups for this day and area.</p>}<small>Shortest distance on a synthetic street grid. This
       preview groups distinct pickup points and does not verify shared-ride capacity or arrival deadlines.</small></div>

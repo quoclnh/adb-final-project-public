@@ -152,10 +152,13 @@ CREATE TABLE appointment (
     scheduled_end   TIMESTAMP NOT NULL,
     priority        INTEGER NOT NULL DEFAULT 1
         CHECK (priority BETWEEN 1 AND 5),            -- higher value = more urgent, 1 = routine, 5 = critical
+    appointment_type VARCHAR(30) NOT NULL DEFAULT 'Online consultation',
     patient_id      INTEGER NOT NULL REFERENCES patient(patient_id),
     doctor_id       INTEGER NOT NULL REFERENCES doctor(doctor_id),
     patrol_car_id   INTEGER REFERENCES patrol_car(patrol_car_id) ON DELETE SET NULL,
     CHECK (scheduled_end > scheduled_start),
+    CONSTRAINT appointment_type_check
+        CHECK (appointment_type IN ('Clinic pickup', 'Online consultation')),
     -- an available doctor, car or patient is one that is not booked at that time
     EXCLUDE USING gist (doctor_id WITH =, tsrange(scheduled_start, scheduled_end) WITH &&),
     EXCLUDE USING gist (patrol_car_id WITH =, tsrange(scheduled_start, scheduled_end) WITH &&),

@@ -28,11 +28,30 @@ async function handle(req: NextRequest) {
       if (q.has("fleet") && ["Manager", "Admin"].includes(role!))
         return json((await sql`select * from cw_fleet()`.execute(db)).rows);
       if (role !== "Manager") throw new TypeError();
+      const visit = positive(q.get("visit"));
+      if (q.has("location")) {
+        const patient = positive(q.get("location"));
+        const result = await sql`
+          SELECT ST_Y(p.current_location)::float8 AS latitude,
+                 ST_X(p.current_location)::float8 AS longitude
+          FROM public.get_patient_profile(${patient}::int) p
+          WHERE EXISTS (
+            SELECT 1 FROM public.cw_visits(${patient}::int, NULL::int) v
+            WHERE v.appointment_id = ${visit}::int
+          )
+        `.execute(db);
+        return json(result.rows, {
+          headers: { "Cache-Control": "private, no-store" },
+        });
+      }
       return json(
         (
-          await sql`select * from cw_eligible_cars(${positive(q.get("visit"))}::int)`.execute(
-            db,
-          )
+          await sql`
+            SELECT eligible.*, fleet.latitude, fleet.longitude
+            FROM public.cw_eligible_cars(${visit}::int) eligible
+            LEFT JOIN public.cw_fleet() fleet USING (car_id)
+            ORDER BY eligible.metres, eligible.car_id
+          `.execute(db)
         ).rows,
       );
     }

@@ -67,3 +67,74 @@
 .liveActions label {
   gap: 6px;
 }
+
+.dispatchMap {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  background: white;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid #d3e4e2;
+}
+.dispatchHeading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dispatchHeading small {
+  color: #516b68;
+}
+.dispatchHeading button {
+  margin-left: auto;
+}
+.dispatchCanvas {
+  height: clamp(260px, 32vw, 390px);
+  width: 100%;
+  border-radius: 10px;
+  isolation: isolate;
+  background: #e6edea;
+}
+.dispatchLegend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 10px;
+  font-size: 14px;
+}
+.dispatchLegend div {
+  display: grid;
+  gap: 4px;
+}
+.dispatchLegend span {
+  font-variant-numeric: tabular-nums;
+  color: #435854;
+}
+.dispatchLegend strong:before {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  margin-right: 7px;
+  background: #cf493d;
+}
+.dispatchLegend div + div strong:before {
+  background: #11665d;
+  border-radius: 3px;
+}
+.dispatchPin span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: #11665d;
+  border: 2px solid white;
+  box-shadow: 0 2px 6px #15263855;
+  border-radius: 9px;
+  color: white;
+  font: bold 13px system-ui;
+}
+.dispatchPin.chosenPin span {
+  outline: 3px solid #57429a;
+}
