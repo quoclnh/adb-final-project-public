@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { CalendarDays, CalendarX2, CarFront, Check, ChevronDown, MapPin, Pencil, RefreshCw, Stethoscope } from 'lucide-react'
+import { CalendarDays, CalendarX2, Camera, CarFront, Check, ChevronDown, Hospital, MapPin, Pencil, RefreshCw, Stethoscope } from 'lucide-react'
 import { LocationMap } from './LocationMap'
 import { CareRouteMap, type RouteLeg } from './CareRouteMap'
 import {
@@ -324,13 +324,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
         }
       }
       setAppointments(loadedAppointments)
-      if (role === 'Manager') {
-        const currentId = selectedIdRef.current
-        const nextId = currentId && loadedAppointments.some((item: Appointment) => item.appointment_id === currentId)
-          ? currentId
-          : loadedAppointments[0]?.appointment_id || null
-        setSelectedId(nextId)
-      } else if (role === 'Doctor') {
+      if (role === 'Doctor') {
         const current = loadedAppointments.find((appointment: Appointment) =>
           appointment.appointment_id === selectedIdRef.current && appointment.status === 'scheduled',
         )
@@ -569,6 +563,9 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
                   checked={appointmentType === 'Online consultation'}
                   onChange={() => setAppointmentType('Online consultation')}
                 />
+                <span className="appointmentTypeIcon appointmentTypeIconOnline" aria-hidden="true">
+                  <Camera size={21} strokeWidth={1.8}/>
+                </span>
                 <span className="appointmentTypeCardContent">
                   <strong>Online consultation</strong>
                   <span>Speak with a clinician remotely.</span>
@@ -583,6 +580,9 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
                   checked={appointmentType === 'Clinic pickup'}
                   onChange={() => setAppointmentType('Clinic pickup')}
                 />
+                <span className="appointmentTypeIcon appointmentTypeIconClinic" aria-hidden="true">
+                  <Hospital size={21} strokeWidth={1.8}/>
+                </span>
                 <span className="appointmentTypeCardContent">
                   <strong>Clinic pickup</strong>
                   <span>Arrange care at a nearby clinic.</span>
@@ -631,7 +631,13 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
                 </div>
               </>}
             </div>
-            {start ? <p className="requestedTimeSummary">Selected: {start.replace('T', ' · ')}</p> : null}
+            {start ? <div className="requestedTimeSummary">
+              <CalendarDays size={21} aria-hidden="true"/>
+              <span>
+                <strong>Selected slot</strong>
+                <span>{start.replace('T', ' · ')}</span>
+              </span>
+            </div> : null}
           </div>
           {appointmentType === 'Online consultation'
             ? <OnlineConsultationFields value={onlineConsultation} onChange={setOnlineConsultation}/>
@@ -947,9 +953,42 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
         <p><b>Reported symptoms:</b> {selected.symptoms || 'No symptoms provided'}</p>
         {!!selected.request_files?.length && <PatientUploads appointmentId={selected.appointment_id}
           doctorId={Number(actor)} files={selected.request_files} documentType={selected.identity_document_type}/>}
-        <p>Consultation time is fixed to the appointment start time.</p>
-        <label>Diagnosis<textarea required maxLength={4000} value={diagnosis} onChange={event => setDiagnosis(event.target.value)}/></label>
-        <label>Treatment provided<textarea maxLength={4000} value={treatment} onChange={event => setTreatment(event.target.value)}/></label>
+        <div className="doctorForm">
+            <label>Diagnosis<textarea required maxLength={4000} value={diagnosis} onChange={event => setDiagnosis(event.target.value)}/></label>
+            <label>Treatment provided<textarea maxLength={4000} value={treatment} onChange={event => setTreatment(event.target.value)}/></label>
+        </div>
+        <label>Images or videos
+            <input
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm"
+                multiple
+                onChange={event => {
+                  const files = Array.from(event.target.files || [])
+                  const totalSize = files.reduce((total, file) => total + file.size, 0)
+                  if (files.length > MAX_EVIDENCE_FILES) {
+                    setEvidenceFiles([])
+                    setError(`You can upload at most ${MAX_EVIDENCE_FILES} evidence files.`)
+                    event.target.value = ''
+                    return
+                  }
+                  if (files.some(file => file.size > MAX_EVIDENCE_FILE_SIZE_BYTES)) {
+                    setEvidenceFiles([])
+                    setError(`Each evidence file must be ${MAX_EVIDENCE_FILE_SIZE_MB} MB or less.`)
+                    event.target.value = ''
+                    return
+                  }
+                  if (totalSize > MAX_EVIDENCE_TOTAL_SIZE_BYTES) {
+                    setEvidenceFiles([])
+                    setError(`Evidence files must total ${MAX_EVIDENCE_TOTAL_SIZE_MB} MB or less.`)
+                    event.target.value = ''
+                    return
+                  }
+                  setEvidenceFiles(files)
+                  setError('')
+                  setRecordingConsentConfirmed(false)
+                }}
+            />
+        </label>
         <label className="secretCheckbox">
           <input
             type="checkbox"
@@ -962,38 +1001,6 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
           Is secret
         </label>
         {isSecret && <label>Secret reason<textarea required maxLength={4000} value={secretReason} onChange={event => setSecretReason(event.target.value)}/></label>}
-        <label>Images or videos
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm"
-            multiple
-            onChange={event => {
-              const files = Array.from(event.target.files || [])
-              const totalSize = files.reduce((total, file) => total + file.size, 0)
-              if (files.length > MAX_EVIDENCE_FILES) {
-                setEvidenceFiles([])
-                setError(`You can upload at most ${MAX_EVIDENCE_FILES} evidence files.`)
-                event.target.value = ''
-                return
-              }
-              if (files.some(file => file.size > MAX_EVIDENCE_FILE_SIZE_BYTES)) {
-                setEvidenceFiles([])
-                setError(`Each evidence file must be ${MAX_EVIDENCE_FILE_SIZE_MB} MB or less.`)
-                event.target.value = ''
-                return
-              }
-              if (totalSize > MAX_EVIDENCE_TOTAL_SIZE_BYTES) {
-                setEvidenceFiles([])
-                setError(`Evidence files must total ${MAX_EVIDENCE_TOTAL_SIZE_MB} MB or less.`)
-                event.target.value = ''
-                return
-              }
-              setEvidenceFiles(files)
-              setError('')
-              setRecordingConsentConfirmed(false)
-            }}
-          />
-        </label>
         {evidenceFiles.length > 0 && <>
           <p>{evidenceFiles.length} file(s) selected. Maximum {MAX_EVIDENCE_FILES} files, {MAX_EVIDENCE_FILE_SIZE_MB} MB each and {MAX_EVIDENCE_TOTAL_SIZE_MB} MB total.</p>
           <label className="recordingConsent">

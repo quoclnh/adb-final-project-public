@@ -20,15 +20,21 @@
 }
 .live .fleetCar {
   display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 6px;
+  min-height: 100%;
   width: 100%;
   padding: 15px;
-  border: 1px solid #d3e4e2;
   border-radius: 13px;
-  background: #f7fbfa;
+  background: #e2f1ee;
+  color: #114e47;
   text-align: left;
-  color: inherit;
   font: inherit;
   cursor: pointer;
+}
+.live .fleetCar.unavailable {
+  background: #f1e2e7;
+  color: #4e1121;
 }
 .fleetCoverageMap {
   width: 100%;
@@ -77,8 +83,6 @@
   height: 38px;
   border: 0;
   border-radius: 50%;
-  background: #eef5f3;
-  color: #173b3a;
   font-size: 26px;
   cursor: pointer;
 }
@@ -132,13 +136,7 @@
 .live input[type="checkbox"] {
   width: auto;
 }
-.live button:not(.primary) {
-  background: #e2f1ee;
-  color: #114e47;
-  padding: 10px;
-  border: 0;
-  border-radius: 9px;
-}
+
 .live button:disabled {
   opacity: 0.55;
 }

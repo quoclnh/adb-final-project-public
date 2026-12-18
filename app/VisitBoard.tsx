@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import "./visits.css";
 import { DispatchMap, type Coordinates } from "./DispatchMap";
 import { PatrolCarCoverageMap, type PatrolCarCoverageArea } from "./PatrolCarCoverageMap";
@@ -263,7 +263,7 @@ export function Fleet({ cars }: { cars: Car[] }) {
             <div key={c.car_id}>
               <button
                 type="button"
-                className="entry fleetCar"
+                className={`entry fleetCar ${!c.available ? "unavailable" : ""}`}
                 aria-haspopup="dialog"
                 aria-expanded={selectedCarId === c.car_id}
                 onClick={() => void selectCar(c.car_id)}
@@ -271,13 +271,7 @@ export function Fleet({ cars }: { cars: Car[] }) {
                 <strong>
                   Car {c.car_id} · {c.available ? "In service" : "Unavailable"}
                 </strong>
-                <p>{c.crew || "No available crew"}</p>
-                <small>
-                  {c.latitude == null
-                    ? "Location unavailable"
-                    : c.latitude.toFixed(5) + ", " + c.longitude.toFixed(5)}
-                </small>
-                <small>View coverage area</small>
+                <small>{c.crew || "No available crew"}</small>
               </button>
             </div>
           ))}
@@ -298,7 +292,7 @@ export function Fleet({ cars }: { cars: Car[] }) {
             <header className="fleetCoverageHeader">
               <h3 id="fleetCoverageTitle">Patrol car {selectedCarId} coverage</h3>
               <button type="button" onClick={closeCoverage} aria-label="Close coverage details">
-                ×
+                <X size={20} aria-hidden="true" />
               </button>
             </header>
             <div className="fleetCoverageBody" aria-live="polite">

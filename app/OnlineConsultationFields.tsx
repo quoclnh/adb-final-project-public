@@ -31,9 +31,7 @@ export function onlineConsultationProblems(value: OnlineConsultationValue) {
   const problems: string[] = []
   if (!value.identityDocument) problems.push('Document image (identity verification)')
   if (!value.faceImage) problems.push('Face image (identity verification)')
-  if (value.consentAnswer !== 'yes') problems.push('Read the informed consent and choose Yes')
-  if (!value.syntheticConfirmed) problems.push('Tick: these are synthetic files')
-  if (!value.assessmentAgreed) problems.push('Tick: I agree to remote assessment and identity checks')
+  if (!value.assessmentAgreed) problems.push('Read the informed consent and agree to remote assessment and identity checks')
   const total = [value.symptomPicture, value.symptomVideo, value.identityDocument, value.faceImage]
     .reduce((sum, file) => sum + (file?.size ?? 0), 0)
   if (total > MAX_EVIDENCE_TOTAL_SIZE_MB * 1024 * 1024) problems.push(`All files together must be ${MAX_EVIDENCE_TOTAL_SIZE_MB} MB or less`)
@@ -102,17 +100,31 @@ export function OnlineConsultationFields({ value, onChange }: {
           onChange={file => set({ faceImage: file })}/>
       </div>
 
-      <button type="button" className="secondary" style={{ justifySelf: 'start' }} onClick={() => setConsentOpen(true)}>
-        Read informed consent{value.consentAnswer === 'yes' ? ' · accepted' : ''}
-      </button>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <input type="checkbox" style={{ width: 'auto', margin: 0 }} checked={value.syntheticConfirmed} onChange={event => set({ syntheticConfirmed: event.target.checked })}/>
-        These are synthetic files. No genuine ID or patient image is included.
-      </label>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <input type="checkbox" style={{ width: 'auto', margin: 0 }} checked={value.assessmentAgreed} onChange={event => set({ assessmentAgreed: event.target.checked })}/>
-        I agree to remote assessment, identity checks and the access described in the informed consent.
-      </label>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+        <input
+          id="online-assessment-agreement"
+          type="checkbox"
+          style={{ width: 'auto', margin: '3px 0 0' }}
+          checked={value.assessmentAgreed}
+          onChange={event => set({
+            assessmentAgreed: event.target.checked,
+            consentAnswer: event.target.checked ? 'yes' : '',
+          })}
+        />
+        <label htmlFor="online-assessment-agreement">
+          I agree to remote assessment, identity checks and the access described in{' '}
+          <button
+            type="button"
+            aria-label="Read telemedicine informed consent"
+            onClick={event => {
+              event.preventDefault()
+              event.stopPropagation()
+              setConsentOpen(true)
+            }}
+            style={{ border: 0, padding: 0, background: 'none', color: '#2563eb', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}
+          >this consent</button>.
+        </label>
+      </div>
 
       {consentOpen && (
         <div role="dialog" aria-modal="true" aria-labelledby="telemedicine-consent-title"
@@ -124,20 +136,7 @@ export function OnlineConsultationFields({ value, onChange }: {
             <ol style={{ paddingLeft: 20, lineHeight: 1.6 }}>
               {CONSENT_CLAUSES.map(clause => <li key={clause.slice(0, 24)} style={{ marginBottom: 8 }}>{clause}</li>)}
             </ol>
-            <fieldset style={{ border: '1px solid #e2e8f0', borderRadius: 10, padding: 12 }}>
-              <legend>I accept the terms above of Careway</legend>
-              <div style={{ display: 'flex', gap: 32 }}>
-                {(['yes', 'no'] as const).map(answer =>
-                  <label key={answer} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
-                    <input type="radio" name="telemedicine-consent" style={{ width: 'auto', margin: 0 }}
-                      checked={value.consentAnswer === answer}
-                      onChange={() => set({ consentAnswer: answer })}/>
-                    {answer === 'yes' ? 'Yes' : 'No'}
-                  </label>)}
-              </div>
-            </fieldset>
             <p style={{ fontSize: 13, color: '#475569' }}>Signatory disclaimer: the information above has been explained to me, and I have been sufficiently informed about this agreement. I can ask my clinician or the examination unit for information at any time after signing.</p>
-            {value.consentAnswer === 'no' && <p role="alert" style={{ color: '#b42318' }}>An online consultation cannot be requested without this consent. You can choose Clinic pickup instead.</p>}
             <button type="button" className="primary" onClick={() => setConsentOpen(false)}>Close</button>
           </div>
         </div>

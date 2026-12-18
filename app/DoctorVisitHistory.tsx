@@ -1,6 +1,7 @@
 'use client'
 
 import Image from 'next/image'
+import { ChevronDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 type CompletedVisit = {
@@ -130,42 +131,89 @@ export function DoctorVisitHistory({
           aria-expanded={expandedVisitId === visit.appointment_id}
           aria-controls={`visit-details-${visit.appointment_id}`}
           disabled={loggingVisitId !== null}
+          aria-label={loggingVisitId === visit.appointment_id
+            ? 'Recording medical record access'
+            : expandedVisitId === visit.appointment_id ? 'Hide visit details' : 'Show visit details'}
           onClick={() => void toggleVisitDetails(visit)}
-        >{loggingVisitId === visit.appointment_id
-          ? 'Recording access…'
-          : expandedVisitId === visit.appointment_id ? 'Hide details' : 'View details'}</button>
+        >
+          <ChevronDown
+            size={20}
+            aria-hidden="true"
+            className={expandedVisitId === visit.appointment_id ? 'expanded' : ''}
+          />
+        </button>
         {accessLogError?.visitId === visit.appointment_id && <p role="alert">{accessLogError.message}</p>}
         {expandedVisitId === visit.appointment_id && <div className="doctorVisitDetails" id={`visit-details-${visit.appointment_id}`}>
           {visit.is_diagnosis_secret
-            ? <p role="status">This medical record is confidential. Please meet with the doctor directly to discuss it.</p>
+            ? <div className="doctorVisitNotice" role="status">
+                <strong>Confidential medical record</strong>
+                <p>Please meet with the doctor directly to discuss this record.</p>
+              </div>
             : visit.medical_record_id
               ? <>
-                  <h3>Medical record #{visit.medical_record_id}</h3>
-                  <p><strong>Consultation time:</strong> {visit.diagnosis_datetime || '—'}</p>
-                  <p><strong>Type:</strong> {visit.is_remote ? 'Remote consultation' : 'In-person consultation'}</p>
-                  <p><strong>Symptoms:</strong> {visit.symptoms || '—'}</p>
-                  <p><strong>Diagnosis:</strong> {visit.diagnosis || '—'}</p>
-                  <p><strong>Treatment provided:</strong> {visit.treatment_provided || '—'}</p>
-                  <h4>Evidence</h4>
-                  {visit.evidence.length
-                    ? visit.evidence.map(item => <figure className="doctorVisitEvidence" key={item.evidence_no}>
-                        <figcaption>{item.evidence_type} #{item.evidence_no} · {item.file_size} bytes · Recorded {item.recorded_at}</figcaption>
-                        {item.evidence_type === 'image'
-                          ? <Image
-                              src={item.file_path}
-                              alt={`Evidence image ${item.evidence_no} for appointment ${visit.appointment_id}`}
-                              width={640}
-                              height={480}
-                              unoptimized
-                            />
-                          : <video controls preload="metadata">
-                              <source src={item.file_path}/>
-                              Your browser does not support video playback.
-                            </video>}
-                      </figure>)
-                    : <p>No evidence attached.</p>}
+                  <div className="doctorVisitDetailsHeader">
+                    <h3>Record #{visit.medical_record_id}</h3>
+                  </div>
+                  <section className="doctorVisitSection" aria-label="Consultation overview">
+                    <h4>Consultation overview</h4>
+                    <dl className="doctorVisitFacts">
+                      <div>
+                        <dt>Consultation time</dt>
+                        <dd>{visit.diagnosis_datetime || '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>Appointment type</dt>
+                        <dd>{visit.appointment_type}</dd>
+                      </div>
+                    </dl>
+                  </section>
+                  <section className="doctorVisitSection" aria-label="Clinical notes">
+                    <h4>Clinical notes</h4>
+                    <dl className="doctorVisitClinicalNotes">
+                      <div>
+                        <dt>Symptoms</dt>
+                        <dd>{visit.symptoms || '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>Diagnosis</dt>
+                        <dd>{visit.diagnosis || '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>Treatment provided</dt>
+                        <dd>{visit.treatment_provided || '—'}</dd>
+                      </div>
+                    </dl>
+                  </section>
+                  <section className="doctorVisitSection" aria-label="Evidence">
+                    <div className="doctorVisitEvidenceHeading">
+                      <h4>Evidence</h4>
+                      <span>{visit.evidence.length}</span>
+                    </div>
+                    {visit.evidence.length
+                      ? <div className="doctorVisitEvidenceList">
+                          {visit.evidence.map(item => <figure className="doctorVisitEvidence" key={item.evidence_no}>
+                            <figcaption>
+                              <strong>{item.evidence_type} #{item.evidence_no}</strong>
+                              <span>{item.file_size} bytes · Recorded {item.recorded_at}</span>
+                            </figcaption>
+                            {item.evidence_type === 'image'
+                              ? <Image
+                                  src={item.file_path}
+                                  alt={`Evidence image ${item.evidence_no} for appointment ${visit.appointment_id}`}
+                                  width={640}
+                                  height={480}
+                                  unoptimized
+                                />
+                              : <video controls preload="metadata">
+                                  <source src={item.file_path}/>
+                                  Your browser does not support video playback.
+                                </video>}
+                          </figure>)}
+                        </div>
+                      : <p className="doctorVisitEmptyEvidence">No evidence attached.</p>}
+                  </section>
                 </>
-              : <p>No medical record is linked to this appointment.</p>}
+              : <p className="doctorVisitNoRecord">No medical record is linked to this appointment.</p>}
         </div>}
       </div>
     })}

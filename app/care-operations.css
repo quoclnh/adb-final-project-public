@@ -104,8 +104,8 @@
 
 .careOperationsForm .appointmentTypeCard {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: start;
+  grid-template-columns: 18px 40px minmax(0, 1fr);
+  align-items: center;
   gap: 12px;
   margin: 0;
   padding: 16px;
@@ -141,6 +141,16 @@
   gap: 5px;
 }
 
+.appointmentTypeIcon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 11px;
+  background: #e8f4ec;
+  color: #34745d;
+}
+
 .appointmentTypeCardContent strong {
   font-size: 14px;
 }
@@ -163,6 +173,7 @@
 .requestedDateField,
 .requestedTimeField {
   min-width: 0;
+  max-width: 700px;
 }
 
 .requestedDateField input {
@@ -190,11 +201,33 @@
 }
 
 .requestedTimeSummary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   align-self: center;
-  padding: 10px 12px;
-  border-radius: 7px;
+  padding: 14px 16px;
+  border: 1px solid #d5e8df;
+  border-radius: 9px;
   background: #f3f7f6;
   color: #245c50;
+}
+
+.requestedTimeSummary > svg {
+  flex: 0 0 auto;
+  color: #34745d;
+}
+
+.requestedTimeSummary > span {
+  display: grid;
+  gap: 6px;
+}
+
+.requestedTimeSummary strong {
+  font-size: 12px;
+}
+
+.requestedTimeSummary > span > span {
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -222,6 +255,15 @@
   gap: 8px;
 }
 
+.doctorForm {
+  display: flex;
+  gap: 12px;
+}
+
+.doctorForm label {
+  flex: 1;
+}
+
 .workflowForm .secretCheckbox {
   display: flex;
   align-items: center;
@@ -246,32 +288,188 @@
 .doctorVisitDetails {
   flex: 0 0 100%;
   box-sizing: border-box;
-  padding: 12px 0 4px;
-  border-top: 1px solid #e3e9ed;
+  min-width: 0;
+  margin-top: 12px;
+  padding: 18px;
+  border: 1px solid #e0e9e9;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #fbfdfd, #f5f9f8);
   color: #526b78;
 }
 
+.doctorVisitDetailsHeader,
+.doctorVisitEvidenceHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.doctorVisitDetailsHeader {
+  padding-bottom: 15px;
+  border-bottom: 1px solid #e3ebeb;
+}
+
+.doctorVisitDetailsHeader h3 {
+  margin: 0;
+  color: #203b48;
+  font-size: 17px;
+}
+
+.doctorVisitType {
+  padding: 6px 10px;
+  border: 1px solid #cee4dc;
+  border-radius: 999px;
+  background: #eaf5f0;
+  color: #286651;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.doctorVisitSection {
+  margin-top: 16px;
+}
+
+.doctorVisitDetails .doctorVisitSection h4 {
+  margin: 0 0 9px;
+  color: #314c58;
+  font-size: 13px;
+}
+
+.doctorVisitFacts,
+.doctorVisitClinicalNotes {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+}
+
+.doctorVisitFacts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.doctorVisitClinicalNotes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.doctorVisitFacts > div,
+.doctorVisitClinicalNotes > div {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e3ebeb;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.doctorVisitFacts dt,
+.doctorVisitClinicalNotes dt {
+  margin-bottom: 5px;
+  color: #718198;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.doctorVisitFacts dd,
+.doctorVisitClinicalNotes dd {
+  margin: 0;
+  color: #2b4652;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.doctorVisitEvidenceHeading {
+  justify-content: flex-start;
+}
+
+.doctorVisitEvidenceHeading > span {
+  display: inline-grid;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  place-items: center;
+  border-radius: 999px;
+  background: #e5efee;
+  color: #42636a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.doctorVisitEvidenceList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 10px;
+}
+
 .doctorVisitEvidence {
+  min-width: 0;
   display: grid;
   justify-items: start;
-  gap: 8px;
-  margin: 10px 0 16px;
+  align-content: start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #e0e9e9;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.doctorVisitEvidence figcaption {
+  display: grid;
+  gap: 3px;
+  color: #718198;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.doctorVisitEvidence figcaption strong {
+  color: #314c58;
+  font-size: 12px;
+  text-transform: capitalize;
 }
 
 .doctorVisitEvidence img,
 .doctorVisitEvidence video {
   display: block;
-  width: auto;
-  max-width: min(100%, 640px);
-  max-height: 480px;
+  width: 100%;
+  max-width: 640px;
+  max-height: 420px;
   height: auto;
   border: 1px solid #dce6e8;
-  border-radius: 8px;
+  border-radius: 9px;
   object-fit: contain;
   background: #f0f5f7;
 }
 
-.doctorVisitEvidence figcaption {
+.doctorVisitEmptyEvidence,
+.doctorVisitNoRecord {
+  margin: 0;
+  padding: 12px;
+  border: 1px dashed #d5e0e2;
+  border-radius: 10px;
+  color: #647988;
+  font-size: 13px;
+}
+
+.doctorVisitNotice {
+  padding: 14px 16px;
+  border: 1px solid #eadcae;
+  border-radius: 11px;
+  background: #fff9e8;
+  color: #70511a;
+}
+
+.doctorVisitNotice strong {
+  display: block;
+  margin-bottom: 4px;
+  color: #624811;
+  font-size: 14px;
+}
+
+.doctorVisitDetails .doctorVisitNotice p {
+  margin: 0;
   font-size: 13px;
 }
 
@@ -280,19 +478,32 @@
 }
 
 .doctorVisitDetailsToggle {
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  place-items: center;
   margin-left: auto;
   flex: 0 0 auto;
+  border: 1px solid #dce6e8;
+  border-radius: 50%;
+  background: #f4f8f8;
+  color: #42636a;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
 }
 
-.doctorVisitDetails h3,
-.doctorVisitDetails h4 {
-  margin: 0 0 8px;
-  color: #223047;
+.doctorVisitDetailsToggle:hover:not(:disabled) {
+  border-color: #b8d5ca;
+  background: #eaf5f0;
+  color: #286651;
 }
 
-.doctorVisitDetails p {
-  margin: 6px 0;
-  overflow-wrap: anywhere;
+.doctorVisitDetailsToggle svg {
+  transition: transform .18s ease;
+}
+
+.doctorVisitDetailsToggle svg.expanded {
+  transform: rotate(180deg);
 }
 
 .doctorVisitDetails a {
@@ -666,7 +877,7 @@
   border-radius: 7px;
 }
 
-.careOperationsStack button:not(.careOperationsSelect):not(.careOperationsCardMain):not(.careOperationsExpand):not(.careOperationsCancelIcon) {
+.careOperationsStack button:not(.careOperationsSelect) {
   width: fit-content;
   max-width: 100%;
   padding: 10px 13px;
@@ -901,6 +1112,20 @@
 }
 
 @media (max-width: 520px) {
+  .doctorVisitDetails {
+    padding: 13px;
+  }
+
+  .doctorVisitFacts,
+  .doctorVisitClinicalNotes {
+    grid-template-columns: 1fr;
+  }
+
+  .doctorVisitDetailsHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
   .appointmentTypeCards {
     grid-template-columns: 1fr;
   }

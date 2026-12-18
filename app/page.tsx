@@ -28,6 +28,7 @@ import type {
 import {
   Activity,
   CalendarDays,
+  Camera,
   Check,
   ChevronRight,
   ClipboardList,
@@ -640,8 +641,8 @@ export default function App() {
   const menus =
     role === 'Manager' ? ['Appointments', 'Pickup dispatch', 'Resource availability', 'Traffic and route disruption'] :
     role === 'Patient' ? ['Request appointment', 'My appointments', 'Medical records', 'My profile', 'Patient map'] :
-    role === 'Doctor' ? ['Consultation', 'Appointments', 'Medical records', 'Clinical workspace']
-        : ['Database', 'Access log']
+    role === 'Doctor' ? ['Consultation', 'Medical records', 'Clinical workspace']
+        : ['Access log', 'Database']
   const showCareOperationsWorkspace =
     (role === 'Patient' && ['Request appointment', 'My appointments'].includes(page)) ||
     (role === 'Doctor' && ['Consultation', 'Appointments'].includes(page)) ||
@@ -649,8 +650,8 @@ export default function App() {
   const pageIcons = {
     'Request appointment': CalendarDays,
     'My appointments': CalendarDays,
-    Consultation: ClipboardList,
-    Appointments: CalendarDays,
+    'Consultation': ClipboardList,
+    'Appointments': CalendarDays,
     'Medical records': FolderOpen,
     'My profile': UserRound,
     'Patient map': MapPinned,
@@ -658,8 +659,8 @@ export default function App() {
     'Resource availability': UserRound,
     'Traffic and route disruption': Route,
     'Clinical workspace': ClipboardList,
-    'Database': LayoutDashboard,
     'Access log': ShieldCheck,
+    'Database': LayoutDashboard,
   }
   const recordList = <History key={role+actor} {...live} compact={page!=="Medical records"}/>
   const visitCard = (v: Visit, actions = false) => <div className="visit" key={v.id}>
@@ -701,7 +702,7 @@ export default function App() {
                   onChange={e => {
                     const selectedRole = e.target.value
                     R(selectedRole);
-                    go(selectedRole === 'Patient' ? 'Request appointment' : selectedRole === 'Doctor' ? 'Consultation' : selectedRole === 'Admin' ? 'Database' : 'Appointments')
+                    go(selectedRole === 'Patient' ? 'Request appointment' : selectedRole === 'Doctor' ? 'Consultation' : selectedRole === 'Admin' ? 'Access log' : 'Appointments')
                   }}>{['Patient', 'Doctor', 'Manager', 'Admin'].map(r =>
             <option key={r}>{r}</option>)}</select>{role === 'Patient' &&
             <select aria-label="Demo patient" value={pi}
