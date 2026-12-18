@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import "./visits.css";
+import { DispatchMap, type Coordinates } from "./DispatchMap";
 export type Visit = {
   id: number;
   day: string;
@@ -300,6 +301,12 @@ function Actions({ visit: v, role, actor, refresh }: Props & { visit: Visit }) {
   const manager = role === "Manager",
     doctor = role === "Doctor";
   const cars = useRows<Car>(manager ? url + "&visit=" + v.id : "", revision);
+  const [chosen, chooseCar] = useState(0);
+  const selected = cars.rows.some((c) => c.car_id === chosen) ? chosen : 0;
+  const location = useRows<Coordinates>(
+    manager ? url + "&visit=" + v.id + "&location=" + v.patientId : "",
+    revision,
+  );
   async function act(action: string, data: object = {}) {
     wait(true);
     fail("");
@@ -354,7 +361,12 @@ function Actions({ visit: v, role, actor, refresh }: Props & { visit: Visit }) {
             </label>
             <label>
               Patrol car · nearest first
-              <select required name="car" defaultValue="">
+              <select
+                required
+                name="car"
+                value={selected || ""}
+                onChange={(e) => chooseCar(Number(e.target.value))}
+              >
                 <option value="">Choose an available car</option>
                 {cars.rows.map((c) => (
                   <option value={c.car_id} key={c.car_id}>
@@ -372,6 +384,22 @@ function Actions({ visit: v, role, actor, refresh }: Props & { visit: Visit }) {
                     ? "No eligible cars. Check patient location, graph coverage, crew and schedules."
                     : "Straight-line distance from the car to the patient.")}
             </small>
+            <DispatchMap
+              patient={location.rows[0]}
+              cars={cars.rows}
+              selected={
+                selected ||
+                (cars.rows.some((c) => c.car_id === v.car) ? v.car || 0 : 0)
+              }
+              choose={chooseCar}
+              notice={
+                location.loading
+                  ? "Loading pickup…"
+                  : location.error
+                    ? "Could not load pickup coordinates."
+                    : ""
+              }
+            />
             <div>
               <button type="button" onClick={() => renew((x) => x + 1)}>
                 Refresh cars
