@@ -690,9 +690,12 @@ export default function App() {
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({doctorId, patrolCarId}),
       })
+      const result = await response.json()
       if (!response.ok) {
-        const result = await response.json()
         throw new Error(result.error || 'Unable to assign appointment')
+      }
+      if (result.status !== 'scheduled') {
+        throw new Error(`Assignment did not set the appointment status to scheduled (received: ${result.status ?? 'unknown'}).`)
       }
       setAssignmentError('')
       setUnassignedLoading(true)
@@ -818,7 +821,7 @@ export default function App() {
               setAppointmentPage(1)
               M('');
             }}>{doctorRecords.map(row => <option key={row.doctor_id}
-                                                 value={row.doctor_id}>{row.full_name}</option>)}</select>}
+                                                 value={row.doctor_id}>{row.doctor_id} - {row.full_name}</option>)}</select>}
         </div>
       </header>
       <div className="content">

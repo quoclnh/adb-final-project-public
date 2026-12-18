@@ -40,48 +40,73 @@ export async function PATCH(
     }
 
     try {
-      const current = await sql<{
-        appointment_type: string;
-        doctor_id: number;
-        patrol_car_id: number | null;
-      }>`
-        SELECT appointment_type, doctor_id, patrol_car_id
-        FROM appointment
-        WHERE appointment_id = ${appointmentId}
-          AND status IS DISTINCT FROM 'cancelled'
-      `.execute(db)
-      if (!current.rows.length) {
-        return NextResponse.json({ error: 'Appointment not found or cancelled' }, { status: 404 })
-      }
-      if (current.rows[0].appointment_type === 'Clinic pickup' && patrolCarId === null) {
-        return NextResponse.json({ error: 'Clinic pickup appointments require a patrol car' }, { status: 400 })
-      }
+      const updated = await db.transaction().execute(async transaction => {
+        const current = await sql<{
+          appointment_type: string;
+          doctor_id: number | null;
+          patrol_car_id: number | null;
+        }>`
+          SELECT appointment_type, doctor_id, patrol_car_id
+          FROM appointment
+          WHERE appointment_id = ${appointmentId}
+            AND status IS DISTINCT FROM 'cancelled'
+            AND status IS DISTINCT FROM 'completed'
+          FOR UPDATE
+        `.execute(transaction)
+        if (!current.rows.length) {
+          return { error: 'Appointment not found or inactive' as const }
+        }
+        if (current.rows[0].appointment_type === 'Clinic pickup' && patrolCarId === null) {
+          return { error: 'Clinic pickup appointments require a patrol car' as const }
+        }
 
-      const updated = await sql`
-        UPDATE appointment a
-        SET doctor_id = ${doctorId},
-            patrol_car_id = ${patrolCarId}
-        WHERE a.appointment_id = ${appointmentId}
-          AND a.status IS DISTINCT FROM 'cancelled'
-          AND EXISTS (
-            SELECT 1 FROM doctor d
-            WHERE d.doctor_id = ${doctorId}
-              AND (d.is_available OR d.doctor_id = ${current.rows[0].doctor_id})
-          )
-          AND (
-            ${patrolCarId}::int IS NULL
-            OR ${patrolCarId}::int = ${current.rows[0].patrol_car_id}::int
-            OR EXISTS (
-              SELECT 1 FROM patrol_car pc
-              WHERE pc.patrol_car_id = ${patrolCarId} AND pc.is_available
+        const assignment = await sql`
+          UPDATE appointment a
+          SET doctor_id = ${doctorId},
+              patrol_car_id = ${patrolCarId}
+          WHERE a.appointment_id = ${appointmentId}
+            AND EXISTS (
+              SELECT 1 FROM doctor d
+              WHERE d.doctor_id = ${doctorId}
+                AND (d.is_available OR d.doctor_id = ${current.rows[0].doctor_id})
             )
-          )
-        RETURNING a.appointment_id
-      `.execute(db)
-      if (!updated.rows.length) {
-        return NextResponse.json({ error: 'The selected doctor or patrol car is unavailable' }, { status: 400 })
+            AND (
+              ${patrolCarId}::int IS NULL
+              OR ${patrolCarId}::int = ${current.rows[0].patrol_car_id}::int
+              OR EXISTS (
+                SELECT 1 FROM patrol_car pc
+                WHERE pc.patrol_car_id = ${patrolCarId} AND pc.is_available
+              )
+            )
+          RETURNING a.appointment_id
+        `.execute(transaction)
+        if (!assignment.rows.length) {
+          return { error: 'The selected doctor or patrol car is unavailable' as const }
+        }
+
+        const statusUpdate = await sql<{ appointment_id: number; status: string }>`
+          UPDATE appointment
+          SET status = 'scheduled'
+          WHERE appointment_id = ${appointmentId}
+            AND doctor_id IS NOT NULL
+            AND (appointment_type <> 'Clinic pickup' OR patrol_car_id IS NOT NULL)
+          RETURNING appointment_id, status
+        `.execute(transaction)
+        if (statusUpdate.rows[0]?.status !== 'scheduled') {
+          throw new Error(`Appointment ${appointmentId} assignment did not persist scheduled status`)
+        }
+
+        return { appointment: statusUpdate.rows[0] }
+      })
+      if ('error' in updated) {
+        const status = updated.error.includes('not found') ? 404 : 400
+        return NextResponse.json({ error: updated.error }, { status })
       }
-      return NextResponse.json({ appointment_id: appointmentId, updated: true })
+      return NextResponse.json({
+        appointment_id: updated.appointment.appointment_id,
+        status: updated.appointment.status,
+        updated: true,
+      })
     } catch (error) {
       const code = (error as { code?: string }).code
       if (code === '23P01') {
