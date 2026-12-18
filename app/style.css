@@ -181,6 +181,9 @@ main {
 }
 
 header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
   height: 66px;
   background: var(--role-light);
   color: var(--role-text);
@@ -551,7 +554,8 @@ footer i {
   gap: 15px
 }
 
-.form label {
+.form label,
+.fieldLabel {
   display: block;
   font-size: 14px;
   font-weight: 600
@@ -1238,7 +1242,7 @@ footer i {
 }
 
 .mapHint {
-  margin-top: 0;
+  margin-block: 0;
   font-size: 13px
 }
 

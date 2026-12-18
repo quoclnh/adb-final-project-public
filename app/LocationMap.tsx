@@ -7,23 +7,32 @@ type Props = {
   longitude: number | null
   onChange?: (latitude: number, longitude: number) => void
   interactive?: boolean
+  locations?: Array<{id: string; label: string; latitude: number; longitude: number}>
+  selectedLocationId?: string | null
+  onSelectLocation?: (id: string) => void
 }
 
 const defaultCenter: [number, number] = [24.804, 120.971]
 
-export function LocationMap({latitude, longitude, onChange, interactive = true}: Props) {
+export function LocationMap({latitude, longitude, onChange, interactive = true, locations, selectedLocationId, onSelectLocation}: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<LeafletMap | null>(null)
   const markerRef = useRef<LeafletMarker | null>(null)
+  const optionMarkersRef = useRef<Map<string, LeafletMarker>>(new Map())
   const onChangeRef = useRef(onChange || (() => {}))
+  const onSelectRef = useRef(onSelectLocation)
   const initialLocationRef = useRef({latitude, longitude})
+  const initialLocationsRef = useRef(locations || [])
   const [mapError, setMapError] = useState('')
+  const [mapReady, setMapReady] = useState(false)
 
   useEffect(() => {
     onChangeRef.current = onChange || (() => {})
-  }, [onChange])
+    onSelectRef.current = onSelectLocation
+  }, [onChange, onSelectLocation])
 
   useEffect(() => {
+    const optionMarkers = optionMarkersRef.current
     let disposed = false
     let map: LeafletMap | null = null
     let resizeObserver: ResizeObserver | null = null
@@ -32,13 +41,15 @@ export function LocationMap({latitude, longitude, onChange, interactive = true}:
       if (disposed || !containerRef.current) return
 
       const {latitude: initialLatitude, longitude: initialLongitude} = initialLocationRef.current
+      const firstOption = initialLocationsRef.current[0]
       const hasLocation = initialLatitude !== null && initialLongitude !== null
-      const center: [number, number] = hasLocation
-        ? [initialLatitude, initialLongitude]
+      const center: [number, number] = firstOption
+        ? [firstOption.latitude, firstOption.longitude]
+        : hasLocation ? [initialLatitude, initialLongitude]
         : defaultCenter
 
       map = L.map(containerRef.current, {scrollWheelZoom: false})
-        .setView(center, hasLocation ? 15 : 12)
+        .setView(center, firstOption || hasLocation ? 15 : 12)
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -77,6 +88,7 @@ export function LocationMap({latitude, longitude, onChange, interactive = true}:
 
       if (interactive) map.on('click', event => setLocation(event.latlng.lat, event.latlng.lng))
       mapRef.current = map
+      setMapReady(true)
       resizeObserver = new ResizeObserver(() => map?.invalidateSize())
       resizeObserver.observe(containerRef.current)
       setMapError('')
@@ -93,12 +105,52 @@ export function LocationMap({latitude, longitude, onChange, interactive = true}:
       map?.remove()
       mapRef.current = null
       markerRef.current = null
+      optionMarkers.clear()
     }
   }, [interactive])
 
   useEffect(() => {
     const map = mapRef.current
-    if (!map) return
+    if (!map || !mapReady) return
+
+    if (locations !== undefined) {
+      import('leaflet').then(L => {
+        const ids = new Set(locations.map(location => location.id))
+        for (const [id, marker] of optionMarkersRef.current) {
+          if (!ids.has(id)) {
+            map.removeLayer(marker)
+            optionMarkersRef.current.delete(id)
+          }
+        }
+        for (const location of locations) {
+          const selected = location.id === selectedLocationId
+          const icon = L.divIcon({
+            className: `pickupMapMarker${selected ? ' selected' : ''}`,
+            html: '<span></span>',
+            iconSize: [28, 28],
+            iconAnchor: [14, 14],
+          })
+          const existing = optionMarkersRef.current.get(location.id)
+          if (existing) {
+            existing.setLatLng([location.latitude, location.longitude])
+            existing.setIcon(icon)
+          } else {
+            const marker = L.marker([location.latitude, location.longitude], {icon, title: location.label, keyboard: true}).addTo(map)
+            marker.bindTooltip(location.label)
+            marker.on('click', () => onSelectRef.current?.(location.id))
+            optionMarkersRef.current.set(location.id, marker)
+          }
+        }
+        const selected = locations.find(location => location.id === selectedLocationId)
+        if (selected) map.setView([selected.latitude, selected.longitude], Math.max(map.getZoom(), 14))
+        else if (locations.length > 1) map.fitBounds(L.latLngBounds(locations.map(location => [location.latitude, location.longitude] as [number, number])), {padding: [24, 24]})
+        else if (locations.length === 1) map.setView([locations[0].latitude, locations[0].longitude], 15)
+      }).catch(error => {
+        console.error('Failed to update saved location markers', error)
+        setMapError('The saved locations could not be shown on the map.')
+      })
+      return
+    }
 
     if (latitude === null || longitude === null) {
       if (markerRef.current) {
@@ -129,11 +181,11 @@ export function LocationMap({latitude, longitude, onChange, interactive = true}:
       console.error('Failed to update the location marker', error)
       setMapError('The selected point could not be shown on the map.')
     })
-  }, [latitude, longitude, interactive])
+  }, [latitude, longitude, interactive, locations, selectedLocationId, mapReady])
 
   return <>
-    <div className="profileMap" ref={containerRef} aria-label="OpenStreetMap location picker"/>
+    <div className="profileMap" ref={containerRef} aria-label={locations !== undefined ? 'Map of saved pickup locations' : 'OpenStreetMap location picker'}/>
     {mapError && <p role="alert">{mapError}</p>}
-    <p className="mapHint">Click the map or drag the marker to choose the patient location.</p>
+    <p className="mapHint">{locations !== undefined ? 'Select a saved marker to choose your pickup point.' : 'Click the map or drag the marker to choose the patient location.'}</p>
   </>
 }
