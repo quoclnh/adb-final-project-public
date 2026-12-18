@@ -135,7 +135,7 @@ function databaseError(error: unknown) {
       column: err.column,
     })
     return NextResponse.json(
-      { error: 'The live database is missing a required workflow function, table, or column. Apply migration 005 and 007, then install the demo relational SQL functions.' },
+      { error: 'The live database is missing a required workflow function, table, or column. Apply migrations 005, 007, and 008, then install the demo relational SQL functions.' },
       { status: 503 },
     )
   }
@@ -382,6 +382,10 @@ export async function POST(request: NextRequest) {
 
     if (action === 'request' && role === 'Patient') {
       const patientId = positiveId(body.actor)
+      const appointmentType = String(body.appointmentType || '')
+      if (appointmentType !== 'Online consultation' && appointmentType !== 'Clinic pickup') {
+        throw new TypeError('Choose Online consultation or Clinic pickup.')
+      }
       const latitude = Number(body.latitude)
       const longitude = Number(body.longitude)
       if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90
@@ -400,7 +404,8 @@ export async function POST(request: NextRequest) {
           ST_SetSRID(ST_MakePoint(${longitude}, ${latitude}), 4326)::geometry(Point, 4326),
           ${String(body.start || '')}::timestamp,
           ${String(body.end || '')}::timestamp,
-          ${submissionKey}::uuid
+          ${submissionKey}::uuid,
+          ${appointmentType}::varchar
         )
       `.execute(db)
       return NextResponse.json({ appointment_id: result.rows[0]?.create_patient_appointment_request }, { status: 201 })

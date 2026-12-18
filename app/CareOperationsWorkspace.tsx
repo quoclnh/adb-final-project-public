@@ -152,6 +152,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [appointmentType, setAppointmentType] = useState<'Online consultation' | 'Clinic pickup'>('Online consultation')
   const [symptoms, setSymptoms] = useState('')
   const [pickupAddress, setPickupAddress] = useState('')
   const [isPickupAddressEditable, setIsPickupAddressEditable] = useState(false)
@@ -416,6 +417,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
     const requestKey = submissionKey || crypto.randomUUID()
     setSubmissionKey(requestKey)
     const saved = await request('request', {
+      appointmentType,
       symptoms,
       pickupAddress,
       latitude,
@@ -425,6 +427,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
       submissionKey: requestKey,
     })
     if (saved) {
+      setAppointmentType('Online consultation')
       setSymptoms('')
       setStart('')
       setSubmissionKey('')
@@ -482,6 +485,15 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
     if (page === 'Request appointment') return <div className="careOperationsStack">
       <section className="panel form careOperationsForm">
         <form className="form" onSubmit={submitRequest}>
+          <label>Appointment type
+            <select required value={appointmentType} onChange={event => {
+              const value = event.target.value
+              if (value === 'Online consultation' || value === 'Clinic pickup') setAppointmentType(value)
+            }}>
+              <option value="Online consultation">Online consultation</option>
+              <option value="Clinic pickup">Clinic pickup</option>
+            </select>
+          </label>
           <label>Symptoms<textarea required maxLength={4000} value={symptoms} onChange={event => setSymptoms(event.target.value)} placeholder="Describe what you are experiencing."/></label>
           <div className="requestedSlotGrid">
             <label className="requestedDateField">
