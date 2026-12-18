@@ -3,6 +3,9 @@
 -- Requires the Careway schema, including appointment.status VARCHAR.
 -- Install after schema/migrations. Status values follow basic.sql conventions:
 -- init, scheduled, cancelled, completed (lowercase).
+-- Apply database/migrations/005-careway-workflows.sql before installing these
+-- functions. The caller must enforce role and record ownership authorization;
+-- passing an ID to a SQL function is not itself an authorization check.
 --
 -- Doctor incident simulation:
 --   DELETE FROM doctor_availability
@@ -77,7 +80,8 @@ CREATE OR REPLACE FUNCTION public.create_patient_appointment_request(
     p_pickup_address TEXT,
     p_pickup_location GEOMETRY(Point, 4326),
     p_requested_start TIMESTAMP,
-    p_requested_end TIMESTAMP
+    p_requested_end TIMESTAMP,
+    p_submission_key UUID
 )
 RETURNS INTEGER
 LANGUAGE plpgsql
@@ -87,6 +91,9 @@ DECLARE
 BEGIN
     IF p_patient_id IS NULL THEN
         RAISE EXCEPTION 'Patient is required';
+    END IF;
+    IF p_submission_key IS NULL THEN
+        RAISE EXCEPTION 'An idempotency key is required for request submission';
     END IF;
     IF p_symptoms IS NULL OR btrim(p_symptoms) = '' THEN
         RAISE EXCEPTION 'Symptoms are required';
@@ -104,17 +111,53 @@ BEGIN
         RAISE EXCEPTION 'Requested slot must have a positive duration within one date';
     END IF;
 
+    SELECT a.appointment_id INTO v_appointment_id
+    FROM public.appointment a
+    WHERE a.request_submission_key = p_submission_key
+      AND a.patient_id = p_patient_id
+      AND a.request_symptoms = btrim(p_symptoms)
+      AND a.pickup_address = btrim(p_pickup_address)
+      AND ST_Equals(a.pickup_location, p_pickup_location)
+      AND a.scheduled_start = p_requested_start
+      AND a.scheduled_end = p_requested_end;
+
+    IF FOUND THEN
+        RETURN v_appointment_id;
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM public.appointment a
+        WHERE a.request_submission_key = p_submission_key
+    ) THEN
+        RAISE EXCEPTION 'Request submission key was already used for a different request';
+    END IF;
+
     INSERT INTO public.appointment (
         patient_id, scheduled_start, scheduled_end, request_symptoms,
-        pickup_address, pickup_location, status
+        pickup_address, pickup_location, request_submission_key, status
     )
     VALUES (
         p_patient_id, p_requested_start, p_requested_end, btrim(p_symptoms),
-        btrim(p_pickup_address), p_pickup_location, 'init'
+        btrim(p_pickup_address), p_pickup_location, p_submission_key, 'init'
     )
     RETURNING appointment_id INTO v_appointment_id;
 
     RETURN v_appointment_id;
+EXCEPTION
+    WHEN unique_violation THEN
+        SELECT a.appointment_id INTO v_appointment_id
+        FROM public.appointment a
+        WHERE a.request_submission_key = p_submission_key
+          AND a.patient_id = p_patient_id
+          AND a.request_symptoms = btrim(p_symptoms)
+          AND a.pickup_address = btrim(p_pickup_address)
+          AND ST_Equals(a.pickup_location, p_pickup_location)
+          AND a.scheduled_start = p_requested_start
+          AND a.scheduled_end = p_requested_end;
+        IF FOUND THEN
+            RETURN v_appointment_id;
+        END IF;
+        RAISE EXCEPTION 'Request submission key is already associated with another patient';
 END;
 $$;
 
@@ -233,11 +276,84 @@ AS $$
            a.patrol_car_id
     FROM public.appointment a
     JOIN public.patient p ON p.patient_id = a.patient_id
-    JOIN public.doctor d ON d.doctor_id = a.doctor_id
+    LEFT JOIN public.doctor d ON d.doctor_id = a.doctor_id
     WHERE a.scheduled_start < p_to
       AND a.scheduled_end > p_from
       AND (p_status IS NULL OR a.status = p_status)
     ORDER BY a.scheduled_start, a.priority DESC, a.appointment_id;
+$$;
+
+-- Appointment list for a doctor's workspace. The application must scope the
+-- doctor ID to the authenticated account before calling this function.
+CREATE OR REPLACE FUNCTION public.get_doctor_appointments(
+    p_doctor_id INTEGER,
+    p_from TIMESTAMP DEFAULT NULL,
+    p_to TIMESTAMP DEFAULT NULL
+)
+RETURNS TABLE (
+    appointment_id INTEGER,
+    scheduled_start TIMESTAMP,
+    scheduled_end TIMESTAMP,
+    status VARCHAR,
+    priority INTEGER,
+    patient_id INTEGER,
+    patient_name VARCHAR,
+    symptoms TEXT,
+    pickup_address TEXT,
+    clinic_id INTEGER,
+    clinic_address TEXT,
+    patrol_car_id INTEGER
+)
+LANGUAGE sql STABLE
+AS $$
+    SELECT a.appointment_id, a.scheduled_start, a.scheduled_end, a.status,
+           a.priority, p.patient_id, p.full_name, a.request_symptoms,
+           COALESCE(a.pickup_address, p.current_address),
+           c.clinic_id, c.clinic_address, a.patrol_car_id
+    FROM public.appointment a
+    JOIN public.patient p ON p.patient_id = a.patient_id
+    JOIN public.doctor d ON d.doctor_id = a.doctor_id
+    LEFT JOIN public.clinic c ON c.clinic_id = d.clinic_id
+    WHERE a.doctor_id = p_doctor_id
+      AND (p_from IS NULL OR a.scheduled_end > p_from)
+      AND (p_to IS NULL OR a.scheduled_start < p_to)
+    ORDER BY a.scheduled_start, a.appointment_id;
+$$;
+
+-- 3. Validate a doctor's complete slot. Deleting the relevant availability row
+--    makes this return FALSE for that slot without disabling other dates.
+CREATE OR REPLACE FUNCTION public.is_doctor_available_for_slot(
+    p_doctor_id INTEGER,
+    p_start TIMESTAMP,
+    p_end TIMESTAMP,
+    p_exclude_appointment_id INTEGER DEFAULT NULL
+)
+RETURNS BOOLEAN
+LANGUAGE sql STABLE
+AS $$
+    SELECT COALESCE((
+        SELECT d.is_available
+           AND EXISTS (
+               SELECT 1 FROM public.doctor_availability da
+               WHERE da.doctor_id = d.doctor_id
+                 AND da.available_day = p_start::DATE
+                 AND da.start_hour <= p_start::TIME
+                 AND da.end_hour >= p_end::TIME
+                 AND da.availability_type = 'consultation'
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM public.appointment a
+               WHERE a.doctor_id = d.doctor_id
+                 AND a.appointment_id IS DISTINCT FROM p_exclude_appointment_id
+                 AND a.status NOT IN ('cancelled', 'completed')
+                 AND a.scheduled_start < p_end
+                 AND a.scheduled_end > p_start
+           )
+        FROM public.doctor d
+        WHERE d.doctor_id = p_doctor_id
+          AND p_end > p_start
+          AND p_start::DATE = p_end::DATE
+    ), FALSE);
 $$;
 
 -- Eligible doctor suggestions for a request, using its pickup service area,
@@ -268,41 +384,6 @@ AS $$
           d.doctor_id, a.scheduled_start, a.scheduled_end, a.appointment_id
       )
     ORDER BY d.doctor_id;
-$$;
-
--- 3. Validate a doctor's complete slot. Deleting the relevant availability row
---    makes this return FALSE for that slot without disabling other dates.
-CREATE OR REPLACE FUNCTION public.is_doctor_available_for_slot(
-    p_doctor_id INTEGER,
-    p_start TIMESTAMP,
-    p_end TIMESTAMP,
-    p_exclude_appointment_id INTEGER DEFAULT NULL
-)
-RETURNS BOOLEAN
-LANGUAGE sql STABLE
-AS $$
-    SELECT COALESCE((
-        SELECT d.is_available
-           AND EXISTS (
-               SELECT 1 FROM public.doctor_availability da
-               WHERE da.doctor_id = d.doctor_id
-                 AND da.available_day = p_start::DATE
-                 AND da.start_hour <= p_start::TIME
-                 AND da.end_hour >= p_end::TIME
-           )
-           AND NOT EXISTS (
-               SELECT 1 FROM public.appointment a
-               WHERE a.doctor_id = d.doctor_id
-                 AND a.appointment_id IS DISTINCT FROM p_exclude_appointment_id
-                 AND a.status NOT IN ('cancelled', 'completed')
-                 AND a.scheduled_start < p_end
-                 AND a.scheduled_end > p_start
-           )
-        FROM public.doctor d
-        WHERE d.doctor_id = p_doctor_id
-          AND p_end > p_start
-          AND p_start::DATE = p_end::DATE
-    ), FALSE);
 $$;
 
 -- 4. Validate a car for the patient's service area and complete appointment slot.
@@ -498,10 +579,58 @@ BEGIN
             ELSE status
         END
     WHERE appointment_id = p_appointment_id;
+
+    IF (p_new_doctor_id IS NOT NULL
+        AND p_new_doctor_id IS DISTINCT FROM v_current_doctor_id)
+       OR (p_new_patrol_car_id IS NOT NULL
+           AND p_new_patrol_car_id IS DISTINCT FROM v_current_car_id) THEN
+        INSERT INTO public.appointment_assignment_history (
+            appointment_id, previous_doctor_id, new_doctor_id,
+            previous_patrol_car_id, new_patrol_car_id
+        )
+        VALUES (
+            p_appointment_id, v_current_doctor_id,
+            COALESCE(p_new_doctor_id, v_current_doctor_id),
+            v_current_car_id, COALESCE(p_new_patrol_car_id, v_current_car_id)
+        );
+
+        UPDATE public.appointment_route_plan
+        SET status = CASE WHEN status = 'approved' THEN 'superseded' ELSE 'rejected' END
+        WHERE appointment_id = p_appointment_id
+          AND status IN ('approved', 'proposed');
+    END IF;
 EXCEPTION
     WHEN exclusion_violation THEN
         RAISE EXCEPTION 'Reassignment conflicts with another appointment';
 END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_appointment_assignment_history(
+    p_appointment_id INTEGER
+)
+RETURNS TABLE (
+    assignment_change_id INTEGER,
+    previous_doctor_id INTEGER,
+    previous_doctor_name VARCHAR,
+    new_doctor_id INTEGER,
+    new_doctor_name VARCHAR,
+    previous_patrol_car_id INTEGER,
+    new_patrol_car_id INTEGER,
+    changed_at TIMESTAMP
+)
+LANGUAGE sql STABLE
+AS $$
+    SELECT h.assignment_change_id,
+           h.previous_doctor_id, old_doctor.full_name,
+           h.new_doctor_id, new_doctor.full_name,
+           h.previous_patrol_car_id, h.new_patrol_car_id, h.changed_at
+    FROM public.appointment_assignment_history h
+    LEFT JOIN public.doctor old_doctor
+      ON old_doctor.doctor_id = h.previous_doctor_id
+    LEFT JOIN public.doctor new_doctor
+      ON new_doctor.doctor_id = h.new_doctor_id
+    WHERE h.appointment_id = p_appointment_id
+    ORDER BY h.changed_at, h.assignment_change_id;
 $$;
 
 -- Appointments for which a doctor has lost coverage of the slot.
@@ -539,6 +668,7 @@ AS $$
                 AND da.available_day = p_day
                 AND da.start_hour <= a.scheduled_start::TIME
                 AND da.end_hour >= a.scheduled_end::TIME
+                AND da.availability_type = 'consultation'
           )
       )
     ORDER BY a.scheduled_start, a.appointment_id;
@@ -664,7 +794,11 @@ BEGIN
         RAISE EXCEPTION 'Appointment % does not exist, is not scheduled, or has no doctor',
             p_appointment_id;
     END IF;
-    IF p_diagnosis_datetime < v_start OR p_diagnosis_datetime > v_end THEN
+    IF p_diagnosis IS NULL OR btrim(p_diagnosis) = '' THEN
+        RAISE EXCEPTION 'Diagnosis is required';
+    END IF;
+    IF p_diagnosis_datetime IS NULL
+       OR p_diagnosis_datetime < v_start OR p_diagnosis_datetime > v_end THEN
         RAISE EXCEPTION 'Consultation time must be within the appointment slot';
     END IF;
 
@@ -701,7 +835,15 @@ BEGIN
     UPDATE public.appointment
     SET status = 'completed'
     WHERE appointment_id = p_appointment_id
-      AND status NOT IN ('cancelled', 'completed');
+      AND status NOT IN ('cancelled', 'completed')
+      AND EXISTS (
+          SELECT 1
+          FROM public.medical_record m
+          WHERE m.patient_id = appointment.patient_id
+            AND m.doctor_id = appointment.doctor_id
+            AND m.diagnosis_datetime >= appointment.scheduled_start
+            AND m.diagnosis_datetime <= appointment.scheduled_end
+      );
     RETURN FOUND;
 END;
 $$;

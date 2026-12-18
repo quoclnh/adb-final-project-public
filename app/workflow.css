@@ -1,0 +1,290 @@
+.workflowDemoNotice {
+  margin: -7px 0 16px;
+  color: #70511a;
+  background: #fff7dd;
+  border: 1px solid #eddda8;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+
+.workflowStack {
+  display: grid;
+  gap: 16px;
+}
+
+.workflowColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.workflowStack .panel h2 {
+  margin-top: 0;
+}
+
+.workflowStack .panelTitle {
+  margin-bottom: 12px;
+}
+
+.workflowForm {
+  align-content: start;
+}
+
+.requestedSlotGrid {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.requestedSlotRow > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.requestedSlotRow {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #dee9e7;
+  font-size: 13px;
+}
+
+.workflowStack .requestedSlotGrid button {
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: #155a51;
+  background: #e5f5ed;
+  border: 1px solid #cae9e1;
+}
+
+.workflowStack .requestedSlotGrid button[aria-pressed="true"] {
+  background: #14675c;
+  color: white;
+}
+
+.workflowForm > p,
+.workflowForm > div > p {
+  margin: 0;
+}
+
+.workflowAppointment {
+  display: grid;
+  gap: 6px;
+  padding: 15px 0;
+  border-bottom: 1px solid #e3e9ed;
+}
+
+.workflowAppointment:last-child {
+  border-bottom: 0;
+}
+
+.workflowAppointment p {
+  margin: 0;
+}
+
+.workflowAppointmentHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.workflowStatus {
+  border-radius: 999px;
+  padding: 4px 9px;
+  background: #edf2f5;
+  color: #425b6b;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.status-init {
+  background: #fff2d6;
+  color: #76500c;
+}
+
+.status-scheduled {
+  background: #e4f3e9;
+  color: #22623a;
+}
+
+.status-completed {
+  background: #e8edf1;
+}
+
+.workflowSelect {
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #e1e8ec;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.workflowSelect:hover,
+.workflowSelect.selected {
+  border-color: var(--role-button);
+  background: var(--role-light);
+}
+
+.workflowLabel {
+  display: block;
+  margin: 14px 0;
+  font-weight: 600;
+}
+
+.workflowLabel select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  background: white;
+  border: 1px solid #bfced6;
+  border-radius: 7px;
+}
+
+.workflowStack button:not(.workflowSelect) {
+  width: fit-content;
+  max-width: 100%;
+  padding: 10px 13px;
+  border: 1px solid #cbd9df;
+  border-radius: 7px;
+  background: white;
+  color: #245c50;
+  font-weight: 600;
+}
+
+.workflowStack button.primary {
+  width: fit-content;
+  border: 0;
+  background: var(--role-button);
+  color: white;
+}
+
+.workflowStack button:disabled {
+  cursor: not-allowed;
+  opacity: .58;
+}
+
+.workflowError,
+.workflowNotice {
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: 8px;
+}
+
+.workflowError {
+  color: #8c2828;
+  background: #fff0ef;
+  border: 1px solid #f0c4c0;
+}
+
+.workflowNotice {
+  color: #22623a;
+  background: #eaf6ed;
+  border: 1px solid #c5e1cc;
+}
+
+.workflowRouteMap {
+  height: 360px;
+  margin: 14px 0;
+  overflow: hidden;
+  border: 1px solid #d5dfe6;
+  border-radius: 10px;
+  z-index: 0;
+}
+
+.workflowLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin: 14px 0;
+  font-size: 13px;
+}
+
+.workflowLegend span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.routeRed,
+.routeBlue {
+  width: 20px;
+  height: 4px;
+  border-radius: 3px;
+}
+
+.routeRed {
+  background: #c74747;
+}
+
+.routeBlue {
+  background: #2879c7;
+}
+
+.workflowRouteRows {
+  display: grid;
+  gap: 8px;
+}
+
+.workflowRouteRows > div {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  background: #f7f9fb;
+  border-radius: 7px;
+  font-size: 13px;
+  text-transform: capitalize;
+}
+
+.workflowResourceSummary {
+  margin-top: 18px;
+  padding-top: 10px;
+  border-top: 1px solid #e1e8ec;
+}
+
+.workflowInline {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.routeLegForm textarea {
+  min-height: 100px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+}
+
+.workflowStack .mapHint {
+  font-size: 13px;
+  color: #647988;
+}
+
+@media (max-width: 900px) {
+  .workflowColumns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .workflowInline {
+    grid-template-columns: 1fr;
+  }
+
+  .requestedSlotRow {
+    grid-template-columns: 1fr;
+  }
+
+  .workflowRouteMap {
+    height: 280px;
+  }
+}

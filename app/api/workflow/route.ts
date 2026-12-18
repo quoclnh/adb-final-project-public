@@ -1,0 +1,327 @@
+import { sql } from 'kysely'
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+
+type DemoRole = 'Patient' | 'Doctor' | 'Manager'
+type Body = Record<string, unknown>
+
+function positiveId(value: unknown) {
+  const id = Number(value)
+  if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
+    throw new TypeError('A valid ID is required')
+  }
+  return id
+}
+
+function demoRole(value: unknown): DemoRole {
+  if (value === 'Patient' || value === 'Doctor' || value === 'Manager') return value
+  throw new TypeError('Choose a supported demo role')
+}
+
+function databaseError(error: unknown) {
+  const err = error as { code?: string; message?: string }
+  if (error instanceof TypeError || err.code?.startsWith('22')) {
+    return NextResponse.json({ error: err.message || 'Check the submitted values.' }, { status: 400 })
+  }
+  if (err.code === 'P0001' || err.code?.startsWith('23')) {
+    return NextResponse.json(
+      { error: err.code === 'P0001' ? err.message : 'This change conflicts with existing data. Refresh and retry.' },
+      { status: 409 },
+    )
+  }
+  console.error('Careway workflow API failed', err.code)
+  return NextResponse.json(
+    { error: 'Workflow unavailable. Check that migration 005 and the demo SQL functions are installed.' },
+    { status: 503 },
+  )
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const query = request.nextUrl.searchParams
+    const role = demoRole(query.get('role'))
+    const actor = role === 'Manager' ? null : positiveId(query.get('actor'))
+
+    if (role === 'Patient') {
+      const appointments = await sql<{ appointment_id: number }>`
+        SELECT * FROM public.get_patient_appointments(${actor}::integer)
+      `.execute(db)
+      const routes = await sql<{
+        appointment_id: number
+        route_plan_id: number
+        plan_type: string
+        plan_status: string
+        route_color: string
+        leg_order: number
+        leg_type: string
+        distance_m: number | null
+        travel_time: string | null
+        path_geojson: string
+      }>`
+        SELECT rp.appointment_id, rp.route_plan_id, rp.plan_type,
+               rp.status AS plan_status,
+               CASE rp.plan_type WHEN 'original' THEN 'red' ELSE 'blue' END AS route_color,
+               leg.leg_order, leg.leg_type,
+               leg.distance_m, leg.travel_time, ST_AsGeoJSON(leg.path) AS path_geojson
+        FROM public.appointment_route_plan rp
+        JOIN public.appointment a ON a.appointment_id = rp.appointment_id
+        JOIN public.appointment_route_plan_leg leg ON leg.route_plan_id = rp.route_plan_id
+        WHERE a.patient_id = ${actor}::integer AND rp.status = 'approved'
+        ORDER BY rp.approved_at DESC, leg.leg_order
+      `.execute(db)
+      const routeLegsByAppointment = new Map<number, typeof routes.rows>()
+      for (const route of routes.rows) {
+        const legs = routeLegsByAppointment.get(route.appointment_id) || []
+        legs.push(route)
+        routeLegsByAppointment.set(route.appointment_id, legs)
+      }
+      return NextResponse.json({
+        appointments: appointments.rows.map(appointment => ({
+          ...appointment,
+          route_legs: routeLegsByAppointment.get(appointment.appointment_id) || [],
+        })),
+      })
+    }
+
+    if (role === 'Doctor') {
+      const appointments = await sql`
+        SELECT * FROM public.get_doctor_appointments(${actor}::integer)
+      `.execute(db)
+      return NextResponse.json({ appointments: appointments.rows })
+    }
+
+    const appointmentId = query.has('appointmentId')
+      ? positiveId(query.get('appointmentId'))
+      : null
+    if (appointmentId !== null) {
+      const [appointment, doctors, cars, history, routes] = await Promise.all([
+        sql<{ scheduled_start: string | null; clinic_id: number | null }>`
+          SELECT * FROM public.get_appointment_overview(${appointmentId}::integer)
+        `.execute(db),
+        sql<{ clinic_id: number | null }>`
+          SELECT * FROM public.find_doctors_for_appointment(${appointmentId}::integer)
+        `.execute(db),
+        sql`SELECT * FROM public.find_nearby_available_cars_for_appointment(${appointmentId}::integer, 10::integer)`.execute(db),
+        sql`SELECT * FROM public.get_appointment_assignment_history(${appointmentId}::integer)`.execute(db),
+        sql<{ route_plan_id: number }>`
+          SELECT * FROM public.get_appointment_route_plan_comparison(${appointmentId}::integer)
+        `.execute(db),
+      ])
+      const start = appointment.rows[0]?.scheduled_start
+      const routePlanIds = [...new Set(routes.rows.map(row => row.route_plan_id))]
+      const routeIncidents = start
+        ? await Promise.all(routePlanIds.map(routePlanId =>
+            sql`SELECT * FROM public.get_incidents_near_route_plan(
+              ${routePlanId}::integer, ${start}::timestamp
+            )`.execute(db),
+          ))
+        : []
+      const assignedClinicId = appointment.rows[0]?.clinic_id
+      return NextResponse.json({
+        appointment: appointment.rows[0] || null,
+        doctors: assignedClinicId == null
+          ? doctors.rows
+          : doctors.rows.filter(doctor => doctor.clinic_id === assignedClinicId),
+        cars: cars.rows,
+        history: history.rows,
+        routes: routes.rows,
+        routeIncidents: routeIncidents.flatMap(result => result.rows),
+      })
+    }
+
+    const appointments = await sql<Record<string, unknown> & { scheduled_start: string | null }>`
+      SELECT * FROM public.get_manager_appointments_for_period(
+        '0001-01-01'::timestamp, '9999-12-31'::timestamp
+      )
+    `.execute(db)
+    const traffic = await sql`
+      SELECT * FROM public.get_active_traffic_conditions(LOCALTIMESTAMP)
+    `.execute(db)
+    return NextResponse.json({ appointments: appointments.rows, traffic: traffic.rows })
+  } catch (error) {
+    return databaseError(error)
+  }
+}
+
+export async function POST(request: NextRequest) {
+  let body: Body
+  try {
+    body = await request.json() as Body
+  } catch {
+    return NextResponse.json({ error: 'Request body must be valid JSON.' }, { status: 400 })
+  }
+
+  try {
+    const role = demoRole(body.role)
+    const action = String(body.action || '')
+
+    if (action === 'request' && role === 'Patient') {
+      const patientId = positiveId(body.actor)
+      const latitude = Number(body.latitude)
+      const longitude = Number(body.longitude)
+      if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90
+        || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+        throw new TypeError('Choose a valid pickup location on the map.')
+      }
+      const submissionKey = String(body.submissionKey || '')
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(submissionKey)) {
+        throw new TypeError('A valid request submission key is required.')
+      }
+      const result = await sql<{ create_patient_appointment_request: number }>`
+        SELECT public.create_patient_appointment_request(
+          ${patientId}::integer,
+          ${String(body.symptoms || '')},
+          ${String(body.pickupAddress || '')},
+          ST_SetSRID(ST_MakePoint(${longitude}, ${latitude}), 4326)::geometry(Point, 4326),
+          ${String(body.start || '')}::timestamp,
+          ${String(body.end || '')}::timestamp,
+          ${submissionKey}::uuid
+        )
+      `.execute(db)
+      return NextResponse.json({ appointment_id: result.rows[0]?.create_patient_appointment_request }, { status: 201 })
+    }
+
+    if (role !== 'Manager' && role !== 'Doctor') {
+      return NextResponse.json({ error: 'This action is not available for this role.' }, { status: 403 })
+    }
+
+    if (action === 'consultation' && role === 'Doctor') {
+      const doctorId = positiveId(body.actor)
+      const appointmentId = positiveId(body.appointmentId)
+      const ownsAppointment = await sql`
+        SELECT 1 FROM public.appointment
+        WHERE appointment_id = ${appointmentId}::integer
+          AND doctor_id = ${doctorId}::integer
+          AND status = 'scheduled'
+      `.execute(db)
+      if (!ownsAppointment.rows.length) {
+        return NextResponse.json({ error: 'This appointment is not assigned to the selected doctor.' }, { status: 403 })
+      }
+      const result = await sql<{ complete_appointment_consultation: number }>`
+        SELECT public.complete_appointment_consultation(
+          ${appointmentId}::integer,
+          ${String(body.diagnosis || '')},
+          ${String(body.symptoms || '')},
+          ${String(body.treatment || '')},
+          ${String(body.diagnosisDatetime || '')}::timestamp
+        )
+      `.execute(db)
+      return NextResponse.json({ medical_record_id: result.rows[0]?.complete_appointment_consultation })
+    }
+
+    if (role !== 'Manager') {
+      return NextResponse.json({ error: 'Manager approval is required.' }, { status: 403 })
+    }
+
+    const appointmentId = positiveId(body.appointmentId)
+    if (action === 'priority') {
+      const priority = Number(body.priority)
+      if (!Number.isInteger(priority) || priority < 1 || priority > 5) {
+        throw new TypeError('Priority must be between 1 and 5.')
+      }
+      const result = await sql<{ set_appointment_priority: boolean }>`
+        SELECT public.set_appointment_priority(${appointmentId}::integer, ${priority}::integer)
+      `.execute(db)
+      if (!result.rows[0]?.set_appointment_priority) {
+        return NextResponse.json({ error: 'Appointment was not found or is no longer active.' }, { status: 404 })
+      }
+      return NextResponse.json({ ok: true })
+    }
+
+    if (action === 'assign') {
+      const doctorId = positiveId(body.doctorId)
+      const carId = positiveId(body.patrolCarId)
+      await sql`
+        SELECT public.reassign_appointment(
+          ${appointmentId}::integer, ${doctorId}::integer, ${carId}::integer
+        )
+      `.execute(db)
+      return NextResponse.json({ ok: true })
+    }
+
+    if (action === 'doctor-unavailable') {
+      const doctorId = positiveId(body.doctorId)
+      const result = await sql<{ remove_doctor_availability_slot: boolean }>`
+        SELECT public.remove_doctor_availability_slot(
+          a.doctor_id, a.scheduled_start::date, a.scheduled_start::time
+        )
+        FROM public.appointment a
+        WHERE a.appointment_id = ${appointmentId}::integer
+          AND a.doctor_id = ${doctorId}::integer
+          AND a.status NOT IN ('cancelled', 'completed')
+          AND a.scheduled_start::date = ${String(body.day)}::date
+          AND a.scheduled_start::time = ${String(body.startTime)}::time
+      `.execute(db)
+      if (!result.rows[0]?.remove_doctor_availability_slot) {
+        return NextResponse.json({ error: 'No matching doctor availability session was found.' }, { status: 409 })
+      }
+      return NextResponse.json({ ok: true })
+    }
+
+    if (action === 'car-unavailable') {
+      const carId = positiveId(body.patrolCarId)
+      const result = await sql<{ remove_car_area_coverage: boolean }>`
+        SELECT public.remove_car_area_coverage(
+          ${carId}::integer, a.scheduled_start::date, ar.area_id
+        )
+        FROM public.appointment a
+        JOIN public.patient p ON p.patient_id = a.patient_id
+        JOIN public.area ar
+          ON ST_Covers(
+            ar.geographical_area, COALESCE(a.pickup_location, p.current_location)
+          )
+        WHERE a.appointment_id = ${appointmentId}::integer
+          AND a.patrol_car_id = ${carId}::integer
+          AND a.status NOT IN ('cancelled', 'completed')
+          AND a.scheduled_start::date = ${String(body.day)}::date
+        ORDER BY ar.area_id
+        LIMIT 1
+      `.execute(db)
+      if (!result.rows[0]?.remove_car_area_coverage) {
+        return NextResponse.json({ error: 'No matching patrol-car coverage was found.' }, { status: 409 })
+      }
+      return NextResponse.json({ ok: true })
+    }
+
+    if (action === 'route-plan') {
+      const result = await sql<{ create_appointment_route_plan: number }>`
+        SELECT public.create_appointment_route_plan(${appointmentId}::integer)
+      `.execute(db)
+      return NextResponse.json({ route_plan_id: result.rows[0]?.create_appointment_route_plan }, { status: 201 })
+    }
+
+    if (action === 'route-leg') {
+      const routePlanId = positiveId(body.routePlanId)
+      const order = Number(body.legOrder)
+      const geojson = body.path
+      if (!Number.isInteger(order) || ![1, 2].includes(order)
+        || !geojson || typeof geojson !== 'object'
+        || (geojson as { type?: unknown }).type !== 'LineString'
+        || !Array.isArray((geojson as { coordinates?: unknown }).coordinates)
+        || ((geojson as { coordinates: unknown[] }).coordinates).length < 2) {
+        throw new TypeError('Provide a GeoJSON LineString with at least two coordinates.')
+      }
+      const result = await sql`
+        SELECT public.save_appointment_route_plan_leg(
+          ${routePlanId}::integer, ${order}::smallint,
+          ST_StartPoint(ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(geojson)}), 4326))::geometry(Point, 4326),
+          ST_EndPoint(ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(geojson)}), 4326))::geometry(Point, 4326),
+          ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(geojson)}), 4326)::geometry(LineString, 4326),
+          ${body.distance == null || body.distance === '' ? null : Number(body.distance)}::numeric,
+          ${body.travelTime ? String(body.travelTime) : null}::interval
+        )
+      `.execute(db)
+      return NextResponse.json({ ok: true, rows: result.rows.length })
+    }
+
+    if (action === 'route-approve') {
+      const routePlanId = positiveId(body.routePlanId)
+      await sql`SELECT public.approve_appointment_route_plan(${routePlanId}::integer)`.execute(db)
+      return NextResponse.json({ ok: true })
+    }
+
+    return NextResponse.json({ error: 'Unknown workflow action.' }, { status: 400 })
+  } catch (error) {
+    return databaseError(error)
+  }
+}

@@ -1,0 +1,650 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { LocationMap } from './LocationMap'
+import { WorkflowRouteMap, type RouteLeg } from './WorkflowRouteMap'
+import './workflow.css'
+
+type Props = {
+  role: 'Patient' | 'Doctor' | 'Manager'
+  page: string
+  actor: number
+  revision: number
+  refresh: () => void
+  notify: (message: string) => void
+}
+
+type Appointment = {
+  appointment_id: number
+  status: string
+
+  requested_start?: string
+  requested_end?: string
+  scheduled_start?: string
+  scheduled_end?: string
+  symptoms?: string | null
+  request_symptoms?: string | null
+  pickup_address?: string | null
+  patient_address?: string | null
+  pickup_location_geojson?: string | null
+  patient_location_geojson?: string | null
+  route_legs?: RouteLeg[]
+  patient_id: number
+  patient_name: string
+  doctor_id: number | null
+  doctor_name: string | null
+  clinic_id?: number | null
+  clinic_address?: string | null
+  patrol_car_id: number | null
+  priority?: number
+}
+type CandidateDoctor = {
+  doctor_id: number
+  doctor_name: string
+  clinic_id: number
+  clinic_address: string
+  area_id: number
+}
+type CandidateCar = {
+  patrol_car_id: number
+  crew_member_id: number
+  crew_member_name: string
+  area_id: number
+  distance_to_patient_m: number
+  car_location_geojson: string
+}
+type AssignmentChange = {
+  assignment_change_id: number
+  previous_doctor_name: string | null
+  new_doctor_name: string | null
+  previous_patrol_car_id: number | null
+  new_patrol_car_id: number | null
+  changed_at: string
+}
+type TrafficIncident = {
+  condition_id: number
+  condition_type: string
+  is_closed: boolean
+  travel_time: string | null
+  start_time: string
+  end_time: string | null
+  leg_order: number
+  distance_to_route_m: number
+}
+type Details = {
+  appointment: Appointment | null
+  doctors: CandidateDoctor[]
+  cars: CandidateCar[]
+  history: AssignmentChange[]
+  routes: RouteLeg[]
+  routeIncidents: TrafficIncident[]
+}
+
+const emptyDetails: Details = {
+  appointment: null,
+  doctors: [],
+  cars: [],
+  history: [],
+  routes: [],
+  routeIncidents: [],
+}
+
+function localDateTime(value = new Date()) {
+  const date = new Date(value.getTime() - value.getTimezoneOffset() * 60000)
+  return date.toISOString().slice(0, 16)
+}
+
+function slotStart(appointment: Appointment) {
+  return appointment.scheduled_start || appointment.requested_start || ''
+}
+
+function slotEnd(appointment: Appointment) {
+  return appointment.scheduled_end || appointment.requested_end || ''
+}
+
+async function requestJson(url: string, init?: RequestInit) {
+  const response = await fetch(url, { cache: 'no-store', ...init })
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(data?.error || 'Workflow request failed.')
+  return data
+}
+
+function formattedSlot(start?: string, end?: string) {
+  if (!start) return 'Time not set'
+  return `${start.replace('T', ' ').slice(0, 16)}${end ? ` – ${end.replace('T', ' ').slice(11, 16)}` : ''}`
+}
+
+function dayKey(value: Date) {
+  const year = value.getFullYear()
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  const day = String(value.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify }: Props) {
+  const [appointments, setAppointments] = useState<Appointment[]>([])
+  const [details, setDetails] = useState<Details>(emptyDetails)
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const selectedIdRef = useRef<number | null>(selectedId)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [symptoms, setSymptoms] = useState('')
+  const [pickupAddress, setPickupAddress] = useState('')
+  const [start, setStart] = useState('')
+  const [requestDate, setRequestDate] = useState('')
+  const [latitude, setLatitude] = useState<number | null>(null)
+  const [longitude, setLongitude] = useState<number | null>(null)
+  const [submissionKey, setSubmissionKey] = useState('')
+  const [priority, setPriority] = useState(3)
+  const [doctorChoice, setDoctorChoice] = useState('')
+  const [carChoice, setCarChoice] = useState('')
+  const [routePlanId, setRoutePlanId] = useState<number | null>(null)
+  const [routeOrder, setRouteOrder] = useState(1)
+  const [routePath, setRoutePath] = useState('')
+  const [routeDistance, setRouteDistance] = useState('')
+  const [routeTime, setRouteTime] = useState('')
+  const [diagnosis, setDiagnosis] = useState('')
+  const [treatment, setTreatment] = useState('')
+  const [consultationTime, setConsultationTime] = useState('')
+
+  const roleUrl = useMemo(() => {
+    const query = new URLSearchParams({ role })
+    if (role !== 'Manager') query.set('actor', String(actor))
+    return `/api/workflow?${query.toString()}`
+  }, [role, actor])
+
+  useEffect(() => {
+    setRequestDate(dayKey(new Date()))
+  }, [])
+
+  useEffect(() => {
+    selectedIdRef.current = selectedId
+  }, [selectedId])
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const data = await requestJson(roleUrl, signal ? { signal } : undefined)
+      setError('')
+      setAppointments(data.appointments || [])
+      if (role === 'Manager') {
+        const currentId = selectedIdRef.current
+        const nextId = currentId && data.appointments.some((item: Appointment) => item.appointment_id === currentId)
+          ? currentId
+          : data.appointments[0]?.appointment_id || null
+        setSelectedId(nextId)
+      } else if (role === 'Doctor') {
+        const current = data.appointments.find((appointment: Appointment) =>
+          appointment.appointment_id === selectedIdRef.current && appointment.status === 'scheduled',
+        )
+        const selected = current || data.appointments.find((appointment: Appointment) => appointment.status === 'scheduled')
+        setSelectedId(selected?.appointment_id || null)
+        if (selected) {
+          setSymptoms(selected.symptoms || selected.request_symptoms || '')
+          setConsultationTime(slotStart(selected).replace(' ', 'T').slice(0, 16))
+        }
+      }
+    } catch (reason) {
+      if (signal?.aborted) return
+      setAppointments([])
+      setError(reason instanceof Error ? reason.message : 'Unable to load workflow data.')
+    } finally {
+      if (!signal?.aborted) setLoading(false)
+    }
+  }, [roleUrl, role])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => void load(controller.signal), 0)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [load, revision])
+
+  useEffect(() => {
+    if (role !== 'Manager' || !selectedId) return
+    const controller = new AbortController()
+    requestJson(`/api/workflow?role=Manager&appointmentId=${selectedId}`, { signal: controller.signal })
+      .then(data => {
+        if (controller.signal.aborted) return
+        setError('')
+        setDetails(data)
+        const appointment = data.appointment as Appointment | null
+        setPriority(appointment?.priority || 3)
+        const replacementDoctor = data.doctors.find((doctor: CandidateDoctor) => doctor.doctor_id !== appointment?.doctor_id)
+        const replacementCar = data.cars.find((car: CandidateCar) => car.patrol_car_id !== appointment?.patrol_car_id)
+        setDoctorChoice(String(
+          page === 'Resource availability'
+            ? replacementDoctor?.doctor_id || appointment?.doctor_id || data.doctors[0]?.doctor_id || ''
+            : appointment?.doctor_id || data.doctors[0]?.doctor_id || '',
+        ))
+        setCarChoice(String(
+          page === 'Resource availability'
+            ? replacementCar?.patrol_car_id || appointment?.patrol_car_id || data.cars[0]?.patrol_car_id || ''
+            : appointment?.patrol_car_id || data.cars[0]?.patrol_car_id || '',
+        ))
+        const editablePlan = (data.routes as RouteLeg[]).find(route => route.plan_status === 'proposed')
+        setRoutePlanId(editablePlan?.route_plan_id || null)
+      })
+      .catch(reason => {
+        if (!controller.signal.aborted) {
+          setDetails(emptyDetails)
+          setError(reason instanceof Error ? reason.message : 'Unable to load appointment details.')
+        }
+      })
+    return () => controller.abort()
+  }, [role, selectedId, revision, page])
+
+  const selected = appointments.find(appointment => appointment.appointment_id === selectedId)
+  const managerDetail = selectedId && details.appointment?.appointment_id === selectedId
+    ? details.appointment
+    : null
+  const assignedCarCandidate = details.cars.find(car => car.patrol_car_id === managerDetail?.patrol_car_id)
+  const request = useCallback(async (action: string, values: Record<string, unknown>) => {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await requestJson('/api/workflow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role, actor, action, ...values }),
+      })
+      setNotice('Saved successfully.')
+      refresh()
+      await load()
+      notify('Workflow updated')
+      return true
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to save changes.')
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }, [role, actor, refresh, load, notify])
+
+  async function submitRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!start) return setError('Choose a requested date and time.')
+    const requestedStart = new Date(start)
+    const requestedEnd = new Date(requestedStart.getTime() + 30 * 60000)
+    const requestKey = submissionKey || crypto.randomUUID()
+    setSubmissionKey(requestKey)
+    const saved = await request('request', {
+      symptoms,
+      pickupAddress,
+      latitude,
+      longitude,
+      start: localDateTime(requestedStart),
+      end: localDateTime(requestedEnd),
+      submissionKey: requestKey,
+    })
+    if (saved) {
+      setSymptoms('')
+      setPickupAddress('')
+      setStart('')
+      setLatitude(null)
+      setLongitude(null)
+      setSubmissionKey('')
+      setNotice('Request submitted. You can follow it under My appointment.')
+    }
+  }
+
+  async function addRouteLeg(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    let path: unknown
+    try {
+      path = JSON.parse(routePath)
+    } catch {
+      setError('Enter valid GeoJSON for the route line.')
+      return
+    }
+    if (!routePlanId) return setError('Create a route plan first.')
+    const saved = await request('route-leg', {
+      appointmentId: selectedId,
+      routePlanId,
+      legOrder: routeOrder,
+      path,
+      distance: routeDistance || null,
+      travelTime: routeTime || null,
+    })
+    if (saved) {
+      setRoutePath('')
+      setRouteDistance('')
+      setRouteTime('')
+    }
+  }
+
+  async function createRoutePlan() {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const data = await requestJson('/api/workflow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role, actor, action: 'route-plan', appointmentId: managerDetail?.appointment_id }),
+      })
+      if (data?.route_plan_id) {
+        setRoutePlanId(data.route_plan_id)
+        refresh()
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to create route plan.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (role === 'Patient') {
+    if (page === 'Request appointment') return <div className="workflowStack">
+      <section className="panel form workflowForm">
+        <div>
+          <h2>Tell us what care and pickup you need</h2>
+          <p>Choose your pickup point on the map and request a 30-minute appointment slot. A manager will confirm the doctor and patrol car.</p>
+        </div>
+        <form className="form" onSubmit={submitRequest}>
+          <label>Symptoms<textarea required maxLength={4000} value={symptoms} onChange={event => setSymptoms(event.target.value)} placeholder="Describe what you are experiencing."/></label>
+          <label>Pickup address<input required maxLength={500} value={pickupAddress} onChange={event => setPickupAddress(event.target.value)} placeholder="Street address or pickup directions"/></label>
+          <div className="requestedSlotGrid">
+            <strong>Requested date and time</strong>
+            <label>
+              Date
+              <input
+                aria-label="Requested date"
+                required
+                type="date"
+                value={requestDate}
+                onChange={event => {
+                  setRequestDate(event.target.value)
+                  setStart('')
+                }}
+              />
+            </label>
+            {requestDate && <div className="requestedSlotRow">
+              <strong>{new Date(`${requestDate}T12:00:00`).toLocaleDateString('en-US', {weekday: 'long', month: 'short', day: 'numeric'})}</strong>
+              <div>
+                {Array.from({length: 16}, (_, timeIndex) => {
+                  const totalMinutes = 9 * 60 + timeIndex * 30
+                  const hours = String(Math.floor(totalMinutes / 60)).padStart(2, '0')
+                  const minutes = String(totalMinutes % 60).padStart(2, '0')
+                  const time = `${hours}:${minutes}`
+                  const value = `${requestDate}T${time}`
+                  return <button
+                    type="button"
+                    key={value}
+                    aria-pressed={start === value}
+                    onClick={() => setStart(value)}
+                  >{time}</button>
+                })}
+              </div>
+            </div>}
+            <p>{start ? `Selected: ${start.replace('T', ' · ')}` : 'Choose a time above.'}</p>
+          </div>
+          <div>
+            <strong>Pickup location</strong>
+            <LocationMap latitude={latitude} longitude={longitude} onChange={(lat, lng) => {
+              setLatitude(lat)
+              setLongitude(lng)
+            }}/>
+            {latitude !== null && longitude !== null && <small>Selected coordinates: {latitude.toFixed(5)}, {longitude.toFixed(5)}</small>}
+          </div>
+          <button className="primary" disabled={busy || !start}>{busy ? 'Submitting…' : 'Submit request'}</button>
+        </form>
+      </section>
+      <WorkflowFeedback error={error} notice={notice}/>
+    </div>
+
+    return <div className="workflowStack">
+      <section className="panel">
+        <div className="panelTitle"><h2>My appointments</h2><button onClick={() => void load()}>Refresh</button></div>
+        {loading && <p role="status">Loading your appointments…</p>}
+        {!loading && appointments.length === 0 && <p>No appointment requests yet.</p>}
+        {appointments.map(appointment => {
+          return <div className="workflowAppointment" key={appointment.appointment_id}>
+            <div className="workflowAppointmentHeading"><strong>Request #{appointment.appointment_id}</strong><span className={`workflowStatus status-${appointment.status}`}>{appointment.status}</span></div>
+            <p>{formattedSlot(appointment.requested_start, appointment.requested_end)}</p>
+            <p><b>Symptoms:</b> {appointment.symptoms || 'Not provided'}</p>
+            <p><b>Pickup:</b> {appointment.pickup_address || 'Address not available'}</p>
+            <p><b>Priority:</b> {appointment.priority}</p>
+            <p><b>Doctor:</b> {appointment.doctor_name || 'Awaiting assignment'}{appointment.clinic_address ? ` · ${appointment.clinic_address}` : ''}</p>
+            <p><b>Patrol car:</b> {appointment.patrol_car_id ? `Car ${appointment.patrol_car_id}` : 'Awaiting assignment'}</p>
+            {!!appointment.route_legs?.length && <>
+              <p><b>Route:</b> Manager-approved route available ({appointment.route_legs.length} leg{appointment.route_legs.length === 1 ? '' : 's'})</p>
+              <WorkflowRouteMap legs={appointment.route_legs}/>
+            </>}
+          </div>
+        })}
+      </section>
+      <WorkflowFeedback error={error} notice={notice}/>
+    </div>
+  }
+
+  if (role === 'Doctor') {
+    return <div className="workflowStack">
+      <section className="panel">
+        <div className="panelTitle"><h2>Assigned appointments</h2><button onClick={() => void load()}>Refresh</button></div>
+        {loading && <p role="status">Loading assigned appointments…</p>}
+        {!loading && !appointments.length && <p>No appointments are assigned to this doctor.</p>}
+        {appointments.map(appointment => <button
+          className={`workflowAppointment workflowSelect ${selectedId === appointment.appointment_id ? 'selected' : ''}`}
+          key={appointment.appointment_id}
+          onClick={() => {
+            setSelectedId(appointment.appointment_id)
+            setSymptoms(appointment.symptoms || '')
+            setConsultationTime(slotStart(appointment).replace(' ', 'T').slice(0, 16))
+          }}>
+          <strong>#{appointment.appointment_id} · {appointment.patient_name}</strong>
+          <span>{formattedSlot(slotStart(appointment), slotEnd(appointment))} · {appointment.status}</span>
+          <span>{appointment.clinic_address || 'Clinic not set'} · {appointment.symptoms || 'No symptoms provided'}</span>
+        </button>)}
+      </section>
+      {page === 'Consultation' && selected && selected.status === 'scheduled' && <form className="panel form workflowForm" onSubmit={async event => {
+        event.preventDefault()
+        const saved = await request('consultation', {
+          appointmentId: selected.appointment_id,
+          diagnosis,
+          symptoms,
+          treatment,
+          diagnosisDatetime: consultationTime,
+        })
+        if (saved) {
+          setDiagnosis('')
+          setTreatment('')
+        }
+      }}>
+        <h2>Consultation · {selected.patient_name}</h2>
+        <p>{formattedSlot(slotStart(selected), slotEnd(selected))} · {selected.clinic_address || 'Clinic not set'}</p>
+        <p><b>Reported symptoms:</b> {selected.symptoms || 'No symptoms provided'}</p>
+        <label>Consultation time<input required type="datetime-local" value={consultationTime} onChange={event => setConsultationTime(event.target.value)}/></label>
+        <label>Diagnosis<textarea required maxLength={4000} value={diagnosis} onChange={event => setDiagnosis(event.target.value)}/></label>
+        <label>Treatment provided<textarea maxLength={4000} value={treatment} onChange={event => setTreatment(event.target.value)}/></label>
+        <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save record and complete appointment'}</button>
+      </form>}
+      {page === 'Consultation' && (!selected || selected.status !== 'scheduled') && <section className="panel"><p>Select one of your scheduled appointments to complete its consultation.</p></section>}
+      <WorkflowFeedback error={error} notice={notice}/>
+    </div>
+  }
+
+  const managerList = appointments.filter(item => item.status !== 'cancelled')
+  if (page === 'Overview' || page === 'Appointments') {
+    return <div className="workflowStack">
+      <div className="workflowColumns">
+        <section className="panel">
+          <div className="panelTitle"><h2>{page === 'Overview' ? 'Requests and appointments' : 'Appointment queue'}</h2><button onClick={() => void load()}>Refresh</button></div>
+          {loading && <p role="status">Loading appointment queue…</p>}
+          {!loading && !managerList.length && <p>No appointments in the queue.</p>}
+          {managerList.map(appointment => <button
+            className={`workflowAppointment workflowSelect ${selectedId === appointment.appointment_id ? 'selected' : ''}`}
+            key={appointment.appointment_id}
+            onClick={() => setSelectedId(appointment.appointment_id)}>
+            <strong>#{appointment.appointment_id} · {appointment.patient_name}</strong>
+            <span>{formattedSlot(slotStart(appointment), slotEnd(appointment))} · {appointment.status} · Priority {appointment.priority}</span>
+            <span>{appointment.symptoms || appointment.request_symptoms || 'No symptoms'} · {appointment.doctor_name || 'Doctor unassigned'} · {appointment.patrol_car_id ? `Car ${appointment.patrol_car_id}` : 'Car unassigned'}</span>
+          </button>)}
+        </section>
+        {page === 'Appointments' && <section className="panel form workflowForm">
+          <h2>Scheduling review</h2>
+          {!managerDetail && <p>Select an appointment to review its eligible resources.</p>}
+          {managerDetail && <>
+            <p><b>{managerDetail.patient_name}</b> · #{managerDetail.appointment_id}</p>
+            <p>{formattedSlot(slotStart(managerDetail), slotEnd(managerDetail))}</p>
+            <p><b>Symptoms:</b> {managerDetail.symptoms || 'Not provided'}</p>
+            <p><b>Pickup:</b> {managerDetail.patient_address || 'Address unavailable'}</p>
+            <label>Priority
+              <select value={priority} onChange={event => setPriority(Number(event.target.value))}>
+                <option value={1}>1 · Normal</option><option value={2}>2 · Elevated</option><option value={3}>3 · High</option><option value={4}>4 · Urgent</option><option value={5}>5 · Critical</option>
+              </select>
+            </label>
+            <button disabled={busy} onClick={() => void request('priority', { appointmentId: managerDetail.appointment_id, priority })}>Save priority</button>
+            <label>Doctor · clinic follows this assignment
+              <select value={doctorChoice} onChange={event => setDoctorChoice(event.target.value)}>
+                {details.doctors.map(doctor => <option key={doctor.doctor_id} value={doctor.doctor_id}>{doctor.doctor_name} · {doctor.clinic_address}</option>)}
+              </select>
+            </label>
+            <label>Eligible patrol car
+              <select value={carChoice} onChange={event => setCarChoice(event.target.value)}>
+                {details.cars.map(car => <option key={car.patrol_car_id} value={car.patrol_car_id}>Car {car.patrol_car_id} · {car.crew_member_name} · {Math.round(car.distance_to_patient_m)} m</option>)}
+              </select>
+            </label>
+            <button className="primary" disabled={busy || !doctorChoice || !carChoice} onClick={() => void request('assign', {
+              appointmentId: managerDetail.appointment_id,
+              doctorId: doctorChoice,
+              patrolCarId: carChoice,
+            })}>Confirm doctor and car</button>
+            {managerDetail.clinic_address && <p>Assigned clinic: {managerDetail.clinic_address}</p>}
+            {!!details.history.length && <div><h3>Assignment history</h3>{details.history.map(change => <p key={change.assignment_change_id}>{change.previous_doctor_name || 'Unassigned'} → {change.new_doctor_name || 'Unassigned'} · Car {change.previous_patrol_car_id ?? '—'} → {change.new_patrol_car_id ?? '—'}</p>)}</div>}
+          </>}
+        </section>}
+      </div>
+      <WorkflowFeedback error={error} notice={notice}/>
+    </div>
+  }
+
+  if (page === 'Resource availability') {
+    return <div className="workflowStack">
+      <div className="workflowColumns">
+        <section className="panel">
+          <h2>Resolve an unavailable resource</h2>
+          <label className="workflowLabel">Appointment<select value={selectedId || ''} onChange={event => setSelectedId(Number(event.target.value))}>
+            {managerList.map(appointment => <option key={appointment.appointment_id} value={appointment.appointment_id}>#{appointment.appointment_id} · {appointment.patient_name} · {appointment.status}</option>)}
+          </select></label>
+          {managerDetail && <>
+            <p>{formattedSlot(slotStart(managerDetail), slotEnd(managerDetail))} · {managerDetail.patient_address}</p>
+            {managerDetail.doctor_id && <button disabled={busy} onClick={() => void request('doctor-unavailable', {
+              appointmentId: managerDetail.appointment_id,
+              doctorId: managerDetail.doctor_id,
+              day: slotStart(managerDetail).slice(0, 10),
+              startTime: slotStart(managerDetail).slice(11, 19) || slotStart(managerDetail).slice(11, 16),
+            })}>Mark Dr. {managerDetail.doctor_name} unavailable for this session</button>}
+            {managerDetail.patrol_car_id && <button disabled={busy || !assignedCarCandidate} onClick={() => void request('car-unavailable', {
+              appointmentId: managerDetail.appointment_id,
+              patrolCarId: managerDetail.patrol_car_id,
+              areaId: assignedCarCandidate?.area_id,
+              day: slotStart(managerDetail).slice(0, 10),
+            })}>Mark Car {managerDetail.patrol_car_id} unavailable in this area</button>}
+          </>}
+        </section>
+        <section className="panel form workflowForm">
+          <h2>Replacement suggestions</h2>
+          {!managerDetail && <p>Select an affected appointment.</p>}
+          {managerDetail && <>
+            <p>Appointment slot remains {formattedSlot(slotStart(managerDetail), slotEnd(managerDetail))}.</p>
+            <label>Replacement doctor
+              <select value={doctorChoice} onChange={event => setDoctorChoice(event.target.value)}>
+                {details.doctors.filter(doctor => doctor.doctor_id !== managerDetail.doctor_id).map(doctor => <option key={doctor.doctor_id} value={doctor.doctor_id}>{doctor.doctor_name} · {doctor.clinic_address}</option>)}
+              </select>
+            </label>
+            <button disabled={busy || !doctorChoice || !managerDetail.patrol_car_id} onClick={() => void request('assign', {
+              appointmentId: managerDetail.appointment_id,
+              doctorId: doctorChoice,
+              patrolCarId: managerDetail.patrol_car_id,
+            })}>Approve replacement doctor</button>
+            <label>Replacement patrol car
+              <select value={carChoice} onChange={event => setCarChoice(event.target.value)}>
+                {details.cars.filter(car => car.patrol_car_id !== managerDetail.patrol_car_id).map(car => <option key={car.patrol_car_id} value={car.patrol_car_id}>Car {car.patrol_car_id} · {car.crew_member_name} · {Math.round(car.distance_to_patient_m)} m</option>)}
+              </select>
+            </label>
+            <button disabled={busy || !carChoice || !managerDetail.doctor_id} onClick={() => void request('assign', {
+              appointmentId: managerDetail.appointment_id,
+              doctorId: managerDetail.doctor_id,
+              patrolCarId: carChoice,
+            })}>Approve replacement car</button>
+            <h3>Previous and current assignments</h3>
+            <p>Doctor: {managerDetail.doctor_name || 'Unassigned'} · Car {managerDetail.patrol_car_id || 'unassigned'}</p>
+            {!!details.history.length && details.history.map(change => <p key={change.assignment_change_id}>{change.previous_doctor_name} → {change.new_doctor_name}; Car {change.previous_patrol_car_id} → {change.new_patrol_car_id}</p>)}
+          </>}
+        </section>
+      </div>
+      <WorkflowFeedback error={error} notice={notice}/>
+    </div>
+  }
+
+  if (page === 'Pickup dispatch' || page === 'Traffic and route disruption') {
+    return <div className="workflowStack">
+      <div className="workflowColumns">
+        <section className="panel">
+          <h2>{page === 'Pickup dispatch' ? 'Pickup and route approval' : 'Traffic and route disruption'}</h2>
+          <label className="workflowLabel">Appointment<select value={selectedId || ''} onChange={event => setSelectedId(Number(event.target.value))}>
+            {managerList.map(appointment => <option key={appointment.appointment_id} value={appointment.appointment_id}>#{appointment.appointment_id} · {appointment.patient_name} · {appointment.status}</option>)}
+          </select></label>
+          {managerDetail && <>
+            <p>Car {managerDetail.patrol_car_id || 'unassigned'} → {managerDetail.patient_address || 'pickup point unavailable'} → {managerDetail.clinic_address || 'clinic not assigned'}</p>
+            <p>Appointment time: {formattedSlot(slotStart(managerDetail), slotEnd(managerDetail))}</p>
+            {['Traffic and route disruption', 'Pickup dispatch'].includes(page) && <>
+              <button disabled={busy || !managerDetail.patrol_car_id || !managerDetail.doctor_id} onClick={() => void createRoutePlan()}>Create route proposal</button>
+              {!managerDetail.patrol_car_id || !managerDetail.doctor_id ? <p>Confirm a doctor and patrol car before planning a route.</p> : null}
+              <form className="form routeLegForm" onSubmit={addRouteLeg}>
+                <label>Route leg<select value={routeOrder} onChange={event => setRouteOrder(Number(event.target.value))}>
+                  <option value={1}>1 · Patrol car to pickup</option>
+                  <option value={2}>2 · Pickup to clinic</option>
+                </select></label>
+                <label>Routing engine GeoJSON LineString<textarea required value={routePath} onChange={event => setRoutePath(event.target.value)} placeholder='{"type":"LineString","coordinates":[[120.97,24.80],[120.98,24.81]]}'/></label>
+                <div className="workflowInline">
+                  <label>Distance (m)<input type="number" min="0" step="0.1" value={routeDistance} onChange={event => setRouteDistance(event.target.value)}/></label>
+                  <label>Travel time (e.g. 00:20:00)<input value={routeTime} onChange={event => setRouteTime(event.target.value)}/></label>
+                </div>
+                <button disabled={busy || !routePlanId}>Save route leg</button>
+              </form>
+              {routePlanId && <button className="primary" disabled={busy} onClick={() => void request('route-approve', {
+                appointmentId: managerDetail.appointment_id,
+                routePlanId,
+              })}>Approve this route plan</button>}
+            </>}
+            {page === 'Pickup dispatch' && <div className="workflowLegend"><span><i className="routeRed"/>Original route</span><span><i className="routeBlue"/>Suggested/replacement route</span></div>}
+            {!!details.routes.length && <WorkflowRouteMap legs={details.routes}/>}
+            {!!details.routes.length && <div className="workflowRouteRows">{details.routes.map(route => <div key={`${route.route_plan_id}-${route.leg_order}`}><b>{route.route_color === 'red' ? 'Original' : 'Suggested'} · {route.leg_type.replaceAll('_', ' ')}</b><span>{route.plan_status} · {route.distance_m == null ? 'Distance unavailable' : `${Math.round(Number(route.distance_m))} m`} · {route.travel_time || 'Travel time unavailable'}</span></div>)}</div>}
+          </>}
+        </section>
+        <section className="panel">
+          <h2>Traffic impact and alternatives</h2>
+          {!managerDetail && <p>Select an appointment to inspect its plan.</p>}
+          {managerDetail && !details.routes.length && <p>No route proposal has been saved yet. The routing engine must provide both route legs before a Manager can approve the plan.</p>}
+          {details.routeIncidents.map((incident, index) => <div className="workflowAppointment" key={`${incident.condition_id}-${incident.leg_order}-${index}`}>
+            <strong>{incident.condition_type} · {incident.is_closed ? 'Road closed' : 'Traffic delay'}</strong>
+            <span>Route leg {incident.leg_order} · {Math.round(incident.distance_to_route_m)} m from route · {incident.start_time}</span>
+          </div>)}
+          {details.routes.length > 0 && !details.routeIncidents.length && <p>No active traffic conditions intersect the saved route legs at the appointment time.</p>}
+          <div className="workflowLegend"><span><i className="routeRed"/>Original route</span><span><i className="routeBlue"/>Alternative route</span></div>
+          {managerDetail && <div className="workflowResourceSummary">
+            <p>Pickup: {managerDetail.patient_address || 'Address unavailable'}</p>
+            <p>Assigned clinic: {managerDetail.clinic_address || 'Clinic not assigned'}</p>
+            <p>Nearest eligible car: {details.cars[0] ? `Car ${details.cars[0].patrol_car_id}, ${Math.round(details.cars[0].distance_to_patient_m)} m from pickup` : 'None currently eligible'}</p>
+          </div>}
+        </section>
+      </div>
+      <WorkflowFeedback error={error} notice={notice}/>
+    </div>
+  }
+
+  return <section className="panel"><p>Choose a workflow tab to continue.</p><WorkflowFeedback error={error} notice={notice}/></section>
+}
+
+function WorkflowFeedback({ error, notice }: { error: string; notice: string }) {
+  return <>
+    {error && <p className="workflowError" role="alert">{error}</p>}
+    {notice && <p className="workflowNotice" role="status">{notice}</p>}
+  </>
+}
