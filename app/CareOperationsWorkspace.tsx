@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Check, Pencil } from 'lucide-react'
 import { LocationMap } from './LocationMap'
-import { WorkflowRouteMap, type RouteLeg } from './WorkflowRouteMap'
-import './workflow.css'
+import { CareRouteMap, type RouteLeg } from './CareRouteMap'
+import './care-operations.css'
 
 type PickupLocation = {
   id: string
@@ -114,7 +114,7 @@ function slotEnd(appointment: Appointment) {
 async function requestJson(url: string, init?: RequestInit) {
   const response = await fetch(url, { cache: 'no-store', ...init })
   const data = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(data?.error || 'Workflow request failed.')
+  if (!response.ok) throw new Error(data?.error || 'Care Operations request failed.')
   return data
 }
 
@@ -130,7 +130,7 @@ function dayKey(value: Date) {
   return `${year}-${month}-${day}`
 }
 
-export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify }: Props) {
+export function CareOperationsWorkspace({ role, page, actor, revision, refresh, notify }: Props) {
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [consultationPage, setConsultationPage] = useState(1)
   const [consultationTotal, setConsultationTotal] = useState(0)
@@ -181,7 +181,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
       if (includePastAppointments) query.set('includePast', '1')
       if (includeCompletedAppointments) query.set('includeCompleted', '1')
     }
-    return `/api/workflow?${query.toString()}`
+    return `/api/care-operations?${query.toString()}`
   }, [role, actor, page, consultationPage, appointmentSearch, includePastAppointments, includeCompletedAppointments])
   const consultationPageNumbers = Array.from(new Set([
     1, 2, 3,
@@ -301,7 +301,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
     } catch (reason) {
       if (signal?.aborted) return
       setAppointments([])
-      setError(reason instanceof Error ? reason.message : 'Unable to load workflow data.')
+      setError(reason instanceof Error ? reason.message : 'Unable to load Care Operations data.')
     } finally {
       if (!signal?.aborted) setLoading(false)
     }
@@ -319,7 +319,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   useEffect(() => {
     if (role !== 'Manager' || !selectedId) return
     const controller = new AbortController()
-    requestJson(`/api/workflow?role=Manager&appointmentId=${selectedId}`, { signal: controller.signal })
+    requestJson(`/api/care-operations?role=Manager&appointmentId=${selectedId}`, { signal: controller.signal })
       .then(data => {
         if (controller.signal.aborted) return
         setError('')
@@ -380,7 +380,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
         headers = { 'Content-Type': 'application/json' }
         body = JSON.stringify(payload)
       }
-      await requestJson('/api/workflow', {
+      await requestJson('/api/care-operations', {
         method: 'POST',
         headers,
         body,
@@ -388,7 +388,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
       setNotice('Saved successfully.')
       refresh()
       await load()
-      notify('Workflow updated')
+      notify('Care Operations updated')
       return true
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to save changes.')
@@ -455,7 +455,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
     setError('')
     setNotice('')
     try {
-      const data = await requestJson('/api/workflow', {
+      const data = await requestJson('/api/care-operations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role, actor, action: 'route-plan', appointmentId: managerDetail?.appointment_id }),
@@ -472,8 +472,8 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   }
 
   if (role === 'Patient') {
-    if (page === 'Request appointment') return <div className="workflowStack">
-      <section className="panel form workflowForm">
+    if (page === 'Request appointment') return <div className="careOperationsStack">
+      <section className="panel form careOperationsForm">
         <form className="form" onSubmit={submitRequest}>
           <label>Symptoms<textarea required maxLength={4000} value={symptoms} onChange={event => setSymptoms(event.target.value)} placeholder="Describe what you are experiencing."/></label>
           <div className="requestedSlotGrid">
@@ -577,17 +577,17 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
           <button className="primary" disabled={busy || pickupLocationsLoading || !selectedPickupLocationId || !start}>{busy ? 'Submitting…' : 'Submit request'}</button>
         </form>
       </section>
-      <WorkflowFeedback error={error} notice={notice}/>
+      <CareOperationsFeedback error={error} notice={notice}/>
     </div>
 
-    return <div className="workflowStack">
+    return <div className="careOperationsStack">
       <section className="panel">
         <div className="panelTitle"><h2>My appointments</h2><button onClick={() => void load()}>Refresh</button></div>
         {loading && <p role="status">Loading your appointments…</p>}
         {!loading && appointments.length === 0 && <p>No appointment requests yet.</p>}
         {appointments.map(appointment => {
-          return <div className="workflowAppointment" key={appointment.appointment_id}>
-            <div className="workflowAppointmentHeading"><strong>Request #{appointment.appointment_id}</strong><span className={`workflowStatus status-${appointment.status}`}>{appointment.status}</span></div>
+          return <div className="careOperationsAppointment" key={appointment.appointment_id}>
+            <div className="careOperationsAppointmentHeading"><strong>Request #{appointment.appointment_id}</strong><span className={`careOperationsStatus status-${appointment.status}`}>{appointment.status}</span></div>
             <p>{formattedSlot(appointment.requested_start, appointment.requested_end)}</p>
             <p><b>Symptoms:</b> {appointment.symptoms || 'Not provided'}</p>
             <p><b>Pickup:</b> {appointment.pickup_address || 'Address not available'}</p>
@@ -596,17 +596,17 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
             <p><b>Patrol car:</b> {appointment.patrol_car_id ? `Car ${appointment.patrol_car_id}` : 'Awaiting assignment'}</p>
             {!!appointment.route_legs?.length && <>
               <p><b>Route:</b> Manager-approved route available ({appointment.route_legs.length} leg{appointment.route_legs.length === 1 ? '' : 's'})</p>
-              <WorkflowRouteMap legs={appointment.route_legs}/>
+              <CareRouteMap legs={appointment.route_legs}/>
             </>}
           </div>
         })}
       </section>
-      <WorkflowFeedback error={error} notice={notice}/>
+      <CareOperationsFeedback error={error} notice={notice}/>
     </div>
   }
 
   if (role === 'Doctor') {
-    return <div className="workflowStack">
+    return <div className="careOperationsStack">
       <section className="panel">
         <div className="panelTitle">
           <h2>Assigned appointments{page === 'Consultation' ? ` (${consultationTotal})` : ''}</h2>
@@ -637,7 +637,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
             </label>
           </div>}
           {page === 'Consultation' && <input
-            className="workflowAppointmentSearch"
+            className="careOperationsAppointmentSearch"
             type="search"
             aria-label="Search by appointment ID"
             placeholder="Search appointment ID"
@@ -655,7 +655,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
           ? 'No upcoming appointments are assigned to this doctor.'
           : 'No appointments are assigned to this doctor.'}</p>}
         {appointments.map(appointment => <button
-          className={`workflowAppointment workflowSelect ${selectedId === appointment.appointment_id ? 'selected' : ''}`}
+          className={`careOperationsAppointment careOperationsSelect ${selectedId === appointment.appointment_id ? 'selected' : ''}`}
           key={appointment.appointment_id}
           onClick={() => {
             setSelectedId(appointment.appointment_id)
@@ -706,7 +706,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
           >Next</button>
         </div>}
       </section>
-      {page === 'Consultation' && selected && selected.status === 'scheduled' && <form className="panel form workflowForm" onSubmit={async event => {
+      {page === 'Consultation' && selected && selected.status === 'scheduled' && <form className="panel form careOperationsForm" onSubmit={async event => {
         event.preventDefault()
         if (evidenceFiles.length && !recordingConsentConfirmed) {
           setError('Confirm that the patient or guardian consented before recording and uploading evidence.')
@@ -772,20 +772,20 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
         <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save record and complete appointment'}</button>
       </form>}
       {page === 'Consultation' && (!selected || selected.status !== 'scheduled') && <section className="panel"><p>Select one of your scheduled appointments to complete its consultation.</p></section>}
-      <WorkflowFeedback error={error} notice={notice}/>
+      <CareOperationsFeedback error={error} notice={notice}/>
     </div>
   }
 
   const managerList = appointments.filter(item => item.status !== 'cancelled')
   if (page === 'Overview' || page === 'Appointments') {
-    return <div className="workflowStack">
-      <div className="workflowColumns">
+    return <div className="careOperationsStack">
+      <div className="careOperationsColumns">
         <section className="panel">
           <div className="panelTitle"><h2>{page === 'Overview' ? 'Requests and appointments' : 'Appointment queue'}</h2><button onClick={() => void load()}>Refresh</button></div>
           {loading && <p role="status">Loading appointment queue…</p>}
           {!loading && !managerList.length && <p>No appointments in the queue.</p>}
           {managerList.map(appointment => <button
-            className={`workflowAppointment workflowSelect ${selectedId === appointment.appointment_id ? 'selected' : ''}`}
+            className={`careOperationsAppointment careOperationsSelect ${selectedId === appointment.appointment_id ? 'selected' : ''}`}
             key={appointment.appointment_id}
             onClick={() => setSelectedId(appointment.appointment_id)}>
             <strong>#{appointment.appointment_id} · {appointment.patient_name}</strong>
@@ -793,7 +793,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
             <span>{appointment.symptoms || appointment.request_symptoms || 'No symptoms'} · {appointment.doctor_name || 'Doctor unassigned'} · {appointment.patrol_car_id ? `Car ${appointment.patrol_car_id}` : 'Car unassigned'}</span>
           </button>)}
         </section>
-        {page === 'Appointments' && <section className="panel form workflowForm">
+        {page === 'Appointments' && <section className="panel form careOperationsForm">
           <h2>Scheduling review</h2>
           {!managerDetail && <p>Select an appointment to review its eligible resources.</p>}
           {managerDetail && <>
@@ -827,16 +827,16 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
           </>}
         </section>}
       </div>
-      <WorkflowFeedback error={error} notice={notice}/>
+      <CareOperationsFeedback error={error} notice={notice}/>
     </div>
   }
 
   if (page === 'Resource availability') {
-    return <div className="workflowStack">
-      <div className="workflowColumns">
+    return <div className="careOperationsStack">
+      <div className="careOperationsColumns">
         <section className="panel">
           <h2>Resolve an unavailable resource</h2>
-          <label className="workflowLabel">Appointment<select value={selectedId || ''} onChange={event => setSelectedId(Number(event.target.value))}>
+          <label className="careOperationsLabel">Appointment<select value={selectedId || ''} onChange={event => setSelectedId(Number(event.target.value))}>
             {managerList.map(appointment => <option key={appointment.appointment_id} value={appointment.appointment_id}>#{appointment.appointment_id} · {appointment.patient_name} · {appointment.status}</option>)}
           </select></label>
           {managerDetail && <>
@@ -855,7 +855,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
             })}>Mark Car {managerDetail.patrol_car_id} unavailable in this area</button>}
           </>}
         </section>
-        <section className="panel form workflowForm">
+        <section className="panel form careOperationsForm">
           <h2>Replacement suggestions</h2>
           {!managerDetail && <p>Select an affected appointment.</p>}
           {managerDetail && <>
@@ -886,16 +886,16 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
           </>}
         </section>
       </div>
-      <WorkflowFeedback error={error} notice={notice}/>
+      <CareOperationsFeedback error={error} notice={notice}/>
     </div>
   }
 
   if (page === 'Pickup dispatch' || page === 'Traffic and route disruption') {
-    return <div className="workflowStack">
-      <div className="workflowColumns">
+    return <div className="careOperationsStack">
+      <div className="careOperationsColumns">
         <section className="panel">
           <h2>{page === 'Pickup dispatch' ? 'Pickup and route approval' : 'Traffic and route disruption'}</h2>
-          <label className="workflowLabel">Appointment<select value={selectedId || ''} onChange={event => setSelectedId(Number(event.target.value))}>
+          <label className="careOperationsLabel">Appointment<select value={selectedId || ''} onChange={event => setSelectedId(Number(event.target.value))}>
             {managerList.map(appointment => <option key={appointment.appointment_id} value={appointment.appointment_id}>#{appointment.appointment_id} · {appointment.patient_name} · {appointment.status}</option>)}
           </select></label>
           {managerDetail && <>
@@ -910,7 +910,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
                   <option value={2}>2 · Pickup to clinic</option>
                 </select></label>
                 <label>Routing engine GeoJSON LineString<textarea required value={routePath} onChange={event => setRoutePath(event.target.value)} placeholder='{"type":"LineString","coordinates":[[120.97,24.80],[120.98,24.81]]}'/></label>
-                <div className="workflowInline">
+                <div className="careOperationsInline">
                   <label>Distance (m)<input type="number" min="0" step="0.1" value={routeDistance} onChange={event => setRouteDistance(event.target.value)}/></label>
                   <label>Travel time (e.g. 00:20:00)<input value={routeTime} onChange={event => setRouteTime(event.target.value)}/></label>
                 </div>
@@ -921,38 +921,38 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
                 routePlanId,
               })}>Approve this route plan</button>}
             </>}
-            {page === 'Pickup dispatch' && <div className="workflowLegend"><span><i className="routeRed"/>Original route</span><span><i className="routeBlue"/>Suggested/replacement route</span></div>}
-            {!!details.routes.length && <WorkflowRouteMap legs={details.routes}/>}
-            {!!details.routes.length && <div className="workflowRouteRows">{details.routes.map(route => <div key={`${route.route_plan_id}-${route.leg_order}`}><b>{route.route_color === 'red' ? 'Original' : 'Suggested'} · {route.leg_type.replaceAll('_', ' ')}</b><span>{route.plan_status} · {route.distance_m == null ? 'Distance unavailable' : `${Math.round(Number(route.distance_m))} m`} · {route.travel_time || 'Travel time unavailable'}</span></div>)}</div>}
+            {page === 'Pickup dispatch' && <div className="careOperationsLegend"><span><i className="routeRed"/>Original route</span><span><i className="routeBlue"/>Suggested/replacement route</span></div>}
+            {!!details.routes.length && <CareRouteMap legs={details.routes}/>}
+            {!!details.routes.length && <div className="careOperationsRouteRows">{details.routes.map(route => <div key={`${route.route_plan_id}-${route.leg_order}`}><b>{route.route_color === 'red' ? 'Original' : 'Suggested'} · {route.leg_type.replaceAll('_', ' ')}</b><span>{route.plan_status} · {route.distance_m == null ? 'Distance unavailable' : `${Math.round(Number(route.distance_m))} m`} · {route.travel_time || 'Travel time unavailable'}</span></div>)}</div>}
           </>}
         </section>
         <section className="panel">
           <h2>Traffic impact and alternatives</h2>
           {!managerDetail && <p>Select an appointment to inspect its plan.</p>}
           {managerDetail && !details.routes.length && <p>No route proposal has been saved yet. The routing engine must provide both route legs before a Manager can approve the plan.</p>}
-          {details.routeIncidents.map((incident, index) => <div className="workflowAppointment" key={`${incident.condition_id}-${incident.leg_order}-${index}`}>
+          {details.routeIncidents.map((incident, index) => <div className="careOperationsAppointment" key={`${incident.condition_id}-${incident.leg_order}-${index}`}>
             <strong>{incident.condition_type} · {incident.is_closed ? 'Road closed' : 'Traffic delay'}</strong>
             <span>Route leg {incident.leg_order} · {Math.round(incident.distance_to_route_m)} m from route · {incident.start_time}</span>
           </div>)}
           {details.routes.length > 0 && !details.routeIncidents.length && <p>No active traffic conditions intersect the saved route legs at the appointment time.</p>}
-          <div className="workflowLegend"><span><i className="routeRed"/>Original route</span><span><i className="routeBlue"/>Alternative route</span></div>
-          {managerDetail && <div className="workflowResourceSummary">
+          <div className="careOperationsLegend"><span><i className="routeRed"/>Original route</span><span><i className="routeBlue"/>Alternative route</span></div>
+          {managerDetail && <div className="careOperationsResourceSummary">
             <p>Pickup: {managerDetail.patient_address || 'Address unavailable'}</p>
             <p>Assigned clinic: {managerDetail.clinic_address || 'Clinic not assigned'}</p>
             <p>Nearest eligible car: {details.cars[0] ? `Car ${details.cars[0].patrol_car_id}, ${Math.round(details.cars[0].distance_to_patient_m)} m from pickup` : 'None currently eligible'}</p>
           </div>}
         </section>
       </div>
-      <WorkflowFeedback error={error} notice={notice}/>
+      <CareOperationsFeedback error={error} notice={notice}/>
     </div>
   }
 
-  return <section className="panel"><p>Choose a workflow tab to continue.</p><WorkflowFeedback error={error} notice={notice}/></section>
+  return <section className="panel"><p>Choose a careOperations tab to continue.</p><CareOperationsFeedback error={error} notice={notice}/></section>
 }
 
-function WorkflowFeedback({ error, notice }: { error: string; notice: string }) {
+function CareOperationsFeedback({ error, notice }: { error: string; notice: string }) {
   return <>
-    {error && <p className="workflowError" role="alert">{error}</p>}
-    {notice && <p className="workflowNotice" role="status">{notice}</p>}
+    {error && <p className="careOperationsError" role="alert">{error}</p>}
+    {notice && <p className="careOperationsNotice" role="status">{notice}</p>}
   </>
 }

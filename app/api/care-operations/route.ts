@@ -159,7 +159,12 @@ export async function GET(request: NextRequest) {
 
     if (role === 'Patient') {
       const appointments = await sql<{ appointment_id: number }>`
-        SELECT * FROM public.get_patient_appointments(${actor}::integer)
+        SELECT * FROM public.get_patient_appointments(
+          ${actor}::integer,
+          NULL::timestamp,
+          NULL::timestamp,
+          NULL::varchar
+        )
       `.execute(db)
       const routes = await sql<{
         appointment_id: number
@@ -633,7 +638,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true })
     }
 
-    return NextResponse.json({ error: 'Unknown workflow action.' }, { status: 400 })
+    return NextResponse.json({ error: 'Unknown Care Operations action.' }, { status: 400 })
   } catch (error) {
     return databaseError(error)
   }

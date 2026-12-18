@@ -1,4 +1,4 @@
-import { CalendarDays, CarFront, ChevronRight, HeartPulse, Video } from 'lucide-react'
+import { CalendarDays, ChevronRight, HeartPulse } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 type Props = {
@@ -6,8 +6,6 @@ type Props = {
   nextAppointment: ReactNode
   firstLabel: ReactNode
   onOpenAppointment: () => void
-  onBookPickup: () => void
-  onBookOnline: () => void
   onHealth: () => void
   onAppointments: () => void
   upcomingVisits: ReactNode
@@ -29,8 +27,6 @@ export function PatientDashboard(props: Props) {
     <div className="sectionTitle"><h2>Quick actions</h2></div>
     <div className="quick">
       {[
-        [CarFront, 'Clinic pickup', 'Arrange a ride to your clinic', props.onBookPickup],
-        [Video, 'Online consultation', 'Schedule a remote visit', props.onBookOnline],
         [HeartPulse, 'My health', 'View conditions and treatments', props.onHealth],
       ].map(([Icon, title, sub, fn]: any) =>
         <button key={title} className="quickCard" onClick={fn}>
