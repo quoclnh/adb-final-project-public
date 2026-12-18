@@ -7,7 +7,7 @@ type Props = {
   longitude: number | null
   onChange?: (latitude: number, longitude: number) => void
   interactive?: boolean
-  locations?: Array<{id: string; label: string; latitude: number; longitude: number}>
+  locations?: Array<{id: string; label: string; latitude: number; longitude: number; highlight?: boolean}>
   selectedLocationId?: string | null
   onSelectLocation?: (id: string) => void
 }
@@ -125,7 +125,7 @@ export function LocationMap({latitude, longitude, onChange, interactive = true, 
         for (const location of locations) {
           const selected = location.id === selectedLocationId
           const icon = L.divIcon({
-            className: `pickupMapMarker${selected ? ' selected' : ''}`,
+            className: `pickupMapMarker${location.highlight ? ' nearest' : ''}${selected ? ' selected' : ''}`,
             html: '<span></span>',
             iconSize: [28, 28],
             iconAnchor: [14, 14],
@@ -152,16 +152,23 @@ export function LocationMap({latitude, longitude, onChange, interactive = true, 
       return
     }
 
+    for (const marker of optionMarkersRef.current.values()) {
+      map.removeLayer(marker)
+    }
+    optionMarkersRef.current.clear()
+
     if (latitude === null || longitude === null) {
       if (markerRef.current) {
         map.removeLayer(markerRef.current)
         markerRef.current = null
       }
+      map.setView(defaultCenter, 12)
       return
     }
 
     import('leaflet').then(L => {
       const point = L.latLng(latitude, longitude)
+      map.setView(point, 15)
       if (markerRef.current) {
         markerRef.current.setLatLng(point)
       } else {
