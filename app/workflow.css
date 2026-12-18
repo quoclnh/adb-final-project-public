@@ -150,6 +150,67 @@
   margin-top: 3px;
 }
 
+.doctorVisitRow {
+  flex-wrap: wrap;
+}
+
+.doctorVisitDetails {
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  padding: 12px 0 4px;
+  border-top: 1px solid #e3e9ed;
+  color: #526b78;
+}
+
+.doctorVisitEvidence {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 10px 0 16px;
+}
+
+.doctorVisitEvidence img,
+.doctorVisitEvidence video {
+  display: block;
+  width: auto;
+  max-width: min(100%, 640px);
+  max-height: 480px;
+  height: auto;
+  border: 1px solid #dce6e8;
+  border-radius: 8px;
+  object-fit: contain;
+  background: #f0f5f7;
+}
+
+.doctorVisitEvidence figcaption {
+  font-size: 13px;
+}
+
+.doctorVisitRow .vinfo {
+  flex: 1;
+}
+
+.doctorVisitDetailsToggle {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.doctorVisitDetails h3,
+.doctorVisitDetails h4 {
+  margin: 0 0 8px;
+  color: #223047;
+}
+
+.doctorVisitDetails p {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.doctorVisitDetails a {
+  color: #14675c;
+  text-decoration: underline;
+}
+
 .workflowAppointment {
   display: grid;
   gap: 6px;

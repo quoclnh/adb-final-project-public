@@ -18,6 +18,7 @@ import Relations from './Relations'
 import { Model } from './Model'
 import { PatientMap } from './PatientMap'
 import { WorkflowWorkspace } from './WorkflowWorkspace'
+import { DoctorVisitHistory } from './DoctorVisitHistory'
 import { useEffect, useState } from 'react'
 import { PatientDashboard } from './components/patient-dashboard'
 import { DoctorDashboard } from './components/doctor-dashboard'
@@ -1185,9 +1186,12 @@ export default function App() {
                 })}
                 <button type="button" disabled={appointmentPage >= appointmentTotalPages || appointmentApiLoading} onClick={() => goToAppointmentPage(appointmentPage + 1)}>Next</button>
               </div>}</section>}
-        {page === 'Medical records' && <section className="panel">
-            <div className="panelTitle"><h2>Visit history</h2>{role==="Doctor"&&<button onClick={()=>go("Appointments")}>New assessment</button>}</div>
-          {recordList}</section>}
+        {page === 'Medical records' && role === 'Doctor' && doctorId &&
+          <DoctorVisitHistory key={`${doctorId}-${revision}`} doctorId={doctorId} onNewAssessment={() => go('Consultation')}/>}
+        {page === 'Medical records' && role !== 'Doctor' && <section className="panel">
+          <div className="panelTitle"><h2>Visit history</h2></div>
+          {recordList}
+        </section>}
         {page==='Pickup dispatch'&&<><Fleet cars={fleet.rows}/><section className="panel"><h2>Pickup history</h2>{ownVisits.filter(v=>v.mode==='Clinic pickup').map(v=>visitCard(v))}</section></>}
         {page==='Weekly availability'&&<Availability key={role} role={role} doctors={doctorRecords} patients={patientRecords} mode={mode} doctorId={doctorId} patientId={pi}/>}
         {page === 'Car schedule' && <section className="panel form"><label>Patrol car<select value={carOwner}
@@ -1211,7 +1215,7 @@ export default function App() {
               Z('Profile saved')
             }}/>}
         {page === 'Patient map' && role === 'Patient' && <PatientMap key={pi} patientId={String(pi)}/>}
-        {!(role === 'Manager' && page === 'Appointments') && <WorkflowWorkspace
+        {!(role === 'Manager' && page === 'Appointments') && !(role === 'Doctor' && page === 'Medical records') && <WorkflowWorkspace
           key={`${role}-${actor}`}
           role={role as 'Patient' | 'Doctor' | 'Manager'}
           page={page}
