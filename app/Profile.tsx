@@ -119,7 +119,6 @@ export function Profile({patientId, onSave}: Props) {
   if (!profile) return <section className="panel form"><p role="alert">{error}</p></section>
 
   return <form className="panel form" onSubmit={save}>
-    <h2>Patient profile</h2><p>Profile details are loaded from the patient database.</p>
     <div className="profileGrid">
       <label>Patient ID<input value={profile.patient_id} readOnly/></label>
       <label>Full name<input value={profile.full_name} readOnly/></label>
@@ -132,7 +131,7 @@ export function Profile({patientId, onSave}: Props) {
       <label className="profileWide">Pickup address<textarea value={form.current_address}
                                                                onChange={event => update('current_address', event.target.value)}/></label>
     </div>
-    <h2>Current location</h2><p>Geographic point in WGS 84 (SRID 4326).</p>
+    <h3 className="fieldLabel">Current location</h3>
     <LocationMap
       latitude={form.latitude.trim() === '' ? null : Number(form.latitude)}
       longitude={form.longitude.trim() === '' ? null : Number(form.longitude)}
