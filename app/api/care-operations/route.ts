@@ -1,16 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
-import path from 'node:path'
 import { sql } from 'kysely'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { removeEvidence, storeEvidence } from '@/lib/evidence-storage'
+import {
+  MAX_EVIDENCE_FILE_SIZE_MB,
+  MAX_EVIDENCE_FILE_SIZE_BYTES,
+  MAX_EVIDENCE_FILES,
+  MAX_EVIDENCE_TOTAL_SIZE_BYTES,
+  MAX_EVIDENCE_TOTAL_SIZE_MB,
+} from '@/lib/evidence-limits'
 
 type DemoRole = 'Patient' | 'Doctor' | 'Manager'
 type Body = Record<string, unknown>
-
-const MAX_EVIDENCE_FILES = 5
-const MAX_EVIDENCE_FILE_SIZE = 25 * 1024 * 1024
-const MAX_EVIDENCE_TOTAL_SIZE = 50 * 1024 * 1024
 
 const evidenceMimeTypes = {
   'image/jpeg': { evidenceType: 'image', extension: 'jpg' },
@@ -56,8 +58,8 @@ async function prepareEvidence(files: File[]): Promise<PreparedEvidence[]> {
     throw new TypeError(`You can upload at most ${MAX_EVIDENCE_FILES} evidence files.`)
   }
   const totalSize = files.reduce((total, file) => total + file.size, 0)
-  if (totalSize > MAX_EVIDENCE_TOTAL_SIZE) {
-    throw new TypeError('Evidence files must total 50 MB or less.')
+  if (totalSize > MAX_EVIDENCE_TOTAL_SIZE_BYTES) {
+    throw new TypeError(`Evidence files must total ${MAX_EVIDENCE_TOTAL_SIZE_MB} MB or less.`)
   }
 
   const prepared: PreparedEvidence[] = []
@@ -66,8 +68,8 @@ async function prepareEvidence(files: File[]): Promise<PreparedEvidence[]> {
     if (!format) {
       throw new TypeError('Evidence must be a supported image or video file.')
     }
-    if (file.size < 1 || file.size > MAX_EVIDENCE_FILE_SIZE) {
-      throw new TypeError('Each evidence file must be between 1 byte and 25 MB.')
+    if (file.size < 1 || file.size > MAX_EVIDENCE_FILE_SIZE_BYTES) {
+      throw new TypeError(`Each evidence file must be between 1 byte and ${MAX_EVIDENCE_FILE_SIZE_MB} MB.`)
     }
     const bytes = Buffer.from(await file.arrayBuffer())
     if (!hasExpectedFileSignature(file.type, bytes)) {
@@ -97,7 +99,14 @@ function demoRole(value: unknown): DemoRole {
 }
 
 function databaseError(error: unknown) {
-  const err = error as { code?: string; message?: string; detail?: string; hint?: string; where?: string; schema?: string; table?: string; column?: string; constraint?: string }
+  const err = error as {
+    code?: string
+    message?: string
+    schema?: string
+    table?: string
+    column?: string
+    constraint?: string
+  }
   if (error instanceof TypeError || err.code?.startsWith('22')) {
     return NextResponse.json({ error: err.message || 'Check the submitted values.' }, { status: 400 })
   }
@@ -107,8 +116,41 @@ function databaseError(error: unknown) {
       { status: 409 },
     )
   }
-  console.error('Careway Care Operations API failed', { code: err.code, message: err.message, detail: err.detail, hint: err.hint, where: err.where, schema: err.schema, table: err.table, column: err.column, constraint: err.constraint })
-  return NextResponse.json({ error: 'Care Operations are temporarily unavailable. Check the server logs and database setup.' }, { status: 503 })
+  if (['EROFS', 'EACCES', 'EPERM', 'ENOSPC'].includes(err.code || '')) {
+    console.error('Careway evidence storage is unavailable', {
+      code: err.code,
+      message: err.message,
+    })
+    return NextResponse.json(
+      { error: 'Evidence cannot be saved on this deployment because its file storage is not writable. Configure persistent storage for uploads.' },
+      { status: 503 },
+    )
+  }
+  if (['42883', '42P01', '42703'].includes(err.code || '')) {
+    console.error('Careway workflow database setup is incomplete', {
+      code: err.code,
+      message: err.message,
+      schema: err.schema,
+      table: err.table,
+      column: err.column,
+    })
+    return NextResponse.json(
+      { error: 'The live database is missing a required workflow function, table, or column. Apply migration 005 and 007, then install the demo relational SQL functions.' },
+      { status: 503 },
+    )
+  }
+  console.error('Careway workflow API failed', {
+    code: err.code,
+    message: err.message,
+    schema: err.schema,
+    table: err.table,
+    column: err.column,
+    constraint: err.constraint,
+  })
+  return NextResponse.json(
+    { error: 'Workflow unavailable. Check the server logs for the database or storage error.' },
+    { status: 503 },
+  )
 }
 
 export async function GET(request: NextRequest) {
@@ -313,8 +355,8 @@ export async function POST(request: NextRequest) {
   try {
     if (request.headers.get('content-type')?.includes('multipart/form-data')) {
       const contentLength = Number(request.headers.get('content-length'))
-      if (Number.isFinite(contentLength) && contentLength > MAX_EVIDENCE_TOTAL_SIZE + 1024 * 1024) {
-        return NextResponse.json({ error: 'Evidence request must be 51 MB or less.' }, { status: 413 })
+      if (Number.isFinite(contentLength) && contentLength > MAX_EVIDENCE_TOTAL_SIZE_BYTES + 1024 * 1024) {
+        return NextResponse.json({ error: `Evidence request must be ${MAX_EVIDENCE_TOTAL_SIZE_MB + 1} MB or less.` }, { status: 413 })
       }
       const formData = await request.formData()
       body = {}
@@ -399,14 +441,11 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'An active doctor account is required to save this consultation.' }, { status: 403 })
       }
       const preparedEvidence = await prepareEvidence(evidenceFiles)
-      const uploadDirectory = path.join(process.cwd(), 'public', 'uploads')
-      const writtenPaths: string[] = []
+      const storedEvidence: string[] = []
       try {
-        if (preparedEvidence.length) await mkdir(uploadDirectory, { recursive: true })
         for (const evidence of preparedEvidence) {
-          const filePath = path.join(uploadDirectory, evidence.filename)
-          await writeFile(filePath, evidence.bytes, { flag: 'wx' })
-          writtenPaths.push(filePath)
+          await storeEvidence(evidence.filename, evidence.bytes)
+          storedEvidence.push(evidence.filename)
         }
 
         const result = await db.transaction().execute(async transaction => {
@@ -445,7 +484,7 @@ export async function POST(request: NextRequest) {
 
           const evidence = []
           for (const item of preparedEvidence) {
-            const filePath = `/uploads/${item.filename}`
+            const filePath = `/api/evidence/${item.filename}`
             const registered = await sql<{ add_record_evidence: number }>`
               SELECT public.add_record_evidence(
                 ${medicalRecordId}::integer,
@@ -470,11 +509,14 @@ export async function POST(request: NextRequest) {
           evidence: result.evidence,
         }, { status: 201 })
       } catch (error) {
-        for (const filePath of writtenPaths) {
+        for (const filename of storedEvidence) {
           try {
-            await rm(filePath, { force: true })
+            await removeEvidence(filename)
           } catch (cleanupError) {
-            console.error('Failed to remove an unregistered consultation evidence file', cleanupError)
+            console.error('Failed to remove an unregistered consultation evidence file', {
+              filename,
+              error: cleanupError instanceof Error ? cleanupError.message : 'Unknown cleanup error',
+            })
           }
         }
         throw error

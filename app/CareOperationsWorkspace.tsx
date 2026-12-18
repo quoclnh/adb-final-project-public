@@ -4,6 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Check, Pencil } from 'lucide-react'
 import { LocationMap } from './LocationMap'
 import { CareRouteMap, type RouteLeg } from './CareRouteMap'
+import {
+  MAX_EVIDENCE_FILE_SIZE_BYTES,
+  MAX_EVIDENCE_FILE_SIZE_MB,
+  MAX_EVIDENCE_FILES,
+  MAX_EVIDENCE_TOTAL_SIZE_BYTES,
+  MAX_EVIDENCE_TOTAL_SIZE_MB,
+} from '@/lib/evidence-limits'
 import './care-operations.css'
 
 type PickupLocation = {
@@ -753,13 +760,34 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
             accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm"
             multiple
             onChange={event => {
-              setEvidenceFiles(Array.from(event.target.files || []))
+              const files = Array.from(event.target.files || [])
+              const totalSize = files.reduce((total, file) => total + file.size, 0)
+              if (files.length > MAX_EVIDENCE_FILES) {
+                setEvidenceFiles([])
+                setError(`You can upload at most ${MAX_EVIDENCE_FILES} evidence files.`)
+                event.target.value = ''
+                return
+              }
+              if (files.some(file => file.size > MAX_EVIDENCE_FILE_SIZE_BYTES)) {
+                setEvidenceFiles([])
+                setError(`Each evidence file must be ${MAX_EVIDENCE_FILE_SIZE_MB} MB or less.`)
+                event.target.value = ''
+                return
+              }
+              if (totalSize > MAX_EVIDENCE_TOTAL_SIZE_BYTES) {
+                setEvidenceFiles([])
+                setError(`Evidence files must total ${MAX_EVIDENCE_TOTAL_SIZE_MB} MB or less.`)
+                event.target.value = ''
+                return
+              }
+              setEvidenceFiles(files)
+              setError('')
               setRecordingConsentConfirmed(false)
             }}
           />
         </label>
         {evidenceFiles.length > 0 && <>
-          <p>{evidenceFiles.length} file(s) selected. Maximum 5 files, 25 MB each and 50 MB total.</p>
+          <p>{evidenceFiles.length} file(s) selected. Maximum {MAX_EVIDENCE_FILES} files, {MAX_EVIDENCE_FILE_SIZE_MB} MB each and {MAX_EVIDENCE_TOTAL_SIZE_MB} MB total.</p>
           <label className="recordingConsent">
             <input
               type="checkbox"
