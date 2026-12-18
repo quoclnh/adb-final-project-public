@@ -601,7 +601,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
 
     return <div className="careOperationsStack">
       <section className="panel">
-        <div className="panelTitle"><h2>My appointments</h2><button onClick={() => void load()}>Refresh</button></div>
+        <div className="panelTitle"><button onClick={() => void load()}>Refresh</button></div>
         {loading && <p role="status">Loading your appointments…</p>}
         {!loading && appointments.length === 0 && <p>No appointment requests yet.</p>}
         {appointments.map(appointment => {
