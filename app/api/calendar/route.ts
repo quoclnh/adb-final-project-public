@@ -261,7 +261,7 @@ export async function GET(req: NextRequest) {
         db,
       );
     const slots =
-      await sql`select * from cw_slots(${doctor}::int,${day}::date,${patient}::int,${edit}::int,${q.get("pickup") === "true"}::boolean)`.execute(
+      await sql`select * from cw_slots(${doctor}::int,${day}::date,${patient}::int,${edit}::int,false)`.execute(
         db,
       );
     return json({ sessions: sessions.rows, slots: slots.rows });
@@ -274,14 +274,17 @@ export async function POST(req: NextRequest) {
   try {
     const b = await req.json();
     if (b.action === "cancel") {
-      await sql`select cw_cancel(${id(b.edit)}::int)`.execute(db);
+      return json(
+        { error: "Use the visit cancellation action." },
+        { status: 400 },
+      );
     } else if (
       b.action === "book" &&
       typeof b.pickup === "boolean" &&
       b.day &&
       b.t
     ) {
-      await sql`select cw_reserve(${id(b.doctor)}::int,${id(b.patient)}::int,${b.day}::date,${b.t}::time,${b.edit ? id(b.edit) : null}::int,${b.pickup}::boolean)`.execute(
+      await sql`select cw_book_visit(${id(b.doctor)}::int,${id(b.patient)}::int,${b.day}::date,${b.t}::time,${b.edit ? id(b.edit) : null}::int,${b.pickup}::boolean,${id(b.minutes)}::int,${String(b.symptoms || "")}::text)`.execute(
         db,
       );
     } else if (

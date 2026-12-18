@@ -19,6 +19,8 @@ type Props = {
   mode: string;
   edit?: number;
   initial?: string;
+  symptoms?: string;
+  duration?: number;
   done?: () => void;
 };
 const today = () =>
@@ -39,8 +41,12 @@ export function Availability({
   mode,
   edit,
   initial,
+  symptoms = "",
+  duration = 30,
   done,
 }: Props) {
+  const [minutes, lengthSet] = useState(duration),
+    [reason, describe] = useState(symptoms);
   const self = role === "Doctor",
     manage = self && !done;
   const [choice, choose] = useState(doctorId),
@@ -76,7 +82,30 @@ export function Availability({
     (edit ? "&edit=" + edit : "") +
     "&v=" +
     revision;
-  const live = data?.key === key ? data : null;
+  const live =
+    data?.key === key
+      ? {
+          ...data,
+          slots: data.slots.filter((slot) => {
+            if (minutes === 30) return true;
+            const time = (t: string) =>
+              Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+            return (
+              data.slots.some(
+                (other) =>
+                  slot.day === other.day && time(other.t) === time(slot.t) + 30,
+              ) &&
+              data.sessions.some(
+                (a) =>
+                  a.day === slot.day &&
+                  a.kind === "consultation" &&
+                  time(a.s) <= time(slot.t) &&
+                  time(a.e) >= time(slot.t) + 60,
+              )
+            );
+          }),
+        }
+      : null;
   useEffect(() => {
     if (manage) return;
     const refresh = () => reload((x) => x + 1);
@@ -113,6 +142,8 @@ export function Availability({
           patient,
           edit,
           pickup,
+          minutes,
+          symptoms: reason,
           action,
           ...fields,
         }),
@@ -141,7 +172,6 @@ export function Availability({
             ? "My weekly availability"
             : "Weekly availability"}
       </h2>
-      <small>Asia/Taipei · 30-minute consultation slots</small>
       <fieldset disabled={busy || !doctor}>
         {!self && (
           <label>
@@ -185,6 +215,37 @@ export function Availability({
               <option value="true">Clinic pickup</option>
             </select>
           </label>
+        )}
+        {done && (
+          <>
+            <label>
+              Duration
+              <select
+                value={minutes}
+                onChange={(e) => {
+                  lengthSet(+e.target.value);
+                  select(undefined);
+                }}
+              >
+                <option value={30}>30 minutes</option>
+                <option value={60}>60 minutes</option>
+              </select>
+            </label>
+            <label>
+              Symptoms or reason for visit
+              <textarea
+                maxLength={2000}
+                value={reason}
+                onChange={(e) => describe(e.target.value)}
+              />
+            </label>
+            {pickup && (
+              <small>
+                Your saved location will be used for pickup. The manager will
+                assign a car after booking.
+              </small>
+            )}
+          </>
         )}
         <div className="cw-tools">
           <button onClick={() => date(shift(day, -7))}>Previous week</button>

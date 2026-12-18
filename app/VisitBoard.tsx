@@ -1,0 +1,617 @@
+"use client";
+import { useEffect, useState } from "react";
+import "./visits.css";
+import { DispatchMap, type Coordinates } from "./DispatchMap";
+export type Visit = {
+  id: number;
+  day: string;
+  time: string;
+  ended: string;
+  status: string;
+  patientId: number;
+  doctorId: number;
+  patient: string;
+  doctor: string;
+  mode: string;
+  car: number | null;
+  stage: string;
+  priority: number;
+  address: string;
+  clinic: string;
+  symptoms: string;
+  route: number | null;
+  changed: string;
+  consents: string[];
+};
+type Row = {
+  appointment_id: number;
+  patient_id: number;
+  doctor_id: number;
+  patient_name: string;
+  doctor_name: string;
+  scheduled_start: string;
+  scheduled_end: string;
+  status: string;
+  pickup: boolean;
+  patrol_car_id: number | null;
+  stage: string;
+  priority: number;
+  address: string;
+  clinic: string;
+  symptoms: string;
+  route_id: number | null;
+  changed_at: string;
+  consents: string[];
+};
+const stages: Record<string, string> = {
+  waiting: "Awaiting car",
+  assigned: "Car assigned",
+  approved: "Route approved",
+  transport: "In transit",
+  arrived: "At clinic",
+  online: "Online",
+  completed: "Completed",
+};
+export const label = (v: Visit) =>
+  (stages[v.stage] || v.status || "Scheduled") +
+  (v.car ? " · Car " + v.car : "");
+async function api(url: string, body?: object) {
+  const r = await fetch(
+    url,
+    body
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : { cache: "no-store" },
+  );
+  const data = await r.json();
+  if (!r.ok) throw Error(data.error || "Could not reach Careway");
+  return data;
+}
+function useRows<T>(url: string, revision: number, interval = 0) {
+  const [state, set] = useState<{ url: string; rows: T[]; error: string }>();
+  useEffect(() => {
+    let active = true,
+      pending = false;
+    async function load() {
+      if (!url || pending) return;
+      pending = true;
+      try {
+        const rows = await api(url);
+        if (active) set({ url, rows, error: "" });
+      } catch (e) {
+        if (active) set({ url, rows: [], error: (e as Error).message });
+      } finally {
+        pending = false;
+      }
+    }
+    load();
+    const timer = interval ? window.setInterval(load, interval) : undefined;
+    window.addEventListener("focus", load);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", load);
+    };
+  }, [url, revision, interval]);
+  return state?.url === url
+    ? { ...state, loading: false }
+    : { rows: [] as T[], error: "", loading: !!url };
+}
+export function useVisits(
+  role: string,
+  pi: number,
+  doctor: number | null,
+  revision: number,
+) {
+  const url =
+    role === "Doctor" && !doctor
+      ? ""
+      : "/api/calendar?visits=1" +
+        (role === "Patient"
+          ? "&patient=" + pi
+          : role === "Doctor"
+            ? "&doctor=" + doctor
+            : "");
+  const { rows, error, loading } = useRows<Row>(url, revision, 8000);
+  const visits: Visit[] = rows.map((r) => ({
+    id: r.appointment_id,
+    patientId: r.patient_id,
+    doctorId: r.doctor_id,
+    patient: r.patient_name,
+    doctor: r.doctor_name,
+    day: r.scheduled_start.split(" ")[0],
+    time: r.scheduled_start.slice(11, 16),
+    ended: r.scheduled_end,
+    status: r.status,
+    mode: r.pickup ? "Clinic pickup" : "Online consultation",
+    car: r.patrol_car_id,
+    stage: r.stage,
+    priority: r.priority,
+    address: r.address,
+    clinic: r.clinic,
+    symptoms: r.symptoms,
+    route: r.route_id,
+    changed: r.changed_at,
+    consents: r.consents,
+  }));
+  return { visits, error, loading };
+}
+type Car = {
+  car_id: number;
+  area_id: number;
+  metres: number;
+  crew: string;
+  available: boolean;
+  longitude: number;
+  latitude: number;
+};
+type RecordRow = {
+  id: number;
+  patient: string;
+  doctor: string;
+  day: string;
+  symptoms: string;
+  diagnosis: string;
+  treatment: string;
+  secret: boolean;
+  reason: string;
+  agreements?: { kind: string; by: string; date: string }[];
+  files?: { kind: string; number: number; size: number; date: string }[];
+};
+type Props = {
+  role: string;
+  actor: number;
+  revision: number;
+  refresh: () => void;
+};
+export function useFleet(role: string, revision: number) {
+  return useRows<Car>(
+    ["Admin", "Manager"].includes(role)
+      ? "/api/pickup?fleet=1&role=" + role
+      : "",
+    revision,
+  );
+}
+export function Fleet({ cars }: { cars: Car[] }) {
+  const [q, search] = useState("");
+  return (
+    <section className="panel live">
+      <h2>Patrol cars · {cars.length}</h2>
+      <input
+        aria-label="Search patrol cars"
+        placeholder="Car number or crew name"
+        value={q}
+        onChange={(e) => search(e.target.value)}
+      />
+      <div className="fleet">
+        {cars
+          .filter((c) =>
+            ("Car " + c.car_id + " " + c.crew)
+              .toLowerCase()
+              .includes(q.toLowerCase()),
+          )
+          .map((c) => (
+            <div className="entry" key={c.car_id}>
+              <strong>
+                Car {c.car_id} · {c.available ? "In service" : "Unavailable"}
+              </strong>
+              <p>{c.crew || "No available crew"}</p>
+              <small>
+                {c.latitude == null
+                  ? "Location unavailable"
+                  : c.latitude.toFixed(5) + ", " + c.longitude.toFixed(5)}
+              </small>
+            </div>
+          ))}
+      </div>
+    </section>
+  );
+}
+function endpoint(role: string, actor: number) {
+  return "/api/pickup?role=" + role + "&id=" + actor;
+}
+export function History({
+  role,
+  actor,
+  revision,
+  refresh,
+  compact = false,
+}: Props & { compact?: boolean }) {
+  const url = endpoint(role, actor);
+  const { rows, loading, error } = useRows<RecordRow>(
+    role === "Admin" || (role === "Doctor" && !actor) ? "" : url + "&records=1",
+    revision,
+    15000,
+  );
+  const [limit, more] = useState(15),
+    [problem, fail] = useState("");
+  return (
+    <div className="live">
+      {error || problem ? (
+        <p role="alert">{error || problem}</p>
+      ) : loading ? (
+        "Loading records…"
+      ) : !rows.length ? (
+        "No medical records yet."
+      ) : null}
+      {rows.slice(0, compact ? 3 : limit).map((r) => (
+        <details
+          className="entry"
+          key={r.id}
+          onToggle={(e) => {
+            if (e.currentTarget.open && role !== "Manager")
+              api(url, { action: "view", visit: r.id }).catch((e) =>
+                fail(e.message),
+              );
+          }}
+        >
+          <summary>
+            {r.day} · {r.patient} · {r.doctor}
+            {r.secret ? " · Restricted" : ""}
+          </summary>
+          <p>Symptoms · {r.symptoms}</p>
+          <p>Diagnosis · {r.diagnosis}</p>
+          <p>Treatment · {r.treatment}</p>
+          {r.agreements?.map((c) => (
+            <p key={c.kind}>
+              Consent · {c.kind} · {c.by} · {c.date}
+            </p>
+          ))}
+          {r.files?.map((f) => (
+            <p key={f.number}>
+              Evidence #{f.number} · {f.kind} · {f.size} bytes · {f.date}
+            </p>
+          ))}
+          {r.secret && role === "Doctor" && (
+            <>
+              <p>Private reason · {r.reason}</p>
+              <button
+                onClick={async () => {
+                  if (confirm("Release this diagnosis to the patient?"))
+                    try {
+                      await api(url, { action: "release", visit: r.id });
+                      fail("");
+                      refresh();
+                    } catch (e) {
+                      fail((e as Error).message);
+                    }
+                }}
+              >
+                Release diagnosis
+              </button>
+            </>
+          )}
+        </details>
+      ))}
+      {!compact && rows.length > limit && (
+        <button onClick={() => more(limit + 20)}>Show more records</button>
+      )}
+    </div>
+  );
+}
+function Actions({ visit: v, role, actor, refresh }: Props & { visit: Visit }) {
+  const url = endpoint(role, actor);
+  const [busy, wait] = useState(false),
+    [error, fail] = useState(""),
+    [revision, renew] = useState(0),
+    [secret, hide] = useState(false);
+  const manager = role === "Manager",
+    doctor = role === "Doctor";
+  const cars = useRows<Car>(manager ? url + "&visit=" + v.id : "", revision);
+  const [chosen, chooseCar] = useState(0);
+  const selected = cars.rows.some((c) => c.car_id === chosen) ? chosen : 0;
+  const location = useRows<Coordinates>(
+    manager ? url + "&visit=" + v.id + "&location=" + v.patientId : "",
+    revision,
+  );
+  async function act(action: string, data: object = {}) {
+    wait(true);
+    fail("");
+    try {
+      await api(url, {
+        action,
+        visit: v.id,
+        data: { ...data, version: v.changed },
+      });
+      refresh();
+    } catch (e) {
+      fail((e as Error).message);
+      renew((x) => x + 1);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <fieldset className="liveActions" disabled={busy}>
+      <strong>
+        #{v.id} · {v.patient} · {v.doctor}
+      </strong>
+      <p>
+        {v.day} · {v.time}–{v.ended.slice(11, 16)} · {label(v)}
+      </p>
+      {v.address && (
+        <p>
+          Pickup · {v.address} → {v.clinic}
+          {v.route ? " · Route #" + v.route : ""}
+        </p>
+      )}
+      {manager && (
+        <>
+          <form
+            key={revision}
+            onSubmit={(e) => {
+              e.preventDefault();
+              act("assign", Object.fromEntries(new FormData(e.currentTarget)));
+            }}
+          >
+            <label>
+              Priority
+              <select name="priority" defaultValue={v.priority || 1}>
+                {["Normal", "Elevated", "High", "Urgent", "Critical"].map(
+                  (t, i) => (
+                    <option value={i + 1} key={t}>
+                      {i + 1} · {t}
+                    </option>
+                  ),
+                )}
+              </select>
+            </label>
+            <label>
+              Patrol car · nearest first
+              <select
+                required
+                name="car"
+                value={selected || ""}
+                onChange={(e) => chooseCar(Number(e.target.value))}
+              >
+                <option value="">Choose an available car</option>
+                {cars.rows.map((c) => (
+                  <option value={c.car_id} key={c.car_id}>
+                    Car {c.car_id} · {(c.metres / 1000).toFixed(2)} km ·{" "}
+                    {c.crew} · Area {c.area_id}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <small>
+              {cars.loading
+                ? "Checking coverage…"
+                : cars.error ||
+                  (!cars.rows.length
+                    ? "No eligible cars. Check patient location, graph coverage, crew and schedules."
+                    : "Straight-line distance from the car to the patient.")}
+            </small>
+            <DispatchMap
+              patient={location.rows[0]}
+              cars={cars.rows}
+              selected={
+                selected ||
+                (cars.rows.some((c) => c.car_id === v.car) ? v.car || 0 : 0)
+              }
+              choose={chooseCar}
+              notice={
+                location.loading
+                  ? "Loading pickup…"
+                  : location.error
+                    ? "Could not load pickup coordinates."
+                    : ""
+              }
+            />
+            <div>
+              <button type="button" onClick={() => renew((x) => x + 1)}>
+                Refresh cars
+              </button>{" "}
+              <button className="primary" disabled={!cars.rows.length}>
+                {v.car ? "Reassign car" : "Assign car"}
+              </button>
+            </div>
+          </form>
+          {v.stage === "assigned" && (
+            <button className="primary" onClick={() => act("approve")}>
+              Approve route for Car {v.car}
+            </button>
+          )}
+        </>
+      )}
+      {role === "Admin" && v.stage === "approved" && (
+        <button className="primary" onClick={() => act("pickup")}>
+          Record pickup
+        </button>
+      )}
+      {role === "Admin" && v.stage === "transport" && (
+        <button className="primary" onClick={() => act("arrive")}>
+          Record clinic arrival
+        </button>
+      )}
+      {doctor && <p>Consent · {v.consents?.join(", ") || "None recorded"}</p>}
+      {doctor && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            act("finish", Object.fromEntries(new FormData(e.currentTarget)));
+          }}
+        >
+          <label>
+            Symptoms
+            <textarea
+              aria-label="Symptoms"
+              name="symptoms"
+              required
+              defaultValue={v.symptoms || ""}
+            />
+          </label>
+          <label>
+            Diagnosis
+            <input required name="diagnosis" />
+          </label>
+          <label>
+            Treatment provided
+            <textarea name="treatment" required />
+          </label>
+          {v.stage === "online" && (
+            <label>
+              <input type="checkbox" required name="verified" /> Patient
+              identity verified
+            </label>
+          )}
+          <label>
+            <input
+              type="checkbox"
+              name="secret"
+              checked={secret}
+              onChange={(e) => hide(e.target.checked)}
+            />{" "}
+            Restrict diagnosis to treating doctor
+          </label>
+          {secret && (
+            <label>
+              Private reason
+              <input required name="reason" />
+            </label>
+          )}
+          <button className="primary">Save record and complete visit</button>
+        </form>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </fieldset>
+  );
+}
+export function VisitBoard(props: Props & { visits: Visit[]; page: string }) {
+  const { role, visits, page } = props;
+  const [selected, choose] = useState(0),
+    [q, search] = useState("");
+  const queue = visits
+    .filter((v) =>
+      (role === "Doctor"
+        ? ["online", "arrived"]
+        : role === "Manager"
+          ? ["waiting", "assigned", "approved"]
+          : ["approved", "transport"]
+      ).includes(v.stage),
+    )
+    .filter((v) =>
+      [v.patient, v.doctor, v.day, v.id, v.car]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.toLowerCase()),
+    );
+  const current = queue.find((v) => v.id === selected) || queue[0];
+  useEffect(() => {
+    if (current && current.id !== selected) choose(current.id);
+  }, [current, selected]);
+  if (!current && !q && page === "Overview") return null;
+  return (
+    <section className="panel live">
+      <h2>
+        {role === "Doctor"
+          ? "Consultations"
+          : role === "Manager"
+            ? "Assign pickup cars"
+            : "Transport queue"}{" "}
+        · {queue.length}
+      </h2>
+      {!current && !q ? (
+        <p>No visits awaiting action.</p>
+      ) : (
+        <>
+          <input
+            aria-label="Search appointments"
+            placeholder="Filter by patient, doctor, date or number"
+            value={q}
+            onChange={(e) => search(e.target.value)}
+          />
+          <select
+            aria-label="Choose appointment"
+            value={current?.id || ""}
+            onChange={(e) => choose(+e.target.value)}
+          >
+            {queue.map((v) => (
+              <option value={v.id} key={v.id}>
+                #{v.id} · {v.patient} · {v.day} {v.time} · {label(v)}
+              </option>
+            ))}
+          </select>
+          {current ? (
+            <Actions
+              key={current.id + ":" + current.stage + ":" + current.car}
+              {...props}
+              visit={current}
+            />
+          ) : (
+            <p>No matching visits.</p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function ConsentButtons({
+  visit,
+  refresh,
+}: {
+  visit: Visit;
+  refresh: () => void;
+}) {
+  const [message, fail] = useState("");
+  return (
+    <div>
+      {["diagnosis", "recording"].map((kind) =>
+        visit.consents?.includes(kind) ? (
+          <small key={kind}> {kind} consent given </small>
+        ) : (
+          <button
+            key={kind}
+            onClick={async () => {
+              if (
+                !confirm(
+                  "Give " +
+                    kind +
+                    " consent for appointment #" +
+                    visit.id +
+                    "?",
+                )
+              )
+                return;
+              try {
+                await api(endpoint("Patient", visit.patientId), {
+                  action: "consent",
+                  visit: visit.id,
+                  data: { kind },
+                });
+                refresh();
+              } catch (e) {
+                fail((e as Error).message);
+              }
+            }}
+          >
+            Give {kind} consent
+          </button>
+        ),
+      )}
+      {message && <p role="alert">{message}</p>}
+    </div>
+  );
+}
+export function AuditTrail({ role }: { role: string }) {
+  const { rows, error } = useRows<{
+    record_id: number;
+    actor: string;
+    action: string;
+    viewed_at: string;
+  }>(endpoint(role, 0) + "&logs=1", 0, 12000);
+  return (
+    <section className="panel live">
+      <h2>Medical record access</h2>
+      {error || (!rows.length ? "No access recorded." : null)}
+      {rows.map((r, i) => (
+        <p key={i}>
+          #{r.record_id} · {r.actor} · {r.action} · {r.viewed_at}
+        </p>
+      ))}
+    </section>
+  );
+}

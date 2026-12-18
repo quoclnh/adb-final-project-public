@@ -84,8 +84,8 @@ The current schema uses `route_plan` and `route_stop`: a route plan belongs to a
 
 The graph is a manually refreshed representation of selected relational relationships. The current graph model contains:
 
-- Nodes: `Patient`, `Doctor`, `Appointment`, `PatrolCar`, `Area`, and `Clinic`.
-- Edges: `HAS_APPOINTMENT`, `ASSIGNED_DOCTOR`, `ASSIGNED_CAR`, `SERVES_AREA`, `PRACTICES_IN`, and `WORKS_AT`.
+- Nodes: `Patient`, `Doctor`, `Clinic`, `Area`, `Patrol_Car`, `Appointment`, `Doctor_Availability`, and `Operating_Schedule`.
+- Edges: `schedules`, `assigned_to`, `allocated_to`, `works_at`, `practices_in`, `located_in`, `has`, and `covers`.
 
 Useful graph queries include:
 

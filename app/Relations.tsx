@@ -40,7 +40,7 @@ function List({title, rows, fields}: { title: string; rows: Row[]; fields: strin
 }
 
 const common = ['patient', 'doctor', 'clinic', 'appointment', 'medical_record', 'diagnosed_with', 'disease', 'treatment', 'app_user', 'consent', 'evidence']
-const adminTables = ['patrol_car', 'crew_member', 'equipment', 'equipped_with', 'operating_schedule', 'covers', 'route', 'traffic_condition', 'appointment', 'patient', 'doctor']
+const managerTables = ['patrol_car', 'crew_member', 'equipment', 'equipped_with', 'operating_schedule', 'covers', 'route', 'traffic_condition', 'appointment', 'patient', 'doctor']
 export default function Relations({role, doctorId, name, patientId = '1', recordsOnly = false, onAudit}: {
   recordsOnly?: boolean;
   role: string;
@@ -52,7 +52,7 @@ export default function Relations({role, doctorId, name, patientId = '1', record
   const [db, B] = useState<Data>({}), [load, M] = useState('Loading linked records…'), [pick, P] = useState(''), [tab, T] = useState(''), [edits, E] = useState<Changes>(empty), [choice, C] = useState(''), [therapy, H] = useState('')
   useEffect(() => {
     const abort = new AbortController();
-    const tables = role === 'Admin' ? adminTables : [...common, ...(role === 'Doctor' ? ['practices_in', 'doctor_availability', 'access_log'] : ['route', 'emergency_location'])];
+    const tables = role === 'Manager' ? managerTables : [...common, ...(role === 'Doctor' ? ['practices_in', 'doctor_availability', 'access_log'] : ['route', 'emergency_location'])];
     const patientView = role === "Patient";
     const clinical = ["medical_record", "evidence", "consent"];
     Promise.all(tables.filter(n => !patientView || !clinical.includes(n)).map(async n => {
@@ -110,7 +110,7 @@ export default function Relations({role, doctorId, name, patientId = '1', record
             data.medical_record = [...(data.medical_record || []), ...(records as Row[]).map(row => ({...row, patient_id: pid, doctor_id: doctorId}))]
           }
         }
-        if (role === 'Admin') {
+        if (role === 'Manager') {
           const [cars, appointments, traffic] = await Promise.all([
             Promise.all(['12', '14'].map(id => fetch(`/api/patrol-cars?patrolCarId=${id}`, {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []))),
             fetch('/api/appointments', {signal: abort.signal}).then(r => r.ok ? r.json() : []).catch(() => []),
@@ -192,7 +192,7 @@ export default function Relations({role, doctorId, name, patientId = '1', record
     place: one('clinic', 'clinic_id', one('doctor', 'doctor_id', r.doctor_id).clinic_id).clinic_address,
     car: r.patrol_car_id ? 'Car ' + r.patrol_car_id : 'Online'
   }))
-  if (role === 'Admin') {
+  if (role === 'Manager') {
     const car = pick || '12', avail = edits.cars[car] ?? one('patrol_car', 'patrol_car_id', car).is_available;
     const linked = (n: string) => by(n, 'patrol_car_id', car);
     return <div className="rel">

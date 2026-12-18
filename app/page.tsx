@@ -1,7 +1,7 @@
 'use client'
+import { ConsentButtons, AuditTrail, VisitBoard, History, Fleet, useFleet, useVisits, label, type Visit } from './VisitBoard'
 import { Availability } from './Availability'
 import { Week, Schedule } from './Week'
-import { Dispatch } from './Dispatch'
 import { CareLists } from './CareLists'
 import { Profile } from './Profile'
 import caseEvents from './caseEvents.json'
@@ -164,7 +164,7 @@ export default function App() {
   useEffect(() => {
     const controller = new AbortController()
 
-    fetch('/api/patients', { signal: controller.signal })
+    fetch('/api/patients', {signal: controller.signal})
       .then(response => {
         if (!response.ok) throw new Error('Patient API returned an error')
         return response.json() as Promise<PatientOption[]>
@@ -223,13 +223,15 @@ export default function App() {
     }
   }, [])
 
+  const fleet=useFleet(role,revision)
+  useEffect(()=>{if(fleet.rows.length&&!carOwner)CO('Car '+fleet.rows[0].car_id)},[fleet.rows,carOwner])
   useEffect(() => {
-    if (role !== 'Admin') return
+    if (!carOwner || role !== 'Admin' || page !== 'Car schedule') return
     const controller = new AbortController()
-    Promise.all(['12', '14'].map(async patrolCarId => {
+    Promise.all([carOwner.slice(4)].map(async patrolCarId => {
       const response = await fetch(`/api/patrol-cars/${patrolCarId}/schedule`, {signal: controller.signal})
       if (!response.ok) throw new Error('Unable to load patrol car schedule')
-      const rows = await response.json() as {operation_day: string; hours_available: number}[]
+      const rows = await response.json() as { operation_day: string; hours_available: number }[]
       const slots = rows.flatMap(row => {
         const date = new Date(row.operation_day + 'T12:00:00')
         const weekday = (date.getDay() + 6) % 7
@@ -246,7 +248,7 @@ export default function App() {
       }
     })
     return () => controller.abort()
-  }, [role])
+  }, [role,page,carOwner])
   const setWeek = async (owner: string, values: string[]) => {
     const updated = {...weekly, [owner]: values};
     W(updated);
@@ -276,8 +278,8 @@ export default function App() {
     }
   }
   const audit = (record: string, action: string) => {
-    const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Admin' ? 'Nora Chen' : role;
-    const user_id = role === 'Patient' ? 'P' + pi : role === 'Doctor' && doctorId ? 'D' + doctorId : role === 'Admin' ? '389' : 'M1';
+    const actor = role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Nora Chen' : role;
+    const user_id = role === 'Patient' ? 'P' + pi : role === 'Doctor' && doctorId ? 'D' + doctorId : role === 'Manager' ? '389' : 'M1';
     const data = [{
       actor,
       user_id,
@@ -631,7 +633,9 @@ export default function App() {
   }, [])
   const phase = (v: Visit) => {
     const start = new Date(v.day + 'T' + v.time).getTime();
-    return now < start ? 'Planned' : now < start + 30 * 60000 ? 'Current' : 'Past'
+    if(v.status==='completed') return 'Past'
+    const end=v.ended?new Date(v.ended.replace(' ','T')).getTime():start+30*60000
+    return now < start ? 'Planned' : now < end ? 'Current' : 'Past'
   }
   const updateManagerPriority = async (appointmentId: number, priority: number) => {
     setPriorityUpdateId(appointmentId)
@@ -741,9 +745,8 @@ export default function App() {
       F('');
       M('book')
     },
-    next = ownVisits.filter(v => today && currentTime && v.day + 'T' + v.time >= today + 'T' + currentTime).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)),
-    first = next[0],
-    visibleNotes = notes.filter(n => role === 'Manager' ? !n.secret : role === 'Doctor' ? n.doctor === doctor : role === 'Patient' && !n.secret && patientName(n) === activePatient)
+    next = ownVisits.filter(v => v.status!=='completed' && today && currentTime && v.day + 'T' + v.time >= today + 'T' + currentTime).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time)),
+    first = next[0]
   const menus = role === 'Manager' ? ['Overview', 'Appointments', 'People directory', 'Medical records', 'Pickup dispatch', 'Database', 'Access log', 'Care directory'] : role === 'Patient' ? ['Overview', 'Appointments', 'Medical records', 'My profile', 'Patient map', 'My health', 'Care details'] : role === 'Doctor' ? ['Overview', 'Appointments', 'Medical records', 'Clinical workspace', 'Weekly availability'] : ['Overview', 'Appointments', 'Pickup dispatch', 'Operations', 'Car schedule', 'Access log'];
   if(role!=='Doctor')menus.push('Weekly availability')
   const icons = [LayoutDashboard, CalendarDays, role === 'Admin' ? Route : FolderOpen, UserRound, Route, ClipboardList, ShieldCheck, FolderOpen]
@@ -753,29 +756,20 @@ export default function App() {
     <div className="tabs">{['All periods', 'Planned', 'Current', 'Past'].map(t => <button key={t}
                                                                                           className={period === t ? 'chosen' : ''}
                                                                                           onClick={() => setPeriod(t)}>{t} ({ownVisits.filter(v => t === 'All periods' || phase(v) === t).length})</button>)}</div>
-    {ownVisits.filter(v => period === 'All periods' || phase(v) === period).sort((a, b) => (b.day + b.time).localeCompare(a.day + a.time)).map(v =>
+    {ownVisits.filter(v => period === 'All periods' || phase(v) === period).sort((a, b) => (b.day + b.time).localeCompare(a.day + a.time)).slice(0,12).map(v =>
       <div className="timelineRow" key={v.id}>
-        <strong>{patientName(v)} · {v.doctor}</strong><span>{v.day} · {v.time} · {v.mode} · {phase(v)}</span>
+        <strong>{patientName(v)} · {v.doctor}</strong><span>{v.day} · {v.time} · {v.mode} · {phase(v)} · {label(v)}</span>
       </div>)}{!ownVisits.some(v => period === 'All periods' || phase(v) === period) && <p>No visits in this period.</p>}
   </section>
-  const showNote = (n: Note) => {
-    audit(n.secret ? 'Restricted assessment' : n.title, 'viewed');
-    K(n);
-    M('note')
-  };
-  const recordList = <div>{visibleNotes.map((n, i) => <button className="record" key={i} onClick={() => showNote(n)}>
-    <span
-      className="fileIcon"><FileText/></span><span><strong>{n.secret && role !== 'Doctor' ? 'Restricted assessment' : n.title}</strong><small>{n.doctor} · {fmt(n.day, {
-    month: 'short',
-    day: 'numeric'
-  })}</small></span><ChevronRight size={16}/></button>)}</div>
+  const recordList = <History key={role+actor} {...live} compact={page!=="Medical records"}/>
   const visitCard = (v: Visit, actions = false) => <div className="visit" key={v.id}>
     <div className="datebox"><small>{fmt(v.day, {month: 'short'})}</small><b>{fmt(v.day, {day: 'numeric'})}</b></div>
     <div className="vinfo">
       <strong>{v.mode}</strong><small>{v.doctor} · {v.time}</small><small>{v.mode === 'Clinic pickup' ? clinic : 'Online appointment'}</small>
       {role === 'Doctor' && <small>Appointment ID: {v.id}</small>}
     </div>
-    {actions && <div className="actions">
+    {actions && role==="Patient" && <ConsentButtons visit={v} refresh={live.refresh}/>}
+    {actions && !['transport','arrived','completed'].includes(v.stage) && <div className="actions">
         <button onClick={() => book(v.mode, v)}>Reschedule</button>
         <button onClick={() => {
           C(v.id);
@@ -787,12 +781,12 @@ export default function App() {
     <aside className={mobile ? 'open' : ''}>
       <div className="brand"><span className="brandIcon"><Activity size={26}/></span>Careway</div>
       <nav>{menus.map((m, i) => {
-        const I = m === 'Patient map' ? MapPinned : m==='Weekly availability'?CalendarDays:icons[i];
+        const I = m === 'Patient map' ? MapPinned : m === 'Weekly availability' ? CalendarDays : icons[i];
         return <button key={m} className={page === m ? 'active' : ''} onClick={() => go(m)}><I size={18}/>{m}</button>
       })}</nav>
       <div className="sideBottom">
         <div className="account"><span
-                className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Manager' ? 'Care manager' : 'Nora Chen'}</strong><small>{role} account</small></span>
+          className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Admin' ? 'Care admin' : 'Nora Chen'}</strong><small>{role} account</small></span>
         </div>
       </div>
     </aside>
@@ -818,7 +812,7 @@ export default function App() {
                     setPeriod('All periods');
                     setQuery('');
                     go('Overview')
-                  }}>{['Patient', 'Doctor', 'Admin', 'Manager'].map(r =>
+                  }}>{['Patient', 'Doctor', 'Manager', 'Admin'].map(r =>
             <option key={r}>{r}</option>)}</select>{role === 'Patient' &&
             <select aria-label="Demo patient" value={pi}
                     onChange={e => {
@@ -839,24 +833,30 @@ export default function App() {
               setAppointmentPage(1)
               M('');
               K(null)
-            }}>{doctorRecords.map(row => <option key={row.doctor_id} value={row.doctor_id}>{row.full_name}</option>)}</select>}
-        </div></header>
+            }}>{doctorRecords.map(row => <option key={row.doctor_id}
+                                                 value={row.doctor_id}>{row.full_name}</option>)}</select>}
+        </div>
+      </header>
       <div className="content">
         <div className="heading">
           <div>
-            <h1>{page === 'Overview' ? (role === 'Patient' ? 'Care overview' : role === 'Doctor' ? 'Clinical overview' : role === 'Manager' ? 'Manager overview' : 'Dispatch overview') : page}</h1>
+            <h1>{page === 'Overview' ? (role === 'Patient' ? 'Care overview' : role === 'Doctor' ? 'Clinical overview' : role === 'Admin' ? 'Admin overview' : 'Dispatch overview') : page}</h1>
           </div>
           {(role !== 'Doctor' && (page === 'Overview' || page === 'Appointments')) &&
               <button className="primary" onClick={() => book()}><Plus size={17}/>Book appointment</button>}</div>
-        {page === 'People directory' && role === 'Manager' &&
+        {page === 'People directory' && role === 'Admin' &&
             <section className="panel form"><label>Search people<input value={query}
                                                                        onChange={e => setQuery(e.target.value)}
-                                                                       placeholder="Name or role"/></label>{[['Patients', patients], ['Doctors', doctors], ['Administrators', admins]].map(([group, list]) =>
+                                                                       placeholder="Name or role"/></label>{[['Patients', patients], ['Doctors', doctors], ['Manageristrators', managers]].map(([group, list]) =>
               <section key={String(group)}>
                 <h2>{group} ({list.length})</h2>{(list as string[]).filter(x => (group + ' ' + x).toLowerCase().includes(query.toLowerCase())).map(x =>
                 <div className="timelineRow" key={x}>
-                  <strong>{x}</strong><span>{group === 'Administrators' ? 'Clinic administration' : ownVisits.filter(v => group === 'Doctors' ? v.doctor === x : patientName(v) === x).length + ' appointment(s)'}</span>
+                  <strong>{x}</strong><span>{group === 'Manageristrators' ? 'Clinic manageristration' : ownVisits.filter(v => group === 'Doctors' ? v.doctor === x : patientName(v) === x).length + ' appointment(s)'}</span>
                 </div>)}</section>)}</section>}
+        {loadError&&<p role="alert">{loadError}</p>}
+        {role!=='Patient'&&['Overview','Appointments','Pickup dispatch','Clinical workspace'].includes(page)&&<VisitBoard key={role+actor} {...live} visits={ownVisits} page={page}/>}
+        {role==='Manager'&&page==='People directory'&&<Fleet cars={fleet.rows}/>}
+        {fleet.error&&<p role="alert">{fleet.error}</p>}
         {page === 'Overview' && <>{role === 'Manager' && managerTimeline}
             <section className="hero"><Town/>
                 <div className="heroText"><span className="heroLabel"><CalendarDays size={15}/>NEXT APPOINTMENT</span>
@@ -865,7 +865,7 @@ export default function App() {
                       weekday: 'long',
                       month: 'short',
                       day: 'numeric'
-                    })} <b>·</b> {first.time}</> : 'Your next appointment will appear here.'}</div>
+                    })} <b>·</b> {first.time} · {label(first)}</> : 'Your next appointment will appear here.'}</div>
                   {first && <button className="heroLink" onClick={() => {
                     E(first.id);
                     M('detail')
@@ -874,8 +874,7 @@ export default function App() {
             <div className="sectionTitle"><h2>Quick actions</h2></div>
             <div
                 className="quick">{(role === 'Patient' ? [[CarFront, 'Clinic pickup', 'Arrange a ride to your clinic', () => book()], [Video, 'Online consultation', 'Schedule a remote visit', () => book('Online consultation')], [HeartPulse, 'My health', 'View conditions and treatments', () => go('My health')]] : role === 'Doctor' ? [[CalendarDays, 'Visit schedule', 'See upcoming appointments', () => go('Appointments')], [ClipboardList, 'New assessment', 'Document a consultation', () => {
-              setRestrict(false);
-              M('newnote')
+              go('Appointments')
             }], [FolderOpen, 'Medical records', 'Review visit history', () => go('Medical records')]] : [[CarFront, 'Pickup dispatch', 'Review assigned vehicles', () => go('Pickup dispatch')], [CalendarPlus, 'Book a visit', 'Reserve a time slot', () => book()], [CalendarDays, 'Visit schedule', 'Review appointments', () => go('Appointments')]]).map(([Icon, title, sub, fn]: any, i) =>
               <button key={title} className="quickCard" onClick={fn}>
                 <div className={'tileIcon i' + i}><Icon size={23}/></div>
@@ -887,11 +886,11 @@ export default function App() {
                     </div>
                   {next.slice(0, 2).map(v => visitCard(v))}{!next.length && <p>No upcoming appointments.</p>}</section>
                 <section className="panel">
-                    <div className="panelTitle"><h2>{role === 'Admin' ? 'Pickup queue' : 'Recent records'}</h2>
-                        <button onClick={() => go(role === 'Admin' ? 'Pickup dispatch' : 'Medical records')}>View all
+                    <div className="panelTitle"><h2>{role === 'Manager' ? 'Pickup queue' : 'Recent records'}</h2>
+                        <button onClick={() => go(role === 'Manager' ? 'Pickup dispatch' : 'Medical records')}>View all
                         </button>
                     </div>
-                  {role === 'Admin' ? next.filter(v => v.car).slice(0, 2).map(v => visitCard(v)) : recordList}</section>
+                  {role === 'Manager' ? next.filter(v => v.car).slice(0, 2).map(v => visitCard(v)) : recordList}</section>
             </div>
         </>}
         {role === 'Manager' && page === 'Appointments' && <section className="panel managerTime managerUnassignedPanel">
@@ -1127,31 +1126,23 @@ export default function App() {
                 <button type="button" disabled={appointmentPage >= appointmentTotalPages || appointmentApiLoading} onClick={() => goToAppointmentPage(appointmentPage + 1)}>Next</button>
               </div>}</section>}
         {page === 'Medical records' && <section className="panel">
-            <div className="panelTitle"><h2>Visit history</h2>{role === 'Doctor' && <button onClick={() => {
-              setRestrict(false);
-              M('newnote')
-            }}>New assessment</button>}</div>
+            <div className="panelTitle"><h2>Visit history</h2>{role==="Doctor"&&<button onClick={()=>go("Appointments")}>New assessment</button>}</div>
           {recordList}</section>}
-        {page === 'Pickup dispatch' && <Dispatch vis={ownVisits} names={patients}/>}
+        {page==='Pickup dispatch'&&<><Fleet cars={fleet.rows}/><section className="panel"><h2>Pickup history</h2>{ownVisits.filter(v=>v.mode==='Clinic pickup').map(v=>visitCard(v))}</section></>}
         {page==='Weekly availability'&&<Availability key={role} role={role} doctors={doctorRecords} patients={patientRecords} mode={mode} doctorId={doctorId} patientId={pi}/>}
         {page === 'Car schedule' && <section className="panel form"><label>Patrol car<select value={carOwner}
                                                                                              onChange={e => CO(e.target.value)}>
-            <option>Car 12</option>
-            <option>Car 14</option>
-        </select></label><p>{carOwner === 'Car 12' ? 'East District' : 'North District'} coverage</p><Week
+            {fleet.rows.map(c=><option key={c.car_id}>Car {c.car_id}</option>)}
+        </select></label><Week
             key={carOwner} owner={carOwner} schedule={weekly} onSave={v => setWeek(carOwner, v)}/></section>}
-        {page === 'Access log' && <section className="panel"><h2>Demo
-            activity</h2>{[...logs, ...caseEvents].length ? [...logs, ...caseEvents].map((l, i) => <div
-            className="timelineRow" key={i}>
-            <strong>{l.user_id} · {l.actor} · {l.action}</strong><span>{l.record} · {l.at}</span></div>) :
-          <p>No recorded activity yet.</p>}</section>}
-        {(['My health', 'Clinical workspace', 'Operations'].includes(page) || (page === 'Medical records' && ['Doctor', 'Patient'].includes(role))) &&
+        {page==='Access log'&&<AuditTrail role={role}/>}
+        {['My health','Clinical workspace','Operations'].includes(page) &&
             <Relations recordsOnly={page === 'Medical records'} key={role + doctor + pi} role={role} name={activePatient}
                        patientId={String(pi)} onAudit={audit}
                        doctorId={doctorId ? String(doctorId) : ''}/>}
-        {((page === 'Care directory' && role === 'Manager') || (page === 'Care details' && role === 'Patient')) &&
-            <CareLists key={role + pi} manager={role === 'Manager'} id={String(pi)} names={patients}/>}
-        {page === 'Database' && role === 'Manager' && <Model/>}
+        {((page === 'Care directory' && role === 'Admin') || (page === 'Care details' && role === 'Patient')) &&
+            <CareLists key={role + pi} admin={role === 'Admin'} id={String(pi)} names={patients}/>}
+        {page === 'Database' && role === 'Admin' && <Model/>}
         {page === 'My profile' && role === 'Patient' &&
             <Profile key={pi} patientId={String(pi)} onSave={(n, a) => {
               if (pi === 1) {
@@ -1168,14 +1159,14 @@ export default function App() {
         <section className={modal === 'book' ? 'dialog booking' : 'dialog'} role="dialog" aria-modal="true"
                  aria-label="Care details">
             <button className="close" aria-label="Close dialog" onClick={() => M('')}><X size={19}/></button>
-          {modal==='book'?<Availability role={role} doctors={doctorRecords} patients={patientRecords} mode={mode} doctorId={editing?.doctorId??doctorId} patientId={editing?.patientId??pi} initial={editing?.day} edit={edit} done={()=>{reloadCalendar(x=>x+1);M('');Z(edit?'Appointment updated':'Appointment confirmed')}}/> : modal==='cancel'?<><h2>Cancel this visit?</h2><p>The reserved time will become available
+          {modal==='book'?<Availability role={role} doctors={doctorRecords} patients={patientRecords} mode={mode} doctorId={editing?.doctorId??doctorId} patientId={editing?.patientId??pi} initial={editing?.day} symptoms={editing?.symptoms} duration={editing&&new Date(editing.ended.replace(' ','T')).getTime()-new Date(editing.day+'T'+editing.time).getTime()===3600000?60:30} edit={edit} done={()=>{reloadCalendar(x=>x+1);M('');go('Appointments');Z(edit?'Appointment updated':'Appointment confirmed')}}/> : modal==='cancel'?<><h2>Cancel this visit?</h2><p>The reserved time will become available
             again.</p>
             <button className="primary" onClick={async () => {
               try {
-                const response=await fetch('/api/calendar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancel',edit:confirm})})
+                const response=await fetch('/api/pickup?role='+role+'&id='+actor,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cancel',visit:confirm})})
                 const result = await response.json().catch(() => null)
                 if (!response.ok) throw new Error(result?.error || 'Unable to cancel appointment')
-                reloadCalendar(x=>x+1)
+                reloadCalendar(x => x + 1)
                 M('');
                 Z('Appointment cancelled')
               } catch (error) {
@@ -1185,46 +1176,7 @@ export default function App() {
             </button>
           </> : modal === 'detail' ? <><h2>Appointment details</h2>{ownVisits.filter(v => v.id === edit).map(v => <div
             key={v.id}>{visitCard(v)}
-            <p>{v.car ? 'Pickup address: ' + addr + ' · Car ' + v.car : 'Online consultation'}</p>
-          </div>)}</> : modal === 'newnote' ? <form className="form" onSubmit={e => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            N([{
-              title: String(f.get('title')),
-              doctor,
-              patient: String(f.get('patient')) === name ? undefined : String(f.get('patient')),
-              body: String(f.get('body')),
-              day: today,
-              secret: f.has('secret'),
-              reason: String(f.get('reason') || ''),
-              symptoms: String(f.get('symptoms'))
-            }, ...notes]);
-            audit(f.has('secret') ? 'Restricted assessment' : String(f.get('title')), 'changed');
-            M('');
-            Z('Assessment saved')
-          }}><h2>New assessment</h2><label>Patient<select name="patient"
-                                                          required>{Array.from(new Set(ownVisits.map(patientName))).map(n =>
-            <option key={n}>{n}</option>)}</select></label><label>Symptoms<textarea name="symptoms"
-                                                                                    required/></label><label>Record
-            title<input name="title" required/></label><label>Diagnosis and treatment<textarea name="body"
-                                                                                               required/></label><label><input
-            type="checkbox" name="secret" checked={restrict} onChange={e => setRestrict(e.target.checked)}/> Restrict
-            diagnosis to treating doctor</label>{restrict &&
-              <label>Reason for restriction<textarea name="reason" required/></label>}
-            <button className="primary">Save assessment</button>
-          </form> : <><h2>{sel?.secret && role !== 'Doctor' ? 'Restricted assessment' : sel?.title}</h2>
-            <p>{sel?.doctor} · {sel?.day}</p><p>{sel?.symptoms}</p>
-            <p>{sel?.secret && role !== 'Doctor' ? 'Diagnosis restricted to treating doctor' : sel?.body}</p>{sel?.secret && role === 'Doctor' &&
-                  <p>Reason for restriction
-                      · {sel.reason || 'No reason recorded in this older note.'}</p>}{sel?.secret && role === 'Doctor' && sel.doctor === doctor &&
-                  <form onSubmit={e => {
-                    e.preventDefault();
-                    const released = {...sel, secret: false, reason: undefined};
-                    N(notes.map(n => n === sel ? released : n));
-                    K(released);
-                    audit('Restricted assessment', 'released to patient')
-                  }}><label><input type="checkbox" required/> I have discussed this diagnosis with the patient.</label>
-                      <button>Release diagnosis to patient</button>
-                  </form>}</>}</section>
+            <p>{v.mode==='Clinic pickup'?v.address+' · '+label(v):'Online consultation'}</p>
+          </div>)}</> : null}</section>
     </div>}{toast && <div role="status" className="toast"><Check size={16}/>{toast}</div>}</div>
 }
