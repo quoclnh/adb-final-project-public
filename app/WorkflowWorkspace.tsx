@@ -114,6 +114,13 @@ function formattedSlot(start?: string, end?: string) {
   return `${start.replace('T', ' ').slice(0, 16)}${end ? ` – ${end.replace('T', ' ').slice(11, 16)}` : ''}`
 }
 
+function dayKey(value: Date) {
+  const year = value.getFullYear()
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  const day = String(value.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify }: Props) {
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [details, setDetails] = useState<Details>(emptyDetails)
@@ -126,6 +133,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
   const [symptoms, setSymptoms] = useState('')
   const [pickupAddress, setPickupAddress] = useState('')
   const [start, setStart] = useState('')
+  const [requestDate, setRequestDate] = useState('')
   const [latitude, setLatitude] = useState<number | null>(null)
   const [longitude, setLongitude] = useState<number | null>(null)
   const [submissionKey, setSubmissionKey] = useState('')
@@ -146,6 +154,10 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
     if (role !== 'Manager') query.set('actor', String(actor))
     return `/api/workflow?${query.toString()}`
   }, [role, actor])
+
+  useEffect(() => {
+    setRequestDate(dayKey(new Date()))
+  }, [])
 
   useEffect(() => {
     selectedIdRef.current = selectedId
@@ -336,7 +348,41 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
         <form className="form" onSubmit={submitRequest}>
           <label>Symptoms<textarea required maxLength={4000} value={symptoms} onChange={event => setSymptoms(event.target.value)} placeholder="Describe what you are experiencing."/></label>
           <label>Pickup address<input required maxLength={500} value={pickupAddress} onChange={event => setPickupAddress(event.target.value)} placeholder="Street address or pickup directions"/></label>
-          <label>Requested date and time<input required type="datetime-local" value={start} onChange={event => setStart(event.target.value)}/></label>
+          <div className="requestedSlotGrid">
+            <strong>Requested date and time</strong>
+            <label>
+              Date
+              <input
+                aria-label="Requested date"
+                required
+                type="date"
+                value={requestDate}
+                onChange={event => {
+                  setRequestDate(event.target.value)
+                  setStart('')
+                }}
+              />
+            </label>
+            {requestDate && <div className="requestedSlotRow">
+              <strong>{new Date(`${requestDate}T12:00:00`).toLocaleDateString('en-US', {weekday: 'long', month: 'short', day: 'numeric'})}</strong>
+              <div>
+                {Array.from({length: 16}, (_, timeIndex) => {
+                  const totalMinutes = 9 * 60 + timeIndex * 30
+                  const hours = String(Math.floor(totalMinutes / 60)).padStart(2, '0')
+                  const minutes = String(totalMinutes % 60).padStart(2, '0')
+                  const time = `${hours}:${minutes}`
+                  const value = `${requestDate}T${time}`
+                  return <button
+                    type="button"
+                    key={value}
+                    aria-pressed={start === value}
+                    onClick={() => setStart(value)}
+                  >{time}</button>
+                })}
+              </div>
+            </div>}
+            <p>{start ? `Selected: ${start.replace('T', ' · ')}` : 'Choose a time above.'}</p>
+          </div>
           <div>
             <strong>Pickup location</strong>
             <LocationMap latitude={latitude} longitude={longitude} onChange={(lat, lng) => {
@@ -345,7 +391,7 @@ export function WorkflowWorkspace({ role, page, actor, revision, refresh, notify
             }}/>
             {latitude !== null && longitude !== null && <small>Selected coordinates: {latitude.toFixed(5)}, {longitude.toFixed(5)}</small>}
           </div>
-          <button className="primary" disabled={busy}>{busy ? 'Submitting…' : 'Submit request'}</button>
+          <button className="primary" disabled={busy || !start}>{busy ? 'Submitting…' : 'Submit request'}</button>
         </form>
       </section>
       <WorkflowFeedback error={error} notice={notice}/>

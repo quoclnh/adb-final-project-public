@@ -32,6 +32,42 @@
   align-content: start;
 }
 
+.requestedSlotGrid {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.requestedSlotRow > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.requestedSlotRow {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #dee9e7;
+  font-size: 13px;
+}
+
+.workflowStack .requestedSlotGrid button {
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: #155a51;
+  background: #e5f5ed;
+  border: 1px solid #cae9e1;
+}
+
+.workflowStack .requestedSlotGrid button[aria-pressed="true"] {
+  background: #14675c;
+  color: white;
+}
+
 .workflowForm > p,
 .workflowForm > div > p {
   margin: 0;
@@ -241,6 +277,10 @@
 
 @media (max-width: 520px) {
   .workflowInline {
+    grid-template-columns: 1fr;
+  }
+
+  .requestedSlotRow {
     grid-template-columns: 1fr;
   }
 
