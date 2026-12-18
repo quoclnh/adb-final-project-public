@@ -19,6 +19,20 @@ import { Model } from './Model'
 import { PatientMap } from './PatientMap'
 import { WorkflowWorkspace } from './WorkflowWorkspace'
 import { useEffect, useState } from 'react'
+import { PatientDashboard } from './components/patient-dashboard'
+import { DoctorDashboard } from './components/doctor-dashboard'
+import { AdminDashboard } from './components/admin-dashboard'
+import { ManagerDashboard } from './components/manager-dashboard'
+import { Town } from './components/dashboard-ui'
+import { managerDirectory } from './components/dashboard-data'
+import type {
+  Visit,
+  PatientOption,
+  DoctorOption,
+  NearbyDoctorOption,
+  PatrolCarOption,
+  NearbyPatrolCarOption,
+} from './components/dashboard-types'
 import {
   Activity,
   CalendarDays,
@@ -40,81 +54,9 @@ import {
   X,
 } from 'lucide-react'
 
-type Visit = { patientId?:number; doctorId?:number;
-  id: number,
-  day: string,
-  time: string,
-  priority?: number,
-  doctor: string,
-  mode: string,
-  car: number | null,
-  patient?: string,
-  ended?: string,
-  status?: string,
-  stage?: string,
-  address?: string,
-  symptoms?: string
-}
 const visitLabel = (visit: Visit) => label(visit as unknown as BoardVisit)
-type PatientOption = {
-  patient_id: number
-  full_name: string
-}
-type DoctorOption = {
-  doctor_id: number
-  full_name: string
-  specialty: string
-  is_available: boolean
-}
-type NearbyDoctorOption = {
-  patient_id: number
-  doctor_id: number
-  full_name: string
-  clinic_id: number
-  clinic_name: string
-  distance_km: number | null
-}
-type PatrolCarOption = {
-  patrol_car_id: number
-  is_available: boolean
-}
-type NearbyPatrolCarOption = {
-  patient_id: number
-  patrol_car_id: number
-  distance_km: number | null
-}
-type Note = {
-  title: string,
-  day: string,
-  doctor: string,
-  body: string,
-  reason?: string,
-  symptoms?: string,
-  secret?: boolean,
-  patient?: string
-}
 const localDay = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 const fmt = (s: string, opt: Intl.DateTimeFormatOptions) => new Date(s + 'T12:00:00').toLocaleDateString('en-US', opt)
-
-function Town() {
-  return <div className="town" aria-hidden="true">
-    <div className="sun"/>
-    <div className="cloud"/>
-    <div className="cloud second"/>
-    <div className="hill"/>
-    <div className="hill two"/>
-    <div className="ground"/>
-    <div className="building left">{Array.from({length: 9}, (_, i) => <i key={i}/>)}</div>
-    <div className="building right">{Array.from({length: 6}, (_, i) => <i key={i}/>)}</div>
-    <div className="clinic"><b>✚</b>
-      <div className="awning"/>
-      <div className="door"/>
-    </div>
-    <div className="tree"/>
-    <div className="tree small"/>
-    <div className="van"><i/><b>✚</b></div>
-  </div>
-}
 
 export default function App() {
   const [role, R] = useState('Patient');
@@ -600,7 +542,7 @@ export default function App() {
   const [period, setPeriod] = useState('All periods'), [query, setQuery] = useState('')
   const patientName = (v: { patient?: string }) => v.patient || name
 
-  const managers = ['Nora Chen', 'Clinic coordinator']
+  const managers = managerDirectory
   const ownVisits = role === 'Patient'
     ? databasePatientVisits?.patientId === pi ? databasePatientVisits.visits : []
     : databaseRoleVisits
@@ -891,42 +833,58 @@ export default function App() {
         {role!=='Patient'&&['Overview','Appointments','Pickup dispatch','Clinical workspace'].includes(page)&&<VisitBoard key={role+actor} {...live} visits={ownVisits as unknown as BoardVisit[]} page={page}/>}
         {role==='Manager'&&page==='People directory'&&<Fleet cars={fleet.rows}/>}
         {fleet.error&&<p role="alert">{fleet.error}</p>}
-        {page === 'Overview' && <>{role === 'Manager' && managerTimeline}
-            <section className="hero"><Town/>
-                <div className="heroText"><span className="heroLabel"><CalendarDays size={15}/>NEXT APPOINTMENT</span>
-                    <h2>{first ? first.mode : 'No upcoming visits'}</h2>
-                    <div className="heroMeta">{first ? <>{fmt(first.day, {
-                      weekday: 'long',
-                      month: 'short',
-                      day: 'numeric'
-                    })} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}</div>
-                  {first && <button className="heroLink" onClick={() => {
-                    E(first.id);
-                    M('detail')
-                  }}>View appointment <ChevronRight size={15}/></button>}</div>
-            </section>
-            <div className="sectionTitle"><h2>Quick actions</h2></div>
-            <div
-                className="quick">{(role === 'Patient' ? [[CarFront, 'Clinic pickup', 'Arrange a ride to your clinic', () => book()], [Video, 'Online consultation', 'Schedule a remote visit', () => book('Online consultation')], [HeartPulse, 'My health', 'View conditions and treatments', () => go('My health')]] : role === 'Doctor' ? [[CalendarDays, 'Visit schedule', 'See upcoming appointments', () => go('Appointments')], [ClipboardList, 'New assessment', 'Document a consultation', () => {
-              go('Appointments')
-            }], [FolderOpen, 'Medical records', 'Review visit history', () => go('Medical records')]] : [[CarFront, 'Pickup dispatch', 'Review assigned vehicles', () => go('Pickup dispatch')], [CalendarPlus, 'Book a visit', 'Reserve a time slot', () => book()], [CalendarDays, 'Visit schedule', 'Review appointments', () => go('Appointments')]]).map(([Icon, title, sub, fn]: any, i) =>
-              <button key={title} className="quickCard" onClick={fn}>
-                <div className={'tileIcon i' + i}><Icon size={23}/></div>
-                <strong>{title}</strong><small>{sub}</small><ChevronRight className="edge" size={16}/></button>)}</div>
-            <div className="lower">
-                <section className="panel">
-                    <div className="panelTitle"><h2>Upcoming visits</h2>
-                        <button onClick={() => go('Appointments')}>View all</button>
-                    </div>
-                  {next.slice(0, 2).map(v => visitCard(v))}{!next.length && <p>No upcoming appointments.</p>}</section>
-                <section className="panel">
-                    <div className="panelTitle"><h2>{role === 'Manager' ? 'Pickup queue' : 'Recent records'}</h2>
-                        <button onClick={() => go(role === 'Manager' ? 'Pickup dispatch' : 'Medical records')}>View all
-                        </button>
-                    </div>
-                  {role === 'Manager' ? next.filter(v => v.car).slice(0, 2).map(v => visitCard(v)) : recordList}</section>
-            </div>
-        </>}
+        {page === 'Overview' && role === 'Patient' &&
+          <PatientDashboard
+            town={<Town/>}
+            nextAppointment={<h2>{first ? first.mode : 'No upcoming visits'}</h2>}
+            firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
+            onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
+            onBookPickup={() => book()}
+            onBookOnline={() => book('Online consultation')}
+            onHealth={() => go('My health')}
+            onAppointments={() => go('Appointments')}
+            upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
+            recentRecords={recordList}
+            onMedicalRecords={() => go('Medical records')}
+          />}
+        {page === 'Overview' && role === 'Doctor' &&
+          <DoctorDashboard
+            town={<Town/>}
+            nextAppointment={<h2>{first ? first.mode : 'No upcoming visits'}</h2>}
+            firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
+            onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
+            onAppointments={() => go('Appointments')}
+            onMedicalRecords={() => go('Medical records')}
+            upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
+            recentRecords={recordList}
+            onNewAssessment={() => go('Appointments')}
+          />}
+        {page === 'Overview' && role === 'Admin' &&
+          <AdminDashboard
+            town={<Town/>}
+            nextAppointment={<h2>{first ? first.mode : 'No upcoming visits'}</h2>}
+            firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
+            onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
+            onDispatch={() => go('Pickup dispatch')}
+            onBook={() => book()}
+            onAppointments={() => go('Appointments')}
+            upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
+            pickupHistory={next.filter(v=>v.mode==='Clinic pickup').slice(0,2).map(v=>visitCard(v))}
+            onPickupDispatch={() => go('Pickup dispatch')}
+          />}
+        {page === 'Overview' && role === 'Manager' &&
+          <ManagerDashboard
+            town={<Town/>}
+            timeline={managerTimeline}
+            nextAppointment={<h2>{first ? first.mode : 'No upcoming visits'}</h2>}
+            firstLabel={first ? <>{fmt(first.day, {weekday:'long',month:'short',day:'numeric'})} <b>·</b> {first.time} · {visitLabel(first)}</> : 'Your next appointment will appear here.'}
+            onOpenAppointment={() => { if (first) {E(first.id); M('detail')} }}
+            onDispatch={() => go('Pickup dispatch')}
+            onBook={() => book()}
+            onAppointments={() => go('Appointments')}
+            upcomingVisits={<>{next.slice(0,2).map(v=>visitCard(v))}{!next.length&&<p>No upcoming appointments.</p>}</>}
+            pickupQueue={next.filter(v=>v.car).slice(0,2).map(v=>visitCard(v))}
+          />}
         {role === 'Admin' && page === 'Appointments' && <section className="panel managerTime managerUnassignedPanel">
           <div className="panelTitle">
             <h2>Appointments awaiting assignment ({unassignedTotal})</h2>
