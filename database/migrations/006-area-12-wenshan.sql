@@ -1,4 +1,4 @@
--- 005-area-12-wenshan.sql
+-- 006-area-12-wenshan.sql
 -- Area 12 was a shifted copy of Da'an (area 5) and Wenshan District had no polygon.
 -- Area 12 now holds the boundary of Wenshan District (OpenStreetMap relation 2881105),
 -- cut so that it does not overlap any other area. Every patient then lies in exactly one area.
