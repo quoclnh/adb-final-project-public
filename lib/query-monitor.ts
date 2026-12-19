@@ -122,3 +122,16 @@ export function subscribeToQueryLogs(
 export function getRecentQueryLogs(limit = 500) {
   return getState().entries.slice(-limit)
 }
+
+export function clearQueryLogs() {
+  const state = getState()
+  state.entries = []
+  state.emitter.emit('clear')
+}
+
+export function subscribeToQueryLogClears(listener: () => void) {
+  const emitter = getState().emitter
+  emitter.on('clear', listener)
+
+  return () => emitter.off('clear', listener)
+}

@@ -7,7 +7,9 @@ import {
   ChevronDown,
   ChevronRight,
   Database,
+  LoaderCircle,
   MessageSquare,
+  Trash2,
   X,
 } from 'lucide-react'
 import type { QueryMonitorEntry } from '@/lib/query-monitor'
@@ -16,9 +18,15 @@ export function QueryMonitor() {
   const [entries, setEntries] = useState<QueryMonitorEntry[]>([])
   const [isOpen, setIsOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [clearing, setClearing] = useState(false)
+  const [clearError, setClearError] = useState('')
 
   useEffect(() => {
     const source = new EventSource('/api/dev/query-monitor')
+    source.addEventListener('clear', () => {
+      setEntries([])
+      setSelectedId(null)
+    })
     source.onmessage = (message) => {
       try {
         const entry = JSON.parse(message.data) as QueryMonitorEntry
@@ -35,6 +43,21 @@ export function QueryMonitor() {
   }, [])
 
   const selected = entries.find((entry) => entry.id === selectedId) ?? null
+
+  async function clearHistory() {
+    setClearing(true)
+    setClearError('')
+    try {
+      const response = await fetch('/api/dev/query-monitor', { method: 'DELETE' })
+      if (!response.ok) throw new Error('Unable to clear query history.')
+      setEntries([])
+      setSelectedId(null)
+    } catch (cause) {
+      setClearError(cause instanceof Error ? cause.message : 'Unable to clear query history.')
+    } finally {
+      setClearing(false)
+    }
+  }
 
   return (
     <>
@@ -65,7 +88,22 @@ export function QueryMonitor() {
 
           <div className="queryMonitorBody">
             <div className="queryMonitorHistory">
-              <div className="queryMonitorSectionLabel">QUERY HISTORY</div>
+              <div className="queryMonitorSectionLabel">
+                <span>QUERY HISTORY</span>
+                <button
+                  type="button"
+                  className="clearButton"
+                  aria-label="Clear query history"
+                  title="Clear query history"
+                  disabled={clearing || entries.length === 0}
+                  onClick={() => void clearHistory()}
+                >
+                  {clearing
+                    ? <LoaderCircle size={17} className="queryMonitorSpinner" aria-hidden="true"/>
+                    : <Trash2 size={17} aria-hidden="true"/>}
+                </button>
+              </div>
+              {clearError && <p className="queryMonitorClearError" role="alert">{clearError}</p>}
               {entries.length === 0 ? (
                 <div className="queryMonitorEmpty">
                   <MessageSquare size={24} />
