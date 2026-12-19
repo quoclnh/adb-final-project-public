@@ -1,5 +1,5 @@
 import { Kysely, PostgresDialect } from 'kysely'
-import { Pool } from 'pg'
+import { Pool, types } from 'pg'
 import { publishQueryLog } from './query-monitor'
 
 interface Database {
@@ -9,6 +9,11 @@ interface Database {
   }
   appointment: never
 }
+
+// TIMESTAMP WITHOUT TIME ZONE columns hold Taipei wall-clock time. pg would
+// turn them into a Date in the server's time zone (UTC on Netlify), and JSON
+// then sends "09:00Z", which a browser in Taipei reads as 17:00. Keep the text.
+types.setTypeParser(types.builtins.TIMESTAMP, (value: string) => value.replace(' ', 'T'))
 
 export const pool = new Pool(
   process.env.DATABASE_URL

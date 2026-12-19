@@ -147,8 +147,11 @@ export async function POST(request: Request) {
       await client.query('BEGIN READ ONLY')
       inTransaction = true
       await client.query("SET LOCAL statement_timeout = '10s'")
+      // A bound parameter makes pg use the extended protocol, which runs exactly
+      // one statement, so "...; COMMIT; DROP ..." cannot escape READ ONLY
       const result = await client.query(
-        `SELECT * FROM (${statement}) AS "__database_query" LIMIT 201`,
+        `SELECT * FROM (${statement}) AS "__database_query" LIMIT $1`,
+        [201],
       )
       await client.query('COMMIT')
       inTransaction = false

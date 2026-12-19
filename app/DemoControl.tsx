@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 
 type Clock = { now: string; running: boolean; speed: string; start: string; end: string }
 
-// Small floating demo clock at the bottom right of every page.
+// Small floating demo clock of the Live map simulation.
 export default function DemoControl() {
   const [clock, setClock] = useState<Clock | null>(null)
   const [open, setOpen] = useState(false)
@@ -44,7 +44,6 @@ export default function DemoControl() {
           <select value={Number(clock.speed)} onChange={e => act({ action: 'speed', speed: Number(e.target.value) })} style={{ fontSize: 12, borderRadius: 6 }}>
             <option value={1}>real time</option><option value={60}>1 s = 1 min</option><option value={300}>1 s = 5 min</option>
           </select>
-          <a href="/demo" style={{ color: '#93c5fd', fontSize: 12, alignSelf: 'center' }}>Live map</a>
         </div>
       )}
     </div>

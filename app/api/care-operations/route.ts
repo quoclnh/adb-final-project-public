@@ -232,8 +232,8 @@ export async function GET(request: NextRequest) {
         appointment_id: number
         status: string
         priority: number
-        requested_start: Date
-        requested_end: Date
+        requested_start: string
+        requested_end: string
         symptoms: string | null
         pickup_address: string | null
         pickup_location_geojson: string | null

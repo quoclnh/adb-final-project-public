@@ -118,8 +118,10 @@ export function useVisits(
   doctor: number | null,
   revision: number,
 ) {
+  // Manager and Admin pages show no list from this hook; without this check
+  // they downloaded every appointment in the database every 8 seconds.
   const url =
-    role === "Doctor" && !doctor
+    (role === "Doctor" && !doctor) || role === "Manager" || role === "Admin"
       ? ""
       : "/api/calendar?visits=1" +
         (role === "Patient"
