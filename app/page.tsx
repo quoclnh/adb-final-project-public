@@ -17,6 +17,7 @@ import { DoctorVisitHistory } from './DoctorVisitHistory'
 import { AppointmentRouteMap } from './AppointmentRouteMap'
 import { ManagerCancelButton } from './ManagerCancel'
 import { DatabaseConsole } from './DatabaseConsole'
+import { ManagerResourceAvailability } from './ManagerResourceAvailability'
 import { useEffect, useState } from 'react'
 import type {
   Visit,
@@ -29,6 +30,7 @@ import type {
 import {
   Activity,
   CalendarDays,
+  Car,
   Check,
   EyeOff,
   ChevronRight,
@@ -644,14 +646,14 @@ export default function App() {
       }
   }
   const menus =
-    role === 'Manager' ? ['Appointments', 'Pickup dispatch', 'Resource availability', 'Traffic and route disruption', 'Evidence retention'] :
+    role === 'Manager' ? ['Appointments', 'Pickup dispatch', 'Doctor availability', 'Car availability', 'Traffic and route disruption', 'Evidence retention'] :
     role === 'Patient' ? ['Request appointment', 'My appointments', 'Medical records', 'My profile', 'Patient map'] :
     role === 'Doctor' ? ['Consultation', 'Medical records']
         : ['Access log', 'Database']
   const showCareOperationsWorkspace =
     (role === 'Patient' && ['Request appointment', 'My appointments'].includes(page)) ||
     (role === 'Doctor' && ['Consultation', 'Appointments'].includes(page)) ||
-    (role === 'Manager' && ['Pickup dispatch', 'Resource availability', 'Traffic and route disruption'].includes(page))
+    (role === 'Manager' && ['Pickup dispatch', 'Traffic and route disruption'].includes(page))
   const pageIcons = {
     'Request appointment': CalendarDays,
     'My appointments': CalendarDays,
@@ -661,7 +663,8 @@ export default function App() {
     'My profile': UserRound,
     'Patient map': MapPinned,
     'Pickup dispatch': Route,
-    'Resource availability': UserRound,
+    'Doctor availability': UserRound,
+    'Car availability': Car,
     'Traffic and route disruption': Route,
     'Database': LayoutDashboard,
     'Evidence retention': ShieldCheck,
@@ -729,6 +732,11 @@ export default function App() {
             <h1>{page}</h1>
           </div>
         </div>
+        {role === 'Manager' && (page === 'Doctor availability' || page === 'Car availability') &&
+          <ManagerResourceAvailability
+            resourceType={page === 'Doctor availability' ? 'doctor' : 'car'}
+            refresh={() => reloadCalendar(value => value + 1)}
+          />}
         {loadError && <p role="alert">{loadError}</p>}
         {role !== 'Patient' && !(role === 'Manager' && page === 'Appointments') && page === 'Appointments' &&
             <VisitBoard key={role + actor} {...live} visits={ownVisits as unknown as BoardVisit[]} page={page}/>
