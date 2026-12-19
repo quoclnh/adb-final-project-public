@@ -216,7 +216,7 @@ header > div, .date {
 }
 
 .headerControls select {
-  max-width: 140px;
+  max-width: 150px;
   padding: 8px;
   border: 1px solid var(--role-button);
   border-radius: 7px;
