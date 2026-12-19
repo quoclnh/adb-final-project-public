@@ -210,6 +210,7 @@ export async function GET(req: NextRequest) {
         diagnosis: string | null;
         treatment_provided: string | null;
         is_remote: boolean | null;
+        secret_reason: string | null;
         evidence: Array<{
           evidence_no: number;
           evidence_type: string;
@@ -225,12 +226,10 @@ export async function GET(req: NextRequest) {
                to_char(a.scheduled_end, 'YYYY-MM-DD HH24:MI') AS scheduled_end,
                a.appointment_type, a.patrol_car_id, a.status,
                m.medical_record_id, COALESCE(m.is_diagnosis_secret, FALSE) AS is_diagnosis_secret,
-               CASE WHEN m.is_diagnosis_secret THEN NULL ELSE
-                 to_char(m.diagnosis_datetime, 'YYYY-MM-DD HH24:MI:SS') END AS diagnosis_datetime,
-               CASE WHEN m.is_diagnosis_secret THEN NULL ELSE m.symptoms END AS symptoms,
-               CASE WHEN m.is_diagnosis_secret THEN NULL ELSE m.diagnosis END AS diagnosis,
-               CASE WHEN m.is_diagnosis_secret THEN NULL ELSE m.treatment_provided END AS treatment_provided,
-               CASE WHEN m.is_diagnosis_secret THEN NULL ELSE m.is_remote END AS is_remote,
+               -- the doctor who wrote the record sees it in full, including a secret one
+               to_char(m.diagnosis_datetime, 'YYYY-MM-DD HH24:MI:SS') AS diagnosis_datetime,
+               m.symptoms, m.diagnosis, m.treatment_provided, m.is_remote,
+               m.secret_reason,
                COALESCE(evidence.items, '[]'::json) AS evidence
         FROM public.appointment AS a
         JOIN public.patient AS p USING (patient_id)
@@ -264,7 +263,6 @@ export async function GET(req: NextRequest) {
           ) AS items
           FROM public.evidence AS e
           WHERE e.medical_record_id = m.medical_record_id
-            AND NOT COALESCE(m.is_diagnosis_secret, FALSE)
         ) AS evidence ON TRUE
         WHERE a.doctor_id = ${doctor}
           AND a.status = 'completed'

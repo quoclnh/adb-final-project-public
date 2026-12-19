@@ -657,6 +657,21 @@
   text-align: left;
 }
 
+/* the whole card, left edge to the arrow, is one click target.
+   Stronger than the general ".careOperationsStack button" rule, which made it fit-content and white. */
+.careOperationsStack .careOperationsCardShell > button.careOperationsCardMain {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  border: 0;
+  border-radius: 11px 0 0 11px;
+  background: transparent;
+  color: inherit;
+  font-weight: inherit;
+  padding: 15px 16px;
+  cursor: pointer;
+}
+
 .careOperationsStack .careOperationsCardMain:hover {
   background: transparent;
 }

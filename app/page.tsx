@@ -40,6 +40,7 @@ import {
   Pencil,
   Route,
   ShieldCheck,
+  Search,
   UserRound,
   X,
 } from 'lucide-react'
@@ -102,6 +103,7 @@ export default function App() {
   const [managerEditSaving, setManagerEditSaving] = useState(false)
   const [managerEditError, setManagerEditError] = useState('')
   const [pi, PI] = useState(1);
+  const [recordSearch, setRecordSearch] = useState('');
   const [doctorRecords, setDoctorRecords] = useState<DoctorOption[]>([])
   const [doctorId, setDoctorId] = useState<number | null>(null)
   const [doctor, chooseDoctor] = useState('')
@@ -665,7 +667,7 @@ export default function App() {
     'Evidence retention': ShieldCheck,
     'Access log': ShieldCheck,
   }
-  const recordList = <History key={role+actor} {...live} compact={page!=="Medical records"}/>
+  const recordList = <History key={role+actor} {...live} compact={page!=="Medical records"} search={role === 'Patient' ? recordSearch : ''}/>
   const visitCard = (v: Visit, actions = false) => <div className="visit" key={v.id}>
     <div className="datebox"><small>{fmt(v.day, {month: 'short'})}</small><b>{fmt(v.day, {day: 'numeric'})}</b></div>
     <div className="vinfo">
@@ -1042,7 +1044,14 @@ export default function App() {
         {page === 'Medical records' && role === 'Doctor' && doctorId &&
           <DoctorVisitHistory key={`${doctorId}-${revision}`} doctorId={doctorId} onNewAssessment={() => go('Consultation')}/>}
         {page === 'Medical records' && role !== 'Doctor' && <section className="panel">
-          <div className="panelTitle"><h2>Visit history</h2></div>
+          <div className="panelTitle">
+            <h2>Visit history</h2>
+            {role === 'Patient' && <label className="recordSearch">
+              <Search size={16} aria-hidden="true"/>
+              <input type="search" value={recordSearch} onChange={event => setRecordSearch(event.target.value)}
+                placeholder="Appointment ID #" aria-label="Search by appointment ID"/>
+            </label>}
+          </div>
           {recordList}
         </section>}
         {page==='Pickup dispatch'&&<Fleet cars={fleet.rows}/>}

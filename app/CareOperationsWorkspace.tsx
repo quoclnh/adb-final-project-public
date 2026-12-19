@@ -820,6 +820,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
                 </button>
               </div>
             </div>
+            <p className="careOperationsBasicInfo">Appointment type: {appointment.appointment_type || 'Not set'}</p>
             <p className="careOperationsBasicInfo">{formattedSlot(slotStart(appointment), slotEnd(appointment))}</p>
             {expanded && <div className="careOperationsExpandedDetails" id={`appointment-details-${appointment.appointment_id}`}>
               <AppointmentExpandedDetails appointment={appointment}/>
@@ -910,12 +911,24 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
           : 'No appointments are assigned to this doctor.'}</p>}
         {appointments.map(appointment => {
           const expanded = expandedAppointmentId === appointment.appointment_id
-          return <div className={`careOperationsCardShell ${selectedId === appointment.appointment_id ? 'selected' : ''}`} key={appointment.appointment_id}>
+          return <div className={`careOperationsCardShell ${selectedId === appointment.appointment_id ? 'selected' : ''}`} key={appointment.appointment_id}
+            style={{ cursor: 'pointer' }}
+            onClick={event => {
+              // a click anywhere on the card, outside its buttons and opened details, acts like the card button
+              const target = event.target as HTMLElement
+              if (target.closest('button, a, input, select, textarea, .careOperationsExpandedDetails')) return
+              event.currentTarget.querySelector<HTMLButtonElement>('.careOperationsCardMain')?.click()
+            }}>
             <button
               type="button"
               className="careOperationsCardMain"
+              style={{ width: '100%', alignSelf: 'stretch', border: 0, background: 'transparent', boxShadow: 'none' }}
+              aria-expanded={expanded}
+              aria-controls={`appointment-details-${appointment.appointment_id}`}
               onClick={() => {
+                // one click opens the details here and the consultation form below
                 setSelectedId(appointment.appointment_id)
+                setExpandedAppointmentId(expanded ? null : appointment.appointment_id)
                 setSymptoms(appointment.symptoms || appointment.request_symptoms || '')
                 setEvidenceFiles([])
                 setRecordingConsentConfirmed(false)
@@ -935,7 +948,15 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
               aria-expanded={expanded}
               aria-controls={`appointment-details-${appointment.appointment_id}`}
               title={expanded ? 'Show less' : 'Show more'}
-              onClick={() => setExpandedAppointmentId(expanded ? null : appointment.appointment_id)}
+              onClick={() => {
+                if (selectedId !== appointment.appointment_id) {
+                  setSelectedId(appointment.appointment_id)
+                  setEvidenceFiles([])
+                  setRecordingConsentConfirmed(false)
+                  setDocumentsVerified(false)
+                }
+                setExpandedAppointmentId(expanded ? null : appointment.appointment_id)
+              }}
             >
               <ChevronDown size={19} aria-hidden="true"/>
             </button>
@@ -1040,6 +1061,18 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
             }}
           />
         </label>
+        {evidenceFiles.length > 0 && <>
+          <p>{evidenceFiles.length} file(s) selected. Maximum {MAX_EVIDENCE_FILES} files, {MAX_EVIDENCE_FILE_SIZE_MB} MB each and {MAX_EVIDENCE_TOTAL_SIZE_MB} MB total. Choose again to add more files.</p>
+          <ul style={{ margin: 0, paddingLeft: 20 }}>
+            {evidenceFiles.map(file => <li key={`${file.name}:${file.size}:${file.lastModified}`}>
+              {file.name} · {(file.size / 1024).toFixed(0)} KB{' '}
+              <button type="button" style={{ color: '#b42318' }} onClick={() => {
+                setEvidenceFiles(current => current.filter(item => item !== file))
+                setRecordingConsentConfirmed(false)
+              }}>Remove</button>
+            </li>)}
+          </ul>
+        </>}
         <label className="secretCheckbox">
           <input
             type="checkbox"
@@ -1053,16 +1086,6 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
         </label>
         {isSecret && <label>Secret reason<textarea required maxLength={4000} value={secretReason} onChange={event => setSecretReason(event.target.value)}/></label>}
         {evidenceFiles.length > 0 && <>
-          <p>{evidenceFiles.length} file(s) selected. Maximum {MAX_EVIDENCE_FILES} files, {MAX_EVIDENCE_FILE_SIZE_MB} MB each and {MAX_EVIDENCE_TOTAL_SIZE_MB} MB total. Choose again to add more files.</p>
-          <ul style={{ margin: 0, paddingLeft: 20 }}>
-            {evidenceFiles.map(file => <li key={`${file.name}:${file.size}:${file.lastModified}`}>
-              {file.name} · {(file.size / 1024).toFixed(0)} KB{' '}
-              <button type="button" style={{ color: '#b42318' }} onClick={() => {
-                setEvidenceFiles(current => current.filter(item => item !== file))
-                setRecordingConsentConfirmed(false)
-              }}>Remove</button>
-            </li>)}
-          </ul>
           <label className="recordingConsent">
             <input
               type="checkbox"
@@ -1540,16 +1563,27 @@ function AppointmentExpandedDetails({ appointment }: { appointment: Appointment 
       <h3><Stethoscope size={16} aria-hidden="true"/> Care needs</h3>
       <dl className="careOperationsDetailGrid">
         <div className="careOperationsDetailWide"><dt>Symptoms</dt><dd>{appointment.symptoms || appointment.request_symptoms || 'Not provided'}</dd></div>
-        <div className="careOperationsDetailWide"><dt>Pickup location</dt><dd>{appointment.pickup_address || appointment.patient_address || 'Address not available'}</dd></div>
+        {appointment.appointment_type !== 'Online consultation' &&
+          <div className="careOperationsDetailWide"><dt>Pickup location</dt><dd>{appointment.pickup_address || appointment.patient_address || 'Address not available'}</dd></div>}
       </dl>
     </section>
     <section className="careOperationsDetailGroup">
-      <h3><CarFront size={16} aria-hidden="true"/> Care team &amp; transport</h3>
-      <dl className="careOperationsDetailGrid">
-        <div><dt>Doctor</dt><dd>{appointment.doctor_name || 'Awaiting assignment'}</dd></div>
-        <div><dt>Patrol car</dt><dd>{appointment.patrol_car_id ? `Car ${appointment.patrol_car_id}` : 'Awaiting assignment'}</dd></div>
-        <div className="careOperationsDetailWide"><dt>Clinic</dt><dd>{appointment.clinic_address || 'Clinic not assigned'}</dd></div>
-      </dl>
+      {appointment.appointment_type === 'Online consultation'
+        ? <>
+            <h3><Stethoscope size={16} aria-hidden="true"/> Care team</h3>
+            <dl className="careOperationsDetailGrid">
+              <div><dt>Doctor</dt><dd>{appointment.doctor_name || 'Awaiting assignment'}</dd></div>
+              <div><dt>Clinic</dt><dd>{appointment.clinic_address || 'Clinic not assigned'}</dd></div>
+            </dl>
+          </>
+        : <>
+            <h3><CarFront size={16} aria-hidden="true"/> Care team &amp; transport</h3>
+            <dl className="careOperationsDetailGrid">
+              <div><dt>Doctor</dt><dd>{appointment.doctor_name || 'Awaiting assignment'}</dd></div>
+              <div><dt>Patrol car</dt><dd>{appointment.patrol_car_id ? `Car ${appointment.patrol_car_id}` : 'Awaiting assignment'}</dd></div>
+              <div className="careOperationsDetailWide"><dt>Clinic</dt><dd>{appointment.clinic_address || 'Clinic not assigned'}</dd></div>
+            </dl>
+          </>}
     </section>
     {!!appointment.route_legs?.length && <section className="careOperationsDetailGroup careOperationsExpandedRoute">
       <h3><MapPin size={16} aria-hidden="true"/> Approved route <span>{appointment.route_legs.length} leg{appointment.route_legs.length === 1 ? '' : 's'}</span></h3>
