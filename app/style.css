@@ -1587,6 +1587,146 @@ footer i {
   }
 }
 
+.bookedClinicFilter {
+  display: grid;
+  gap: 6px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600
+}
+
+.bookedClinicFilter select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #d5dfe6;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit
+}
+
+.bookedClinicList {
+  display: grid;
+  gap: 8px
+}
+
+.bookedClinicChoice {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #e2e9e7;
+  border-radius: 9px;
+  background: white;
+  color: #172e45;
+  text-align: left
+}
+
+.bookedClinicChoice:hover, .bookedClinicChoice.selected {
+  border-color: #83b9aa;
+  background: #f0f8f5
+}
+
+.bookedClinicChoice strong {
+  font-size: 13px
+}
+
+.bookedClinicChoice span, .bookedClinicChoice small {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.45
+}
+
+.bookedClinicChoice small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap
+}
+
+.bookedClinicDetail {
+  display: grid;
+  gap: 9px;
+  padding-top: 12px;
+  border-top: 1px solid #dce8e4
+}
+
+.bookedClinicDetail h4 {
+  margin: 0;
+  color: #172e45;
+  font-size: 15px
+}
+
+.bookedClinicDetail > p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.45
+}
+
+.bookedClinicRouteButton {
+  justify-self: start;
+  border: 0;
+  border-radius: 7px;
+  background: #155e54;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 11px
+}
+
+.bookedClinicRouteButton:hover {
+  background: #104d45
+}
+
+.bookedClinicNotice {
+  border-radius: 7px;
+  background: #f1f5f9;
+  padding: 8px
+}
+
+.bookedAppointmentList {
+  display: grid;
+  gap: 7px
+}
+
+.bookedAppointmentCard {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid #e2e9e7;
+  border-radius: 8px;
+  background: white;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.4
+}
+
+.bookedAppointmentCard strong {
+  color: #172e45;
+  font-size: 12px
+}
+
+.bookedAppointmentStatus {
+  justify-self: start;
+  border-radius: 20px;
+  background: #e8f5f2;
+  color: #155e54;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  text-transform: capitalize
+}
+
+.bookedAppointmentStatus.completed {
+  background: #eaf8ef;
+  color: #15803d
+}
+
+.bookedAppointmentStatus.cancelled {
+  background: #fff3f1;
+  color: #a33b32
+}
+
 .profileMapMarker {
   background: #d44f48;
   border: 3px solid #fff;

@@ -22,6 +22,24 @@ type NearbyClinic = {
   distance_m: number
 }
 
+type BookedAppointment = {
+  appointment_id: number
+  scheduled_start: string
+  doctor_name: string
+  status: string | null
+}
+
+type BookedClinic = {
+  clinic_id: number
+  clinic_name: string | null
+  clinic_address: string
+  latitude: number | null
+  longitude: number | null
+  appointments: BookedAppointment[]
+}
+
+type AppointmentFilter = 'upcoming' | 'completed' | 'all'
+
 type ClinicRoute = {
   route: GeoJSON.LineString
   meters: number
@@ -35,6 +53,8 @@ export function PatientMap({patientId}: Props) {
   const [error, setError] = useState('')
   const [selectedFunction, setSelectedFunction] = useState('')
   const [clinics, setClinics] = useState<NearbyClinic[]>([])
+  const [bookedClinics, setBookedClinics] = useState<BookedClinic[]>([])
+  const [appointmentFilter, setAppointmentFilter] = useState<AppointmentFilter>('upcoming')
   const [clinicsLoading, setClinicsLoading] = useState(false)
   const [clinicsError, setClinicsError] = useState('')
   const [selectedClinicId, setSelectedClinicId] = useState<string | null>(null)
@@ -43,6 +63,32 @@ export function PatientMap({patientId}: Props) {
   const [routeError, setRouteError] = useState('')
   const clinicSearchController = useRef<AbortController | null>(null)
   const routeController = useRef<AbortController | null>(null)
+
+  const loadClinics = async (mode: 'nearest-clinics' | 'booked-clinics', filter: AppointmentFilter) => {
+    clinicSearchController.current?.abort()
+    const controller = new AbortController()
+    clinicSearchController.current = controller
+    setClinicsLoading(true)
+    setClinicsError('')
+    try {
+      const url = mode === 'nearest-clinics'
+        ? `/api/patients/${patientId}/nearby-clinics`
+        : `/api/patients/${patientId}/booked-clinics?status=${filter}`
+      const response = await fetch(url, {signal: controller.signal})
+      const result = await response.json()
+      if (!response.ok) {
+        throw new Error(result.error || 'Unable to load clinics')
+      }
+      if (mode === 'nearest-clinics') setClinics(result as NearbyClinic[])
+      else setBookedClinics(result as BookedClinic[])
+    } catch (reason) {
+      if (reason instanceof Error && reason.name !== 'AbortError') {
+        setClinicsError(reason.message)
+      }
+    } finally {
+      if (!controller.signal.aborted) setClinicsLoading(false)
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -75,6 +121,7 @@ export function PatientMap({patientId}: Props) {
   const handleFunctionChange = async (value: string) => {
     setSelectedFunction(value)
     setClinics([])
+    setBookedClinics([])
     setClinicsError('')
     setClinicsLoading(false)
     clinicSearchController.current?.abort()
@@ -84,27 +131,28 @@ export function PatientMap({patientId}: Props) {
     setRouteError('')
     setRouteLoading(false)
 
-    if (value !== 'nearest-clinics') return
-
-    const controller = new AbortController()
-    clinicSearchController.current = controller
-    setClinicsLoading(true)
-    try {
-      const response = await fetch(`/api/patients/${patientId}/nearby-clinics`, {
-        signal: controller.signal,
-      })
-      const result = await response.json()
-      if (!response.ok) {
-        throw new Error(result.error || 'Unable to find nearby clinics')
-      }
-      setClinics(result as NearbyClinic[])
-    } catch (reason) {
-      if (reason instanceof Error && reason.name !== 'AbortError') {
-        setClinicsError(reason.message)
-      }
-    } finally {
-      if (!controller.signal.aborted) setClinicsLoading(false)
+    if (value === 'nearest-clinics' || value === 'booked-clinics') {
+      void loadClinics(value, appointmentFilter)
     }
+  }
+
+  const handleAppointmentFilterChange = (filter: AppointmentFilter) => {
+    setAppointmentFilter(filter)
+    setSelectedClinicId(null)
+    setClinicRoute(null)
+    setRouteError('')
+    routeController.current?.abort()
+    setRouteLoading(false)
+    setBookedClinics([])
+    void loadClinics('booked-clinics', filter)
+  }
+
+  const selectBookedClinic = (clinicId: string) => {
+    setSelectedClinicId(clinicId)
+    setClinicRoute(null)
+    setRouteError('')
+    routeController.current?.abort()
+    setRouteLoading(false)
   }
 
   const selectClinic = async (clinicId: string) => {
@@ -141,13 +189,31 @@ export function PatientMap({patientId}: Props) {
 
   const hasLocation = location.latitude !== null && location.longitude !== null
   const showingClinics = selectedFunction === 'nearest-clinics'
+  const showingBookedClinics = selectedFunction === 'booked-clinics'
+  const selectedBookedClinic = bookedClinics.find(clinic => String(clinic.clinic_id) === selectedClinicId)
+  const routeClinic = clinics.find(clinic => String(clinic.clinic_id) === selectedClinicId)
+    || selectedBookedClinic
+  const mapLocations = showingBookedClinics
+    ? bookedClinics.flatMap(clinic => clinic.latitude == null || clinic.longitude == null ? [] : [{
+      id: String(clinic.clinic_id),
+      label: clinic.clinic_name || `Clinic ${clinic.clinic_id}`,
+      latitude: clinic.latitude,
+      longitude: clinic.longitude,
+      highlight: true,
+    }])
+    : clinics.map(clinic => ({
+      id: String(clinic.clinic_id),
+      label: clinic.clinic_name || `Clinic ${clinic.clinic_id}`,
+      latitude: clinic.latitude,
+      longitude: clinic.longitude,
+      highlight: true,
+    }))
 
   return <section className="panel patientMapPanel">
-    <h2>{location.full_name} · Current location</h2>
+    <h2>Current location</h2>
     <p>{location.current_address || 'No pickup address is saved.'}</p>
     {hasLocation
       ? <p className="mapCoordinates">
-        Coordinates: {location.latitude.toFixed(6)}, {location.longitude.toFixed(6)}
       </p>
       : <p role="status">No current location is saved for this patient.</p>}
     <label className="patientMapFunction">
@@ -159,32 +225,27 @@ export function PatientMap({patientId}: Props) {
       >
         <option value="">Select</option>
         <option value="nearest-clinics">Find clinics near you</option>
+        <option value="booked-clinics">Find my booked clinics</option>
       </select>
     </label>
-    <div className={`patientMapLayout${showingClinics ? ' withClinicPanel' : ''}`}>
+    <div className={`patientMapLayout${showingClinics || showingBookedClinics ? ' withClinicPanel' : ''}`}>
       <div className="patientMapColumn">
         <LocationMap
           key={`${patientId}-${location.latitude}-${location.longitude}`}
           latitude={location.latitude}
           longitude={location.longitude}
           interactive={false}
-          locations={showingClinics
-            ? clinics.map(clinic => ({
-              id: String(clinic.clinic_id),
-              label: clinic.clinic_name || `Clinic ${clinic.clinic_id}`,
-              latitude: clinic.latitude,
-              longitude: clinic.longitude,
-              highlight: true,
-            }))
+          locations={showingClinics || showingBookedClinics
+            ? mapLocations
             : undefined}
           selectedLocationId={selectedClinicId}
-          onSelectLocation={id => void selectClinic(id)}
+          onSelectLocation={id => showingBookedClinics ? selectBookedClinic(id) : void selectClinic(id)}
           route={clinicRoute?.route ?? null}
         />
         {routeLoading && <p role="status">Calculating route to clinic…</p>}
         {routeError && <p role="alert">{routeError}</p>}
         {clinicRoute && selectedClinicId && <p className="patientMapRouteSummary" role="status">
-          Route to {clinics.find(clinic => String(clinic.clinic_id) === selectedClinicId)?.clinic_name || `Clinic ${selectedClinicId}`}:
+          Route to {routeClinic?.clinic_name || `Clinic ${selectedClinicId}`}:
           {' '}{(clinicRoute.meters / 1000).toFixed(1)} km, about {clinicRoute.minutes} min
           {!clinicRoute.road && ' (straight-line estimate; road route unavailable)'}
         </p>}
@@ -214,6 +275,68 @@ export function PatientMap({patientId}: Props) {
             ))}
           </ol>
           : <p className="nearestClinicEmpty" role="status">No nearby clinics with mapped locations were found.</p>)}
+      </aside>}
+      {showingBookedClinics && <aside className="nearestClinicPanel bookedClinicPanel" aria-label="Booked clinics">
+        <div className="nearestClinicPanelHeader">
+          <h3>Booked clinics</h3>
+          {!clinicsLoading && !clinicsError && <span>{bookedClinics.length}</span>}
+        </div>
+        <label className="bookedClinicFilter">Appointments
+          <select value={appointmentFilter} onChange={event => {
+            const filter = event.target.value
+            if (filter === 'upcoming' || filter === 'completed' || filter === 'all') {
+              handleAppointmentFilterChange(filter)
+            }
+          }}>
+            <option value="upcoming">Upcoming</option>
+            <option value="completed">Completed</option>
+            <option value="all">All appointments</option>
+          </select>
+        </label>
+        <p className="nearestClinicPanelHint">Select a clinic to review its appointments and get directions.</p>
+        {clinicsLoading && <p role="status">Loading your booked clinics…</p>}
+        {clinicsError && <p role="alert">{clinicsError}</p>}
+        {!clinicsLoading && !clinicsError && (bookedClinics.length
+          ? <div className="bookedClinicList">
+            {bookedClinics.map(clinic => <button
+              type="button"
+              key={clinic.clinic_id}
+              className={`bookedClinicChoice${selectedClinicId === String(clinic.clinic_id) ? ' selected' : ''}`}
+              aria-pressed={selectedClinicId === String(clinic.clinic_id)}
+              onClick={() => selectBookedClinic(String(clinic.clinic_id))}
+            >
+              <strong>{clinic.clinic_name || `Clinic ${clinic.clinic_id}`}</strong>
+              <span>{clinic.appointments.length} appointment{clinic.appointments.length === 1 ? '' : 's'}</span>
+              <small>{clinic.clinic_address}</small>
+            </button>)}
+          </div>
+          : <p className="nearestClinicEmpty" role="status">No clinics match this appointment filter.</p>)}
+        {selectedBookedClinic && <section className="bookedClinicDetail">
+          <h4>{selectedBookedClinic.clinic_name || `Clinic ${selectedBookedClinic.clinic_id}`}</h4>
+          <p>{selectedBookedClinic.clinic_address}</p>
+          {selectedBookedClinic.latitude == null || selectedBookedClinic.longitude == null
+            ? <p className="bookedClinicNotice">This clinic does not have a map location saved.</p>
+            : <button
+              type="button"
+              className="bookedClinicRouteButton"
+              disabled={routeLoading || !hasLocation}
+              onClick={() => void selectClinic(String(selectedBookedClinic.clinic_id))}
+            >
+              Route here
+            </button>}
+          {!hasLocation && <p className="bookedClinicNotice">Save your current location to get directions.</p>}
+          <div className="bookedAppointmentList">
+            {selectedBookedClinic.appointments.map(appointment => (
+              <article className="bookedAppointmentCard" key={appointment.appointment_id}>
+                <strong>{new Date(appointment.scheduled_start.replace(' ', 'T')).toLocaleString()}</strong>
+                <span>Doctor: {appointment.doctor_name}</span>
+                <span className={`bookedAppointmentStatus ${appointment.status === 'completed' ? 'completed' : appointment.status === 'cancelled' ? 'cancelled' : ''}`}>
+                  {appointment.status || 'Status unavailable'}
+                </span>
+              </article>
+            ))}
+          </div>
+        </section>}
       </aside>}
     </div>
     <p>Map data &copy; OpenStreetMap contributors.</p>
