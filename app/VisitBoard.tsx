@@ -192,6 +192,7 @@ export function Fleet({ cars }: { cars: Car[] }) {
     setSelectedCarId(null);
     setCoverage([]);
     setVisibleAreaIds([]);
+    setCoverageDay("");
     setCoverageError("");
     setCoverageLoading(false);
   };
@@ -218,7 +219,9 @@ export function Fleet({ cars }: { cars: Car[] }) {
       if (!controller.signal.aborted) {
         setCoverage(result as PatrolCarCoverageArea[]);
         const selectedDay = response.headers.get("X-Operation-Day");
-        if (selectedDay && !day) setCoverageDay(selectedDay);
+        if (selectedDay) {
+          if (!day) setCoverageDay(selectedDay);
+        }
       }
     } catch (error) {
       if (
@@ -242,7 +245,8 @@ export function Fleet({ cars }: { cars: Car[] }) {
     setSelectedCarId(carId);
     setCoverage([]);
     setVisibleAreaIds([]);
-    void loadCoverage(carId, coverageDay);
+    setCoverageDay("");
+    void loadCoverage(carId, "");
   };
 
   const selectCoverageDay = (day: string) => {
