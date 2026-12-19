@@ -9,6 +9,157 @@
 .live {
   margin-bottom: 18px;
 }
+.visitBoardPanel {
+  gap: 18px;
+  padding: 22px;
+  border-color: #d7e4e3;
+}
+.visitBoardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e4ecea;
+}
+.visitBoardHeader h2 {
+  margin: 4px 0 6px;
+  color: #173b3a;
+  font-size: 22px;
+}
+.visitBoardHeader p,
+.visitBoardControls label > span {
+  margin: 0;
+  color: #607875;
+  font-size: 13px;
+}
+.visitBoardEyebrow {
+  color: #23776c;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.visitBoardCount {
+  flex: 0 0 auto;
+  padding: 7px 11px;
+  border: 1px solid #cfe3dd;
+  border-radius: 999px;
+  background: #edf7f3;
+  color: #236357;
+  font-size: 12px;
+  font-weight: 700;
+}
+.visitBoardEmpty {
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed #cbd9d7;
+  border-radius: 12px;
+  background: #f8fbfa;
+  color: #607875;
+  text-align: center;
+}
+.visitBoardControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e1ebe8;
+  border-radius: 12px;
+  background: #f8fbfa;
+}
+.visitBoardControls label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+.visitBoardList {
+  display: grid;
+  min-width: 0;
+}
+.live .visitBoardRow {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  width: 100%;
+  min-width: 0;
+  padding: 13px 0;
+  border: 0;
+  border-bottom: 1px solid #e1e9e8;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background .16s ease;
+}
+.live .visitBoardRow:last-child {
+  border-bottom: 0;
+}
+.live .visitBoardRow:hover,
+.live .visitBoardRow[aria-pressed="true"] {
+  background: #f7fbfa;
+}
+.live .visitBoardDatebox {
+  display: grid;
+  flex: 0 0 64px;
+  width: 64px;
+  min-height: 66px;
+  place-content: center;
+  gap: 1px;
+  padding: 5px;
+  border-color: #d7e5e3;
+  border-radius: 11px;
+  background: #f0f6f5;
+  color: #234f4c;
+}
+.live .visitBoardDatebox small {
+  display: block;
+  color: #587672;
+  font-size: 10px;
+  line-height: 1.2;
+}
+.live .visitBoardDatebox b {
+  display: block;
+  font-size: 24px;
+  line-height: 1.1;
+}
+.visitBoardRowInfo {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.visitBoardRowInfo strong {
+  color: #172e45;
+  font-size: 15px;
+}
+.visitBoardRowInfo small {
+  color: #617875;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.visitBoardRowChevron {
+  display: grid;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid #d9e6e4;
+  border-radius: 50%;
+  background: #f5f9f8;
+  color: #496d68;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.visitBoardRow[aria-pressed="true"] .visitBoardRowChevron,
+.visitBoardRow:hover .visitBoardRowChevron {
+  border-color: #b7d2ca;
+  background: #eaf5f0;
+  color: #286651;
+}
 .liveActions,
 .live .entry {
   border: 1px solid #d3e4e2;
@@ -128,7 +279,463 @@
   color: #475569;
 }
 .liveActions {
+  gap: 16px;
   margin: 0;
+  padding: 18px;
+  border-color: #d7e4e3;
+  background: #fff;
+}
+.visitActionHeader {
+  display: flex;
+  justify-content: flex-start;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e7eeec;
+}
+.visitActionPerson {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+  align-items: start;
+}
+.visitActionPerson strong {
+  color: #203b48;
+  font-size: 15px;
+}
+.visitActionPerson small {
+  color: #607875;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.visitStageBadge {
+  flex: 0 0 auto;
+  max-width: 38%;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #e8f4f0;
+  color: #24665b;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.visitActionFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 9px;
+}
+.visitActionFacts > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #e5eeeb;
+  border-radius: 10px;
+  background: #f8fbfa;
+}
+.visitActionFacts svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: #23776c;
+}
+.visitActionFacts span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.visitActionFacts b {
+  color: #294c48;
+  font-size: 13px;
+}
+.visitActionFacts small {
+  color: #607875;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.visitActionSection {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #dfeae7;
+  border-radius: 12px;
+  background: #fbfdfc;
+}
+.visitActionSectionHeading {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+.visitActionStep {
+  display: grid;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 9px;
+  background: #e5f3ee;
+  color: #24665b;
+  font-size: 12px;
+  font-weight: 800;
+}
+.visitActionSectionHeading h4 {
+  margin: 1px 0 3px;
+  color: #234541;
+  font-size: 15px;
+}
+.visitActionSectionHeading p {
+  margin: 0;
+  color: #6a807c;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.visitAssignmentForm,
+.visitDoctorForm {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+}
+.visitAssignmentForm label,
+.visitDoctorForm label {
+  display: grid;
+  gap: 6px;
+  color: #334e4a;
+  font-size: 13px;
+  font-weight: 650;
+}
+.visitAssignmentForm small {
+  color: #617875;
+  line-height: 1.45;
+}
+.visitNextStep {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid #e3ece9;
+}
+.visitDoctorForm {
+  padding: 16px;
+  border: 1px solid #dfeae7;
+  border-radius: 12px;
+  background: #fbfdfc;
+}
+.visitConsentStatus {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #f1f6f5;
+  color: #516b68;
+  font-size: 13px;
+}
+.recordCard {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border-color: #dce8e5;
+  background: white;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.live .entry.recordCard {
+  padding: 0;
+}
+.live .recordCard:hover {
+  border-color: #a9cbc2;
+  box-shadow: 0 8px 22px rgb(23 59 58 / 8%);
+}
+.recordCard[open] {
+  border-color: #a9cbc2;
+  background: #fff;
+  box-shadow: 0 8px 22px rgb(23 59 58 / 8%);
+}
+.live .recordCardSummary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 13px 15px;
+  list-style: none;
+}
+.live .recordCardSummary::-webkit-details-marker {
+  display: none;
+}
+.recordCardDate,
+.recordCardPeople,
+.recordCardPeople span {
+  display: flex;
+  align-items: center;
+}
+.recordCardDate {
+  flex: 0 0 auto;
+  gap: 7px;
+  color: #23675d;
+  font-size: 13px;
+  font-weight: 750;
+}
+.recordCardDate svg,
+.recordCardPeople svg {
+  flex: 0 0 auto;
+  color: #52877c;
+}
+.recordCardPeople {
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  min-width: 0;
+}
+.recordCardPeople span {
+  gap: 6px;
+  color: #526a67;
+  font-size: 13px;
+}
+.recordRestricted {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #fff1e8;
+  color: #9a4c24;
+  font-size: 11px;
+  font-weight: 700;
+}
+.recordCardChevron {
+  flex: 0 0 auto;
+  color: #60807a;
+  transition: transform .18s ease;
+}
+.recordCard[open] .recordCardChevron {
+  transform: rotate(180deg);
+}
+.recordCardBody {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border-top: 1px solid #e7efed;
+  background: #fbfdfc;
+}
+.recordSection {
+  display: grid;
+  gap: 10px;
+}
+.recordSection h3,
+.recordMediaHeader h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #294c48;
+  font-size: 14px;
+}
+.recordSection h3 svg,
+.recordMediaHeader h3 svg {
+  color: #398477;
+}
+.recordSummaryGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.recordSummaryGrid > div {
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #e4ecea;
+  border-radius: 9px;
+  background: white;
+}
+.recordSummaryGrid > .recordWide {
+  grid-column: 1 / -1;
+}
+.recordSummaryGrid span {
+  color: #71837f;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.recordSummaryGrid p,
+.recordPrivateSection p {
+  margin: 5px 0 0;
+  color: #405b56;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.recordTagList,
+.recordEvidenceList {
+  display: grid;
+  gap: 7px;
+}
+.recordTag {
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #edf5f2;
+  color: #46645e;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.recordEvidenceItem {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 9px 11px;
+  border: 1px solid #e4ecea;
+  border-radius: 8px;
+  background: white;
+  color: #4b625e;
+  font-size: 12px;
+}
+.recordEvidenceItem span {
+  color: #72837f;
+}
+.recordPrivateSection {
+  padding: 12px;
+  border: 1px solid #f0d7c8;
+  border-radius: 10px;
+  background: #fff9f5;
+}
+.recordReleaseButton,
+.recordShowMore {
+  justify-self: start;
+}
+.recordMedia {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #dbe9e5;
+  border-radius: 12px;
+  background: #f5faf8;
+}
+.recordMediaHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.recordMediaHeader > div {
+  display: grid;
+  gap: 4px;
+}
+.recordMediaHeader p {
+  margin: 0;
+  color: #6a807b;
+  font-size: 12px;
+}
+.live .recordMediaClose {
+  width: auto;
+  padding: 6px 9px;
+  border: 1px solid #d7e5e1;
+  border-radius: 8px;
+  background: white;
+  color: #45635d;
+  font-size: 12px;
+}
+.recordMediaTabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.live .recordMediaTab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #d8e6e2;
+  border-radius: 9px;
+  background: white;
+  color: #48635e;
+  font-size: 12px;
+  text-align: left;
+}
+.live .recordMediaTab.active {
+  border-color: #78aa9e;
+  background: #e8f4ef;
+  color: #205e53;
+}
+.recordMediaTab span {
+  overflow-wrap: anywhere;
+}
+.recordMediaTab small {
+  display: grid;
+  flex: 0 0 auto;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 999px;
+  background: #edf3f1;
+  color: #506b65;
+  font-size: 11px;
+  font-weight: 700;
+}
+.recordMediaGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 12px;
+}
+.recordMediaItem {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #dce7e4;
+  border-radius: 10px;
+  background: white;
+}
+.recordMediaPreview {
+  display: grid;
+  min-height: 150px;
+  place-items: center;
+  padding: 8px;
+  background: #eaf1ef;
+}
+.recordMediaPreview a {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 150px;
+  place-items: center;
+}
+.recordMediaPreview img,
+.recordMediaPreview video {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  border-radius: 6px;
+  object-fit: contain;
+}
+.recordMediaItem figcaption {
+  display: grid;
+  gap: 5px;
+  padding: 9px 10px;
+  color: #3f5b55;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.recordMediaType {
+  width: fit-content;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #edf5f2;
+  color: #427368;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.recordMediaEmpty,
+.recordMediaLoading,
+.recordMediaError {
+  margin: 0;
+  padding: 12px;
+  border-radius: 9px;
+  background: white;
+  color: #617772;
+  font-size: 13px;
+}
+.recordMediaError {
+  color: #98322b;
 }
 .live .fleet {
   display: grid;
@@ -324,4 +931,66 @@
 }
 .dispatchPin.chosenPin span {
   outline: 3px solid #57429a;
+}
+
+@media (max-width: 640px) {
+  .visitBoardPanel {
+    padding: 16px;
+  }
+  .visitBoardHeader {
+    align-items: flex-start;
+  }
+  .visitBoardHeader h2 {
+    font-size: 19px;
+  }
+  .visitBoardControls,
+  .recordSummaryGrid,
+  .recordMediaTabs {
+    grid-template-columns: 1fr;
+  }
+  .live .visitBoardRow {
+    gap: 11px;
+  }
+  .live .visitBoardDatebox {
+    flex-basis: 54px;
+    width: 54px;
+    min-height: 60px;
+  }
+  .live .visitBoardDatebox b {
+    font-size: 21px;
+  }
+  .visitBoardRowInfo small {
+    font-size: 12px;
+  }
+  .visitBoardRowChevron {
+    flex-basis: 38px;
+    width: 38px;
+    height: 38px;
+  }
+  .visitActionHeader {
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .visitActionPerson {
+    flex-basis: calc(100% - 130px);
+  }
+  .visitStageBadge {
+    max-width: 100%;
+    margin-left: auto;
+  }
+  .live .recordCardSummary {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 9px 12px;
+  }
+  .recordCardPeople {
+    flex-basis: 100%;
+    order: 3;
+  }
+  .recordCardChevron {
+    margin-left: auto;
+  }
+  .recordCardBody {
+    padding: 12px;
+  }
 }

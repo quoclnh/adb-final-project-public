@@ -29,7 +29,6 @@ import type {
 import {
   Activity,
   CalendarDays,
-  Camera,
   Check,
   EyeOff,
   ChevronRight,
@@ -695,12 +694,6 @@ export default function App() {
           <button className="mobileBtn" aria-label="Open menu" onClick={() => S(true)}><Menu/></button>
           <span>{role} portal</span><ChevronRight size={14}/><b>{page}</b></div>
         <div className="headerControls">
-          <span className="date"><CalendarDays size={16}/>{today ? fmt(today, {
-            weekday: 'short',
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric'
-          }) : ''}</span>
           <select aria-label="Demo workspace role"
                   value={role}
                   onChange={e => {
