@@ -58,6 +58,27 @@
   font-size: 13px;
 }
 
+.patrolCarAppointmentFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.careOperationsAppointmentSearchLabel {
+  display: grid;
+  flex: 1 1 220px;
+  max-width: 360px;
+  gap: 6px;
+  margin-bottom: 16px;
+  color: #526b78;
+  font-size: 13px;
+}
+
+.careOperationsAppointmentSearchLabel .careOperationsAppointmentSearch {
+  box-sizing: border-box;
+  width: 100%;
+}
+
 .consultationFilters {
   display: flex;
   align-items: center;

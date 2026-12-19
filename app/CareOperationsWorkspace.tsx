@@ -352,16 +352,17 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   }, [roleUrl, role, page, consultationPage])
 
   useEffect(() => {
+    if (role === 'Manager' && page === 'Pickup dispatch') return
     const controller = new AbortController()
     const timer = window.setTimeout(() => void load(controller.signal), 0)
     return () => {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [load, revision])
+  }, [load, revision, page, role])
 
   useEffect(() => {
-    if (role !== 'Manager' || !selectedId) return
+    if (role !== 'Manager' || !selectedId || page === 'Pickup dispatch') return
     const controller = new AbortController()
     requestJson(`/api/care-operations?role=Manager&appointmentId=${selectedId}`, { signal: controller.signal })
       .then(data => {
@@ -1181,38 +1182,40 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
     </div>
   }
 
-  if (page === 'Pickup dispatch' || page === 'Traffic and route disruption') {
+  if (page === 'Pickup dispatch') {
+    return <PatrolCarAppointments revision={revision}/>
+  }
+
+  if (page === 'Traffic and route disruption') {
     return <div className="careOperationsStack">
       <div className="careOperationsColumns">
         <section className="panel">
-          <h2>{page === 'Pickup dispatch' ? 'Pickup and route approval' : 'Traffic and route disruption'}</h2>
+          <h2>Traffic and route disruption</h2>
           <label className="careOperationsLabel">Appointment<select value={selectedId || ''} onChange={event => setSelectedId(Number(event.target.value))}>
             {managerList.map(appointment => <option key={appointment.appointment_id} value={appointment.appointment_id}>#{appointment.appointment_id} · {appointment.patient_name} · {appointment.status}</option>)}
           </select></label>
           {managerDetail && <>
             <p>Car {managerDetail.patrol_car_id || 'unassigned'} → {managerDetail.patient_address || 'pickup point unavailable'} → {managerDetail.clinic_address || 'clinic not assigned'}</p>
             <p>Appointment time: {formattedSlot(slotStart(managerDetail), slotEnd(managerDetail))}</p>
-            {['Traffic and route disruption', 'Pickup dispatch'].includes(page) && <>
-              <button disabled={busy || !managerDetail.patrol_car_id || !managerDetail.doctor_id} onClick={() => void createRoutePlan()}>Create route proposal</button>
-              {!managerDetail.patrol_car_id || !managerDetail.doctor_id ? <p>Confirm a doctor and patrol car before planning a route.</p> : null}
-              <form className="form routeLegForm" onSubmit={addRouteLeg}>
-                <label>Route leg<select value={routeOrder} onChange={event => setRouteOrder(Number(event.target.value))}>
-                  <option value={1}>1 · Patrol car to pickup</option>
-                  <option value={2}>2 · Pickup to clinic</option>
-                </select></label>
-                <label>Routing engine GeoJSON LineString<textarea required value={routePath} onChange={event => setRoutePath(event.target.value)} placeholder='{"type":"LineString","coordinates":[[120.97,24.80],[120.98,24.81]]}'/></label>
-                <div className="careOperationsInline">
-                  <label>Distance (m)<input type="number" min="0" step="0.1" value={routeDistance} onChange={event => setRouteDistance(event.target.value)}/></label>
-                  <label>Travel time (e.g. 00:20:00)<input value={routeTime} onChange={event => setRouteTime(event.target.value)}/></label>
-                </div>
-                <button disabled={busy || !routePlanId}>Save route leg</button>
-              </form>
-              {routePlanId && <button className="primary" disabled={busy} onClick={() => void request('route-approve', {
-                appointmentId: managerDetail.appointment_id,
-                routePlanId,
-              })}>Approve this route plan</button>}
-            </>}
-            {page === 'Pickup dispatch' && <div className="careOperationsLegend"><span><i className="routeRed"/>Original route</span><span><i className="routeBlue"/>Suggested/replacement route</span></div>}
+            <button disabled={busy || !managerDetail.patrol_car_id || !managerDetail.doctor_id} onClick={() => void createRoutePlan()}>Create route proposal</button>
+            {!managerDetail.patrol_car_id || !managerDetail.doctor_id ? <p>Confirm a doctor and patrol car before planning a route.</p> : null}
+            <form className="form routeLegForm" onSubmit={addRouteLeg}>
+              <label>Route leg<select value={routeOrder} onChange={event => setRouteOrder(Number(event.target.value))}>
+                <option value={1}>1 · Patrol car to pickup</option>
+                <option value={2}>2 · Pickup to clinic</option>
+              </select></label>
+              <label>Routing engine GeoJSON LineString<textarea required value={routePath} onChange={event => setRoutePath(event.target.value)} placeholder='{"type":"LineString","coordinates":[[120.97,24.80],[120.98,24.81]]}'/></label>
+              <div className="careOperationsInline">
+                <label>Distance (m)<input type="number" min="0" step="0.1" value={routeDistance} onChange={event => setRouteDistance(event.target.value)}/></label>
+                <label>Travel time (e.g. 00:20:00)<input value={routeTime} onChange={event => setRouteTime(event.target.value)}/></label>
+              </div>
+              <button disabled={busy || !routePlanId}>Save route leg</button>
+            </form>
+            {routePlanId && <button className="primary" disabled={busy} onClick={() => void request('route-approve', {
+              appointmentId: managerDetail.appointment_id,
+              routePlanId,
+            })}>Approve this route plan</button>}
+            <div className="careOperationsLegend"><span><i className="routeRed"/>Original route</span><span><i className="routeBlue"/>Suggested/replacement route</span></div>
             {!!details.routes.length && <CareRouteMap legs={details.routes}/>}
             {!!details.routes.length && <div className="careOperationsRouteRows">{details.routes.map(route => <div key={`${route.route_plan_id}-${route.leg_order}`}><b>{route.route_color === 'red' ? 'Original' : 'Suggested'} · {route.leg_type.replaceAll('_', ' ')}</b><span>{route.plan_status} · {route.distance_m == null ? 'Distance unavailable' : `${Math.round(Number(route.distance_m))} m`} · {route.travel_time || 'Travel time unavailable'}</span></div>)}</div>}
           </>}
@@ -1239,6 +1242,181 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   }
 
   return <section className="panel"><p>Choose a careOperations tab to continue.</p><CareOperationsFeedback error={error} notice={notice}/></section>
+}
+
+type PatrolCarAppointment = {
+  appointment_id: number
+  scheduled_start: string
+  scheduled_end: string
+  status: string
+  patient_name: string
+  doctor_name: string | null
+  patrol_car_id: number
+}
+
+function PatrolCarAppointments({ revision }: { revision: number }) {
+  const [appointments, setAppointments] = useState<PatrolCarAppointment[]>([])
+  const [search, setSearch] = useState('')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
+  const [datesInitialized, setDatesInitialized] = useState(false)
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
+  const pageNumbers = Array.from(new Set([
+    1, 2, 3,
+    page - 1,
+    page,
+    page + 1,
+    totalPages,
+  ])).filter(pageNumber => pageNumber >= 1 && pageNumber <= totalPages).sort((a, b) => a - b)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setFromDate(dayKey(new Date()))
+      setDatesInitialized(true)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    if (!datesInitialized) return
+    const controller = new AbortController()
+    const params = new URLSearchParams({
+      role: 'Manager',
+      action: 'patrol-car-appointments',
+      page: String(page),
+      patrolCarId: search.trim(),
+      fromDate,
+      toDate,
+    })
+    const timer = window.setTimeout(() => {
+      setLoading(true)
+      setError('')
+      requestJson(`/api/care-operations?${params}`, { signal: controller.signal })
+        .then(data => {
+          if (controller.signal.aborted) return
+          const responsePage = Number(data.page) || 1
+          if (responsePage !== page) {
+            setTotal(Number(data.total) || 0)
+            setTotalPages(Number(data.totalPages) || 1)
+            setPage(responsePage)
+            return
+          }
+          setAppointments(data.appointments || [])
+          setTotal(Number(data.total) || 0)
+          setTotalPages(Number(data.totalPages) || 1)
+        })
+        .catch(reason => {
+          if (controller.signal.aborted) return
+          setAppointments([])
+          setTotal(0)
+          setTotalPages(1)
+          setError(reason instanceof Error ? reason.message : 'Unable to load patrol car appointments.')
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false)
+        })
+    }, 250)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [datesInitialized, page, search, fromDate, toDate, revision, refreshKey])
+
+  return <section className="careOperationsStack">
+    <div className="panel">
+      <div className="panelTitle">
+        <div>
+          <h2>Patrol car appointments</h2>
+          <p className="careOperationsPanelSubtitle">Appointments matching the selected scheduled date range, ordered by scheduled time.</p>
+        </div>
+        <button type="button" className="careOperationsRefresh" aria-label="Refresh patrol car appointments"
+          title="Refresh patrol car appointments" onClick={() => setRefreshKey(value => value + 1)}>
+          <RefreshCw size={17} aria-hidden="true"/>
+        </button>
+      </div>
+      <div className="patrolCarAppointmentFilters">
+        <label className="careOperationsAppointmentSearchLabel">Search by patrol car ID
+          <input
+            className="careOperationsAppointmentSearch"
+            type="search"
+            inputMode="numeric"
+            maxLength={10}
+            value={search}
+            onChange={event => {
+              setSearch(event.target.value)
+              setPage(1)
+            }}
+            placeholder="Enter patrol car ID"
+          />
+        </label>
+        <label className="careOperationsAppointmentSearchLabel">From date
+          <input
+            className="careOperationsAppointmentSearch"
+            type="date"
+            max={toDate || undefined}
+            value={fromDate}
+            onChange={event => {
+              setFromDate(event.target.value)
+              setPage(1)
+            }}
+          />
+        </label>
+        <label className="careOperationsAppointmentSearchLabel">To date
+          <input
+            className="careOperationsAppointmentSearch"
+            type="date"
+            min={fromDate || undefined}
+            value={toDate}
+            onChange={event => {
+              setToDate(event.target.value)
+              setPage(1)
+            }}
+          />
+        </label>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {loading && !appointments.length && <p role="status">Loading patrol car appointments…</p>}
+      {!loading && !error && !appointments.length && <p>No upcoming appointments found.</p>}
+      <div aria-busy={loading}>
+      {appointments.map(appointment => <article className="careOperationsAppointment" key={appointment.appointment_id}>
+        <div className="careOperationsAppointmentHeading">
+          <div>
+            <strong>Appointment #{appointment.appointment_id}</strong>
+            <span className={`careOperationsStatus status-${appointment.status}`}>{appointment.status}</span>
+          </div>
+          <strong>Car {appointment.patrol_car_id}</strong>
+        </div>
+        <p><b>Scheduled:</b> {formattedSlot(appointment.scheduled_start, appointment.scheduled_end)}</p>
+        <p><b>Patient:</b> {appointment.patient_name}</p>
+        <p><b>Doctor:</b> {appointment.doctor_name || 'Not assigned'}</p>
+      </article>)}
+      {total > 0 && <div className="appointmentPagination" aria-label="Patrol car appointment pagination">
+        <span>{total} appointments · 5 per page</span>
+        <button type="button" disabled={loading || page <= 1} onClick={() => setPage(current => current - 1)}>Previous</button>
+        {pageNumbers.map((pageNumber, index) => {
+          const previousPage = pageNumbers[index - 1]
+          return <span className="pageNumberGroup" key={pageNumber}>
+            {previousPage && pageNumber - previousPage > 1 && <span aria-hidden="true">…</span>}
+            <button
+              type="button"
+              aria-label={`Go to appointment page ${pageNumber}`}
+              aria-current={pageNumber === page ? 'page' : undefined}
+              className={pageNumber === page ? 'currentPage' : ''}
+              disabled={loading}
+              onClick={() => setPage(pageNumber)}
+            >{pageNumber}</button>
+          </span>
+        })}
+        <button type="button" disabled={loading || page >= totalPages} onClick={() => setPage(current => current + 1)}>Next</button>
+      </div>}
+      </div>
+    </div>
+  </section>
 }
 
 function AppointmentExpandedDetails({ appointment }: { appointment: Appointment }) {

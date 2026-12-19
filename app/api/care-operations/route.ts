@@ -411,6 +411,95 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ appointments: appointments.rows })
     }
 
+    if (query.get('action') === 'patrol-car-appointments') {
+      if (role !== 'Manager') {
+        return NextResponse.json({ error: 'Manager access is required.' }, { status: 403 })
+      }
+      const page = Number(query.get('page') || 1)
+      const patrolCarId = query.get('patrolCarId')?.trim() ?? ''
+      const fromDate = query.get('fromDate')?.trim() ?? ''
+      const toDate = query.get('toDate')?.trim() ?? ''
+      const pageSize = 5
+      const offset = (page - 1) * pageSize
+      const isCalendarDate = (value: string) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+        const [year, month, day] = value.split('-').map(Number)
+        const date = new Date(Date.UTC(year, month - 1, day))
+        return date.getUTCFullYear() === year
+          && date.getUTCMonth() === month - 1
+          && date.getUTCDate() === day
+      }
+      if (
+        !Number.isSafeInteger(page) ||
+        page < 1 ||
+        !Number.isSafeInteger(offset) ||
+        patrolCarId.length > 10 ||
+        !/^\d*$/.test(patrolCarId) ||
+        (fromDate !== '' && !isCalendarDate(fromDate)) ||
+        (toDate !== '' && !isCalendarDate(toDate)) ||
+        (fromDate !== '' && toDate !== '' && fromDate > toDate)
+      ) {
+        return NextResponse.json({ error: 'Provide valid date filters, a page, and patrol car ID search.' }, { status: 400 })
+      }
+
+      const result = await sql<{
+        total: number
+        appointments: Array<Record<string, unknown>> | string
+      }>`
+        WITH filtered AS (
+          SELECT a.appointment_id, a.scheduled_start, a.scheduled_end, a.status,
+                 p.full_name AS patient_name, d.full_name AS doctor_name, a.patrol_car_id
+          FROM public.appointment AS a
+          JOIN public.patient AS p ON p.patient_id = a.patient_id
+          LEFT JOIN public.doctor AS d ON d.doctor_id = a.doctor_id
+          WHERE a.patrol_car_id IS NOT NULL
+            AND a.status NOT IN ('cancelled', 'completed')
+            AND (
+              ${patrolCarId} = ''
+              OR a.patrol_car_id::text LIKE '%' || ${patrolCarId} || '%'
+            )
+            AND (
+              ${fromDate || null}::date IS NULL
+              OR a.scheduled_start >= ${fromDate || null}::date
+            )
+            AND (
+              ${toDate || null}::date IS NULL
+              OR a.scheduled_start < ${toDate || null}::date + INTERVAL '1 day'
+            )
+        )
+        SELECT
+          (SELECT count(*) FROM filtered) AS total,
+          COALESCE(
+            (
+              SELECT json_agg(row_to_json(page_rows) ORDER BY page_rows.scheduled_start, page_rows.appointment_id)
+              FROM (
+                SELECT appointment_id,
+                       to_char(scheduled_start, 'YYYY-MM-DD"T"HH24:MI:SS') AS scheduled_start,
+                       to_char(scheduled_end, 'YYYY-MM-DD"T"HH24:MI:SS') AS scheduled_end,
+                       status, patient_name, doctor_name, patrol_car_id
+                FROM filtered
+                ORDER BY scheduled_start, appointment_id
+                LIMIT ${pageSize} OFFSET ${offset}
+              ) AS page_rows
+            ),
+            '[]'::json
+          ) AS appointments
+      `.execute(db)
+      const row = result.rows[0]
+      const appointments = typeof row.appointments === 'string'
+        ? JSON.parse(row.appointments)
+        : row.appointments
+      const total = Number(row.total)
+      const totalPages = Math.max(1, Math.ceil(total / pageSize))
+      return NextResponse.json({
+        appointments,
+        total,
+        page: Math.min(page, totalPages),
+        pageSize,
+        totalPages,
+      })
+    }
+
     const appointmentId = query.has('appointmentId')
       ? positiveId(query.get('appointmentId'))
       : null
