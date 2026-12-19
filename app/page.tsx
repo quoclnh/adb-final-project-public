@@ -19,6 +19,7 @@ import { ManagerCancelButton } from './ManagerCancel'
 import { DatabaseConsole } from './DatabaseConsole'
 import { ManagerResourceAvailability } from './ManagerResourceAvailability'
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import type {
   Visit,
   PatientOption,
@@ -37,6 +38,7 @@ import {
   ClipboardList,
   FolderOpen,
   LayoutDashboard,
+  Map as MapIcon,
   MapPinned,
   Menu,
   Pencil,
@@ -55,7 +57,7 @@ export default function App() {
   const [page, P] = useState('Request appointment');
   const [mobile, S] = useState(false);
   const [ready, Q] = useState(false);
-  const [name, A] = useState('');
+  const [name] = useState('');
   const [filter, U] = useState('All');
   const [toast, Z] = useState('');
   const [today, setToday] = useState('')
@@ -171,7 +173,8 @@ export default function App() {
     if (today && !ready) Q(true)
   }, [today, ready])
   useEffect(() => {
-    if (role !== 'Patient') return
+    // Only the "Appointments" view reads these rows
+    if (role !== 'Patient' || page !== 'Appointments') return
 
     const controller = new AbortController()
     const patientId = pi
@@ -218,10 +221,10 @@ export default function App() {
       })
 
     return () => controller.abort()
-  }, [revision, role, pi, activePatient])
+  }, [revision, role, page, pi, activePatient])
   useEffect(() => {
     setDatabaseRoleVisits([])
-    if(role==='Patient'||(role==='Doctor'&&!doctorId)||(role==='Manager'&&page==='Appointments'))return
+    if(page!=='Appointments'||role==='Patient'||(role==='Doctor'&&!doctorId)||role==='Manager')return
     const controller = new AbortController()
     setAppointmentApiLoading(true)
     const url = '/api/calendar?visits=1' + (role==='Doctor'
@@ -343,6 +346,7 @@ export default function App() {
         }))
         setManagerTotal(result.total)
         setManagerTotalPages(result.totalPages)
+        setManagerAppointmentsError('')
       })
       .catch(error => {
         if (error instanceof Error && error.name !== 'AbortError') {
@@ -436,6 +440,7 @@ export default function App() {
         }])))
         setUnassignedTotal(result.total)
         setUnassignedTotalPages(result.totalPages)
+        setUnassignedError('')
       })
       .catch(error => {
         if (error instanceof Error && error.name !== 'AbortError') {
@@ -483,7 +488,7 @@ export default function App() {
   const clinic = 'Central clinic'
   const sortedManagerAppointments = [...managerAppointments].sort((a, b) =>
     (a.day + a.time).localeCompare(b.day + b.time) ||
-    (a.priority ?? 1) - (b.priority ?? 1) ||
+    (b.priority ?? 1) - (a.priority ?? 1) ||
     a.id - b.id
   )
   const managerPageNumbers = Array.from(new Set([
@@ -631,14 +636,18 @@ export default function App() {
       setAssignmentSavingId(null)
     }
   }
-  const go = (p: string) => {
-      P(p);
+  const go = (p: string, nextRole = role) => {
       S(false);
+      // Clicking the page that is already open changes nothing. Setting the
+      // loading flags here would leave "Loading…" on screen for good, because
+      // the effects that clear them only run again when their inputs change.
+      if (p === page && nextRole === role) return
+      P(p);
       U('All');
       setAppointmentPage(1);
       setManagerPage(1);
       setUnassignedPage(1);
-      if (role === 'Manager' && p === 'Appointments') {
+      if (nextRole === 'Manager' && p === 'Appointments') {
         setManagerAppointmentsLoading(true);
         setManagerAppointmentsError('');
         setUnassignedLoading(true);
@@ -685,7 +694,7 @@ export default function App() {
       <nav>{menus.map(m => {
         const I = pageIcons[m as keyof typeof pageIcons] || FolderOpen;
         return <button key={m} className={page === m ? 'active' : ''} onClick={() => go(m)}><I size={18}/>{m}</button>
-      })}</nav>
+      })}{role === 'Manager' && <Link className="navLink" href="/demo"><MapIcon size={18}/>Live dispatch map</Link>}</nav>
       <div className="sideBottom">
         <div className="account"><span
           className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Admin' ? 'Guan-Li Yuan' : 'Jing-Li Chen'}</strong><small>{role} account</small></span>
@@ -704,7 +713,7 @@ export default function App() {
                   onChange={e => {
                     const selectedRole = e.target.value
                     R(selectedRole);
-                    go(selectedRole === 'Patient' ? 'Request appointment' : selectedRole === 'Doctor' ? 'Consultation' : selectedRole === 'Admin' ? 'Access log' : 'Appointments')
+                    go(selectedRole === 'Patient' ? 'Request appointment' : selectedRole === 'Doctor' ? 'Consultation' : selectedRole === 'Admin' ? 'Access log' : 'Appointments', selectedRole)
                   }}>{['Patient', 'Doctor', 'Manager', 'Admin'].map(r =>
             <option key={r}>{r}</option>)}</select>{role === 'Patient' &&
             <select aria-label="Demo patient" value={pi}
@@ -1068,9 +1077,8 @@ export default function App() {
         {page==='Access log'&&<AuditTrail role={role}/>}
         {page === 'My profile' && role === 'Patient' &&
             <Profile key={pi} patientId={String(pi)} onSave={(n) => {
-              if (pi === 1) {
-                A(n);
-              }
+              setPatientRecords(current => current.map(patient =>
+                patient.patient_id === pi ? {...patient, full_name: n} : patient))
               Z('Profile saved')
             }}/>}
         {page === 'Patient map' && role === 'Patient' && <PatientMap key={pi} patientId={String(pi)}/>}

@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import type * as Leaflet from 'leaflet'
 
@@ -99,7 +100,7 @@ export default function LiveMap() {
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', height: '100vh', fontSize: 14 }}>
       <div ref={box} style={{ height: '100%' }} />
       <aside style={{ overflowY: 'auto', padding: 16, borderLeft: '1px solid #e2e8f0', background: '#f8fafc' }}>
-        <a href="/" style={{ fontSize: 12, color: '#2563eb' }}>← Back to Careway</a>
+        <Link href="/" style={{ fontSize: 12, color: '#2563eb' }}>← Back to Careway</Link>
         <h2 style={{ margin: '8px 0 2px' }}>Live dispatch</h2>
         <div style={{ color: '#64748b' }}>Taipei City · {state?.now ?? 'loading'}</div>
         {error && <p style={{ color: '#dc2626' }}>{error}</p>}
