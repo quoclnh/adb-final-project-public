@@ -1011,10 +1011,15 @@
   gap: 7px;
 }
 
+.routeRed,
 .routeBlue {
   width: 20px;
   height: 4px;
   border-radius: 3px;
+}
+
+.routeRed {
+  background: #c74747;
 }
 
 .routeBlue {

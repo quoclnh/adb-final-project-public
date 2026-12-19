@@ -1363,6 +1363,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
               appointmentId: managerDetail.appointment_id,
               routePlanId,
             })}>Approve this route plan</button>}
+            <div className="careOperationsLegend"><span><i className="routeRed"/>Original route</span><span><i className="routeBlue"/>Suggested/replacement route</span></div>
             {!!details.routes.length && !routePreview && <CareRouteMap legs={details.routes}/>}
             {!!details.routes.length && <div className="careOperationsRouteRows">{details.routes.map(route => <div key={`${route.route_plan_id}-${route.leg_order}`}><b>{route.route_color === 'red' ? 'Original' : 'Suggested'} · {route.leg_type.replaceAll('_', ' ')}</b><span>{route.plan_status} · {route.distance_m == null ? 'Distance unavailable' : `${Math.round(Number(route.distance_m))} m`} · {route.travel_time || 'Travel time unavailable'}</span></div>)}</div>}
           </>}
