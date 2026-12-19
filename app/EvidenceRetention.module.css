@@ -54,7 +54,12 @@
   opacity: 0.5;
   cursor: default;
 }
-.wrap button.danger {
+.wrap button.extend {
+  color: white;
+  background: #146359;
+}
+.wrap button.remove {
+  color: white;
   background: #a22c24;
 }
 .wrap input:not([type="checkbox"]) {

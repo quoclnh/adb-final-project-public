@@ -43,6 +43,9 @@ export default function EvidenceRetention() {
     [busy, setBusy] = useState(true),
     [note, setNote] = useState("");
   const [q, setQ] = useState({ mode: "all", search: "", page: 1 });
+  const [decisionModes, setDecisionModes] = useState<
+    Record<string, "extend" | "remove">
+  >({});
   async function run(next = q, decision?: object) {
     setBusy(true);
     setNote("");
@@ -188,6 +191,7 @@ export default function EvidenceRetention() {
           {!data.rows.length && <p>No entries on this page.</p>}
           {data.rows.map((f) => {
             const id = f.rid + "/" + f.eno;
+            const decisionMode = decisionModes[id];
             if ("action" in f)
               return (
                 <article key={f.id}>
@@ -227,56 +231,82 @@ export default function EvidenceRetention() {
                   <small>{f.path}</small>
                   {f.digest && <small>SHA-256 · {f.digest}</small>}
                   {data.editable && f.due && (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const form = new FormData(e.currentTarget);
-                        const deleting =
-                          (
-                            e.nativeEvent as SubmitEvent
-                          ).submitter?.getAttribute("value") === "delete";
-                        const action = deleting
-                          ? f.managed
-                            ? "delete"
-                            : "external"
-                          : "extend";
-                        const date = String(form.get("date"));
-                        if (!deleting && date <= data.today)
-                          return window.alert("Choose a future date.");
-                        if (deleting && form.get("confirm") !== "DELETE " + id)
-                          return window.alert("Type DELETE " + id);
-                        if (deleting && !f.managed && !form.has("external"))
-                          return window.alert(
-                            "Confirm external removal first.",
-                          );
-                        if (
-                          !window.confirm(
-                            deleting
-                              ? "Permanently remove " +
-                                  id +
-                                  (f.managed
-                                    ? " and its OCI file?"
-                                    : " from the database?")
-                              : "Keep " + id + " through " + date + "?",
+                    <>
+                      <div className={s.bar} aria-label={`Choose a decision for ${id}`}>
+                        <button
+                          type="button"
+                          className={s.extend}
+                          aria-pressed={decisionMode === "extend"}
+                          onClick={() =>
+                            setDecisionModes((current) => ({
+                              ...current,
+                              [id]: "extend",
+                            }))
+                          }
+                        >
+                          Extend retention
+                        </button>
+                        <button
+                          type="button"
+                          className={s.remove}
+                          aria-pressed={decisionMode === "remove"}
+                          onClick={() =>
+                            setDecisionModes((current) => ({
+                              ...current,
+                              [id]: "remove",
+                            }))
+                          }
+                        >
+                          Remove
+                        </button>
+                      </div>
+                      {decisionMode && <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const form = new FormData(e.currentTarget);
+                          const deleting = decisionMode === "remove";
+                          const action = deleting
+                            ? f.managed
+                              ? "delete"
+                              : "external"
+                            : "extend";
+                          const date = String(form.get("date") || "");
+                          if (!deleting && date <= data.today)
+                            return window.alert("Choose a future date.");
+                          if (deleting && form.get("confirm") !== "DELETE " + id)
+                            return window.alert("Type DELETE " + id);
+                          if (deleting && !f.managed && !form.has("external"))
+                            return window.alert(
+                              "Confirm external removal first.",
+                            );
+                          if (
+                            !window.confirm(
+                              deleting
+                                ? "Permanently remove " +
+                                    id +
+                                    (f.managed
+                                      ? " and its OCI file?"
+                                      : " from the database?")
+                                : "Keep " + id + " through " + date + "?",
+                            )
                           )
-                        )
-                          return;
-                        run(
-                          { ...q, page: 1 },
-                          {
-                            action,
-                            rid: f.rid,
-                            eno: f.eno,
-                            version: f.version,
-                            until_day: f.until_day,
-                            reason: form.get("reason"),
-                            confirm: form.get("confirm"),
-                            date: deleting ? null : date,
-                            externalChecked: form.has("external"),
-                          },
-                        );
-                      }}
-                    >
+                            return;
+                          run(
+                            { ...q, page: 1 },
+                            {
+                              action,
+                              rid: f.rid,
+                              eno: f.eno,
+                              version: f.version,
+                              until_day: f.until_day,
+                              reason: form.get("reason"),
+                              confirm: form.get("confirm"),
+                              date: deleting ? null : date,
+                              externalChecked: form.has("external"),
+                            },
+                          );
+                        }}
+                      >
                       <label>
                         Decision reason
                         <input
@@ -286,33 +316,48 @@ export default function EvidenceRetention() {
                           maxLength={500}
                         />
                       </label>
-                      <label>
-                        New keep-through date
-                        <input name="date" type="date" />
-                      </label>
-                      <button value="extend">Extend retention</button>
-                      <hr />
-                      <p>
-                        Confirm no continuing hold applies. Deletion cannot be
-                        undone.
-                      </p>
-                      {!f.managed && (
+                      {decisionMode === "extend" ? (
                         <label>
-                          <input name="external" type="checkbox" /> I verified
-                          this legacy file was removed externally or has no
-                          stored object. Only metadata will be deleted.
+                          New keep-through date
+                          <input
+                            name="date"
+                            type="date"
+                            min={data.today}
+                            required
+                          />
                         </label>
+                      ) : (
+                        <>
+                          <p>
+                            Confirm no continuing hold applies. Deletion cannot
+                            be undone.
+                          </p>
+                          {!f.managed && (
+                            <label>
+                              <input name="external" type="checkbox" /> I
+                              verified this legacy file was removed externally
+                              or has no stored object. Only metadata will be
+                              deleted.
+                            </label>
+                          )}
+                          <label>
+                            Type DELETE {id}
+                            <input name="confirm" autoComplete="off" required />
+                          </label>
+                        </>
                       )}
-                      <label>
-                        Type DELETE {id}
-                        <input name="confirm" autoComplete="off" />
-                      </label>
-                      <button value="delete" className={s.danger}>
-                        {f.managed
-                          ? "Delete evidence"
-                          : "Remove verified legacy entry"}
+                      <button
+                        type="submit"
+                        className={decisionMode === "remove" ? s.remove : s.extend}
+                      >
+                        {decisionMode === "remove"
+                          ? f.managed
+                            ? "Delete evidence"
+                            : "Remove verified legacy entry"
+                          : "Extend retention"}
                       </button>
-                    </form>
+                    </form>}
+                    </>
                   )}
                 </details>
               </article>
