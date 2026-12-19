@@ -141,24 +141,26 @@ END IF;
 
 RETURN QUERY
     WITH graph_candidates AS (
-        SELECT (q.candidate_doctor_id::text)::INTEGER AS doctor_id,
-               (q.area_id::text)::INTEGER AS area_id
-        FROM ag_catalog.cypher('healthcare_graph', $cypher$
-            MATCH (p:Patient {patient_id: $patient_id})
-                  -[:schedules]->(a:Appointment)
-                  -[:assigned_to]->(original:Doctor)
-                  -[:practices_in]->(area:Area)
-            MATCH (candidate:Doctor)-[:practices_in]->(area)
-            MATCH (candidate)-[:works_at]->(clinic:Clinic)
-                  <-[:works_at]-(original)
-            WHERE original.doctor_id = $original_doctor_id
-              AND candidate.doctor_id <> $original_doctor_id
-            RETURN DISTINCT candidate.doctor_id, area.area_id
-            ORDER BY candidate.doctor_id
-        $cypher$, v_params)
-        AS q (candidate_doctor_id ag_catalog.agtype,
-            area_id ag_catalog.agtype)
+    SELECT (q.candidate_doctor_id::text)::INTEGER AS doctor_id,
+           MIN((q.area_id::text)::INTEGER) AS area_id
+    FROM ag_catalog.cypher('healthcare_graph', $cypher$
+        MATCH (p:Patient {patient_id: $patient_id})
+              -[:schedules]->(a:Appointment)
+              -[:assigned_to]->(original:Doctor)
+              -[:practices_in]->(area:Area)
+        MATCH (candidate:Doctor)-[:practices_in]->(area)
+        MATCH (candidate)-[:works_at]->(clinic:Clinic)
+              <-[:works_at]-(original)
+        WHERE original.doctor_id = $original_doctor_id
+          AND candidate.doctor_id <> $original_doctor_id
+        RETURN DISTINCT candidate.doctor_id, area.area_id
+        ORDER BY candidate.doctor_id
+    $cypher$, v_params)
+    AS q (candidate_doctor_id ag_catalog.agtype,
+        area_id ag_catalog.agtype
     )
+    GROUP BY (q.candidate_doctor_id::text)::INTEGER
+)
 SELECT d.doctor_id, d.full_name, d.clinic_id, gc.area_id
 FROM graph_candidates gc
          JOIN public.doctor d ON d.doctor_id = gc.doctor_id

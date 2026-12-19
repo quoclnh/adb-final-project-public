@@ -100,6 +100,8 @@ type Details = {
   appointment: Appointment | null
   doctors: CandidateDoctor[]
   cars: CandidateCar[]
+  replacementDoctors: CandidateDoctor[]
+  replacementCars: CandidateCar[]
   history: AssignmentChange[]
   routes: RouteLeg[]
   routeIncidents: TrafficIncident[]
@@ -119,6 +121,8 @@ const emptyDetails: Details = {
   appointment: null,
   doctors: [],
   cars: [],
+  replacementDoctors: [],
+  replacementCars: [],
   history: [],
   routes: [],
   routeIncidents: [],
@@ -381,7 +385,8 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   useEffect(() => {
     if (role !== 'Manager' || !selectedId || page === 'Pickup dispatch') return
     const controller = new AbortController()
-    requestJson(`/api/care-operations?role=Manager&appointmentId=${selectedId}`, { signal: controller.signal })
+    const purpose = page === 'Resource availability' ? '&purpose=replacements' : ''
+    requestJson(`/api/care-operations?role=Manager&appointmentId=${selectedId}${purpose}`, { signal: controller.signal })
       .then(data => {
         if (controller.signal.aborted) return
         setError('')
@@ -1247,7 +1252,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
             <p>Appointment slot remains {formattedSlot(slotStart(managerDetail), slotEnd(managerDetail))}.</p>
             <label>Replacement doctor
               <select value={doctorChoice} onChange={event => setDoctorChoice(event.target.value)}>
-                {details.doctors.filter(doctor => doctor.doctor_id !== managerDetail.doctor_id).map(doctor => <option key={doctor.doctor_id} value={doctor.doctor_id}>{doctor.doctor_name} · {doctor.clinic_address}</option>)}
+                {details.replacementDoctors.map(doctor => <option key={doctor.doctor_id} value={doctor.doctor_id}>{doctor.doctor_name} · {doctor.clinic_address}</option>)}
               </select>
             </label>
             <button disabled={busy || !doctorChoice || !managerDetail.patrol_car_id} onClick={() => void request('assign', {
@@ -1257,7 +1262,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
             })}>Approve replacement doctor</button>
             <label>Replacement patrol car
               <select value={carChoice} onChange={event => setCarChoice(event.target.value)}>
-                {details.cars.filter(car => car.patrol_car_id !== managerDetail.patrol_car_id).map(car => <option key={car.patrol_car_id} value={car.patrol_car_id}>Car {car.patrol_car_id} · {car.crew_member_name} · {Math.round(car.distance_to_patient_m)} m</option>)}
+                {details.replacementCars.map(car => <option key={car.patrol_car_id} value={car.patrol_car_id}>Car {car.patrol_car_id} · {car.crew_member_name} · {Math.round(car.distance_to_patient_m)} m</option>)}
               </select>
             </label>
             <button disabled={busy || !carChoice || !managerDetail.doctor_id} onClick={() => void request('assign', {
