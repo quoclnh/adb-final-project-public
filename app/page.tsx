@@ -733,7 +733,7 @@ export default function App() {
           </div>
         </div>
         {loadError && <p role="alert">{loadError}</p>}
-        {role !== 'Patient' && !(role === 'Manager' && page === 'Appointments') && ['Appointments', 'Pickup dispatch', 'Clinical workspace'].includes(page) &&
+        {role !== 'Patient' && !(role === 'Manager' && page === 'Appointments') && ['Appointments', 'Clinical workspace'].includes(page) &&
             <VisitBoard key={role + actor} {...live} visits={ownVisits as unknown as BoardVisit[]} page={page}/>
         }
         {fleet.error && <p role="alert">{fleet.error}</p>}
@@ -1034,7 +1034,7 @@ export default function App() {
           <div className="panelTitle"><h2>Visit history</h2></div>
           {recordList}
         </section>}
-        {page==='Pickup dispatch'&&<><Fleet cars={fleet.rows}/><section className="panel"><h2>Pickup history</h2>{ownVisits.filter(v=>v.mode==='Clinic pickup').map(v=>visitCard(v))}</section></>}
+        {page==='Pickup dispatch'&&<Fleet cars={fleet.rows}/>}
         {page === 'Database' && role === 'Admin' && <DatabaseConsole role={role}/>}
         {role==='Manager' && page==='Evidence retention' && <EvidenceRetention/>}
         {page==='Access log'&&<AuditTrail role={role}/>}
