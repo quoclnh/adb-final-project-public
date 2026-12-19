@@ -140,6 +140,7 @@ export function PatientMap({patientId}: Props) {
   }
 
   const hasLocation = location.latitude !== null && location.longitude !== null
+  const showingClinics = selectedFunction === 'nearest-clinics'
 
   return <section className="panel patientMapPanel">
     <h2>{location.full_name} · Current location</h2>
@@ -157,55 +158,64 @@ export function PatientMap({patientId}: Props) {
         onChange={event => void handleFunctionChange(event.target.value)}
       >
         <option value="">Select</option>
-        <option value="nearest-clinics">Clinic Nearest</option>
+        <option value="nearest-clinics">Find clinics near you</option>
       </select>
     </label>
-    {clinicsLoading && <p role="status">Đang tìm clinic gần nhất…</p>}
-    {clinicsError && <p role="alert">{clinicsError}</p>}
-    <LocationMap
-      key={`${patientId}-${location.latitude}-${location.longitude}`}
-      latitude={location.latitude}
-      longitude={location.longitude}
-      interactive={false}
-      locations={selectedFunction === 'nearest-clinics'
-        ? clinics.map(clinic => ({
-          id: String(clinic.clinic_id),
-          label: clinic.clinic_name || `Clinic ${clinic.clinic_id}`,
-          latitude: clinic.latitude,
-          longitude: clinic.longitude,
-          highlight: true,
-        }))
-        : undefined}
-      selectedLocationId={selectedClinicId}
-      onSelectLocation={id => void selectClinic(id)}
-      route={clinicRoute?.route ?? null}
-    />
-    {routeLoading && <p role="status">Calculating route to clinic…</p>}
-    {routeError && <p role="alert">{routeError}</p>}
-    {clinicRoute && selectedClinicId && <p role="status">
-      Route to {clinics.find(clinic => String(clinic.clinic_id) === selectedClinicId)?.clinic_name || `Clinic ${selectedClinicId}`}:
-      {' '}{(clinicRoute.meters / 1000).toFixed(1)} km, about {clinicRoute.minutes} min
-      {!clinicRoute.road && ' (straight-line estimate; road route unavailable)'}
-    </p>}
-    {selectedFunction === 'nearest-clinics' && !clinicsLoading && !clinicsError && (
-      clinics.length
-        ? <ol className="nearestClinicList">
-          {clinics.map((clinic, index) => (
-            <li key={clinic.clinic_id} aria-current={selectedClinicId === String(clinic.clinic_id) ? 'location' : undefined}>
-              <strong>{index + 1}. {clinic.clinic_name || `Clinic ${clinic.clinic_id}`}</strong>
-              <span>{clinic.clinic_address} · {(clinic.distance_m / 1000).toFixed(1)} km</span>
-              <button
-                type="button"
-                disabled={routeLoading}
-                onClick={() => void selectClinic(String(clinic.clinic_id))}
-              >
-                {selectedClinicId === String(clinic.clinic_id) ? 'Show route' : 'Route here'}
-              </button>
-            </li>
-          ))}
-        </ol>
-        : <p role="status">Không tìm thấy clinic có tọa độ.</p>
-    )}
+    <div className={`patientMapLayout${showingClinics ? ' withClinicPanel' : ''}`}>
+      <div className="patientMapColumn">
+        <LocationMap
+          key={`${patientId}-${location.latitude}-${location.longitude}`}
+          latitude={location.latitude}
+          longitude={location.longitude}
+          interactive={false}
+          locations={showingClinics
+            ? clinics.map(clinic => ({
+              id: String(clinic.clinic_id),
+              label: clinic.clinic_name || `Clinic ${clinic.clinic_id}`,
+              latitude: clinic.latitude,
+              longitude: clinic.longitude,
+              highlight: true,
+            }))
+            : undefined}
+          selectedLocationId={selectedClinicId}
+          onSelectLocation={id => void selectClinic(id)}
+          route={clinicRoute?.route ?? null}
+        />
+        {routeLoading && <p role="status">Calculating route to clinic…</p>}
+        {routeError && <p role="alert">{routeError}</p>}
+        {clinicRoute && selectedClinicId && <p className="patientMapRouteSummary" role="status">
+          Route to {clinics.find(clinic => String(clinic.clinic_id) === selectedClinicId)?.clinic_name || `Clinic ${selectedClinicId}`}:
+          {' '}{(clinicRoute.meters / 1000).toFixed(1)} km, about {clinicRoute.minutes} min
+          {!clinicRoute.road && ' (straight-line estimate; road route unavailable)'}
+        </p>}
+      </div>
+      {showingClinics && <aside className="nearestClinicPanel" aria-label="Nearby clinics">
+        <div className="nearestClinicPanelHeader">
+          <h3>Nearby clinics</h3>
+          {!clinicsLoading && !clinicsError && <span>{clinics.length}</span>}
+        </div>
+        <p className="nearestClinicPanelHint">Choose a clinic to show its route on the map.</p>
+        {clinicsLoading && <p role="status">Finding nearby clinics…</p>}
+        {clinicsError && <p role="alert">{clinicsError}</p>}
+        {!clinicsLoading && !clinicsError && (clinics.length
+          ? <ol className="nearestClinicList">
+            {clinics.map((clinic, index) => (
+              <li key={clinic.clinic_id} aria-current={selectedClinicId === String(clinic.clinic_id) ? 'location' : undefined}>
+                <strong>{index + 1}. {clinic.clinic_name || `Clinic ${clinic.clinic_id}`}</strong>
+                <span>{clinic.clinic_address} · {(clinic.distance_m / 1000).toFixed(1)} km</span>
+                <button
+                  type="button"
+                  disabled={routeLoading}
+                  onClick={() => void selectClinic(String(clinic.clinic_id))}
+                >
+                  {selectedClinicId === String(clinic.clinic_id) ? 'Show route' : 'Route here'}
+                </button>
+              </li>
+            ))}
+          </ol>
+          : <p className="nearestClinicEmpty" role="status">No nearby clinics with mapped locations were found.</p>)}
+      </aside>}
+    </div>
     <p>Map data &copy; OpenStreetMap contributors.</p>
   </section>
 }
