@@ -1,10 +1,6 @@
-import { subscribeToQueryLogs } from '@/lib/query-monitor'
+import { getRecentQueryLogs, subscribeToQueryLogs } from '@/lib/query-monitor'
 
 export const GET = (request: Request) => {
-  if (process.env.NODE_ENV !== 'development') {
-    return new Response('Not found', { status: 404 })
-  }
-
   const encoder = new TextEncoder()
   let unsubscribe = () => {}
   let heartbeat: ReturnType<typeof setInterval> | undefined
@@ -21,6 +17,8 @@ export const GET = (request: Request) => {
         }
       }
 
+      // Send retained history first, then stream new queries.
+      for (const entry of getRecentQueryLogs()) send(entry)
       unsubscribe = subscribeToQueryLogs(send)
       heartbeat = setInterval(() => {
         try {

@@ -5,125 +5,152 @@ import {
   AlertCircle,
   CheckCircle2,
   ChevronDown,
-  ChevronUp,
+  ChevronRight,
   Database,
+  MessageSquare,
   X,
 } from 'lucide-react'
 import type { QueryMonitorEntry } from '@/lib/query-monitor'
 
-export function QueryMonitor({ enabled }: { enabled: boolean }) {
+export function QueryMonitor() {
   const [entries, setEntries] = useState<QueryMonitorEntry[]>([])
-  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [isOpen, setIsOpen] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!enabled) return
-
     const source = new EventSource('/api/dev/query-monitor')
-
     source.onmessage = (message) => {
       try {
         const entry = JSON.parse(message.data) as QueryMonitorEntry
-        setEntries((current) => [...current, entry].slice(-3))
+        setEntries((current) => {
+          if (current.some((item) => item.id === entry.id)) return current
+          return [...current, entry].slice(-500)
+        })
       } catch {
-        // Ignore malformed monitor events without affecting application behavior.
+        // Ignore malformed monitor events.
       }
     }
 
     return () => source.close()
-  }, [enabled])
+  }, [])
 
-  useEffect(() => {
-    if (!entries.length) return
-
-    const latest = entries[entries.length - 1]
-    const timeout = window.setTimeout(() => {
-      setEntries((current) => current.filter((entry) => entry.id !== latest.id))
-      setExpandedId((current) => (current === latest.id ? null : current))
-    }, 15_000)
-
-    return () => window.clearTimeout(timeout)
-  }, [entries])
-
-  if (!enabled || !entries.length) return null
+  const selected = entries.find((entry) => entry.id === selectedId) ?? null
 
   return (
-    <div
-      className="queryMonitorStack"
-      aria-live="polite"
-      aria-label="Database query activity"
-    >
-      {entries.map((entry) => {
-        const expanded = expandedId === entry.id
-        const failed = entry.level === 'error'
+    <>
+      <button
+        type="button"
+        className="queryMonitorLauncher"
+        aria-label="Open database query history"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((open) => !open)}
+      >
+        {isOpen ? <X size={21} /> : <Database size={21} />}
+        {entries.length > 0 && (
+          <span className="queryMonitorCount">{entries.length > 99 ? '99+' : entries.length}</span>
+        )}
+      </button>
 
-        return (
-          <section
-            className={`queryMonitorToast ${failed ? 'queryMonitorError' : ''}`}
-            key={entry.id}
-          >
-            <div className="queryMonitorHeading">
-              {failed ? <AlertCircle size={17} /> : <CheckCircle2 size={17} />}
-              <strong>{failed ? 'Query failed' : 'Query executed'}</strong>
-              <span className="queryMonitorDuration">{entry.durationMs} ms</span>
-              <button
-                type="button"
-                aria-label="Dismiss query log"
-                onClick={() =>
-                  setEntries((current) =>
-                    current.filter((item) => item.id !== entry.id),
+      {isOpen && (
+        <section className="queryMonitorPanel" aria-label="Database query monitor">
+          <header className="queryMonitorPanelHeader">
+            <div>
+              <strong>Database activity</strong>
+              <span>{entries.length} queries captured · development</span>
+            </div>
+            <button type="button" aria-label="Close query monitor" onClick={() => setIsOpen(false)}>
+              <X size={18} />
+            </button>
+          </header>
+
+          <div className="queryMonitorBody">
+            <div className="queryMonitorHistory">
+              <div className="queryMonitorSectionLabel">QUERY HISTORY</div>
+              {entries.length === 0 ? (
+                <div className="queryMonitorEmpty">
+                  <MessageSquare size={24} />
+                  <span>No queries captured yet.</span>
+                </div>
+              ) : (
+                [...entries].reverse().map((entry) => {
+                  const failed = entry.level === 'error'
+                  const active = entry.id === selectedId
+                  return (
+                    <button
+                      type="button"
+                      key={entry.id}
+                      className={`queryMonitorHistoryItem ${active ? 'active' : ''}`}
+                      onClick={() => setSelectedId(entry.id)}
+                    >
+                      {failed ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
+                      <span className="queryMonitorHistoryText">
+                        <strong>{entry.summary.split(' · ')[0]}</strong>
+                        <small>{entry.summary.split(' · ').slice(1).join(' · ')}</small>
+                      </span>
+                      <ChevronRight size={15} />
+                    </button>
                   )
-                }
-              >
-                <X size={16} />
-              </button>
+                })
+              )}
             </div>
 
-            <p className="queryMonitorSummary">{entry.summary}</p>
+            <div className="queryMonitorDetail">
+              {selected ? (
+                <>
+                  <div className="queryMonitorDetailTitle">
+                    <div>
+                      <strong>{selected.level === 'error' ? 'Query failed' : 'Query details'}</strong>
+                      <span>{new Date(Number(selected.id.split('-')[0])).toLocaleTimeString()}</span>
+                    </div>
+                    <span className={`queryMonitorStatus ${selected.level}`}>
+                      {selected.level === 'error' ? 'FAILED' : 'SUCCESS'}
+                    </span>
+                  </div>
 
-            {failed && entry.error && (
-              <p className="queryMonitorErrorText">
-                {entry.error.code ? `[${entry.error.code}] ` : ''}
-                {entry.error.message}
-              </p>
-            )}
+                  <div className="queryMonitorMetric">
+                    <span>Execution time</span>
+                    <strong>{selected.durationMs} ms</strong>
+                  </div>
 
-            <button
-              type="button"
-              className="queryMonitorExpand"
-              aria-expanded={expanded}
-              onClick={() =>
-                setExpandedId((current) =>
-                  current === entry.id ? null : entry.id,
-                )
-              }
-            >
-              <Database size={14} />
-              SQL and parameters
-              {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            </button>
+                  {selected.error && (
+                    <div className="queryMonitorErrorText">
+                      {selected.error.code ? `[${selected.error.code}] ` : ''}
+                      {selected.error.message}
+                    </div>
+                  )}
 
-            {expanded && (
-              <div className="queryMonitorDetails">
-                <strong>SQL</strong>
-                <pre>{entry.sql}</pre>
-                <strong>Parameters ({entry.parameters.length})</strong>
-                {entry.parameters.length ? (
-                  <ol>
-                    {entry.parameters.map((value, index) => (
-                      <li key={index}>
-                        <code>${index + 1}</code>
-                        <span>{value}</span>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p>None</p>
-                )}
-              </div>
-            )}
-          </section>
-        )
-      })}
-    </div>
+                  <div className="queryMonitorCodeLabel">SQL QUERY</div>
+                  <pre>{selected.sql}</pre>
+
+                  <div className="queryMonitorCodeLabel">
+                    PARAMETERS ({selected.parameters.length})
+                  </div>
+                  {selected.parameters.length ? (
+                    <ol className="queryMonitorParameters">
+                      {selected.parameters.map((value, index) => (
+                        <li key={index}>
+                          <code>${index + 1}</code>
+                          <span>{value}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="queryMonitorNoParams">No parameters</p>
+                  )}
+                </>
+              ) : (
+                <div className="queryMonitorEmpty queryMonitorSelectHint">
+                  <ChevronDown size={22} />
+                  <span>Select a query to inspect its SQL and parameters.</span>
+                </div>
+              )}
+            </div>
+          </div>
+          <footer className="queryMonitorPanelFooter">
+            History is kept in memory while the server process is running.
+          </footer>
+        </section>
+      )}
+    </>
   )
 }

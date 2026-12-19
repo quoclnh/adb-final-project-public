@@ -16,6 +16,7 @@ export type QueryMonitorEntry = {
 type MonitorState = {
   emitter: EventEmitter
   sequence: number
+  entries: QueryMonitorEntry[]
 }
 
 declare global {
@@ -29,6 +30,7 @@ function getState(): MonitorState {
     globalThis.__carewayQueryMonitor = {
       emitter: new EventEmitter(),
       sequence: 0,
+      entries: [],
     }
     globalThis.__carewayQueryMonitor.emitter.setMaxListeners(100)
   }
@@ -103,6 +105,8 @@ export function publishQueryLog(input: {
       : {}),
   }
 
+  state.entries.push(entry)
+  if (state.entries.length > 500) state.entries.shift()
   state.emitter.emit('query', entry)
 }
 
@@ -113,4 +117,8 @@ export function subscribeToQueryLogs(
   emitter.on('query', listener)
 
   return () => emitter.off('query', listener)
+}
+
+export function getRecentQueryLogs(limit = 500) {
+  return getState().entries.slice(-limit)
 }
