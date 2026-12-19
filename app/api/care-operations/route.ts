@@ -655,9 +655,9 @@ export async function POST(request: NextRequest) {
           // A repeated submission returns the same appointment: keep the files of the first one
           const identity = await sql<{ appointment_id: number }>`
             INSERT INTO public.appointment_request_identity (
-              appointment_id, document_type, synthetic_files_confirmed, consent_version, consent_accepted_at
+              appointment_id, document_type, consent_version, consent_accepted_at
             )
-            VALUES (${appointmentId}::integer, ${documentType}, TRUE, ${TELEMEDICINE_CONSENT_VERSION}, LOCALTIMESTAMP)
+            VALUES (${appointmentId}::integer, ${documentType}, ${TELEMEDICINE_CONSENT_VERSION}, LOCALTIMESTAMP)
             ON CONFLICT (appointment_id) DO NOTHING
             RETURNING appointment_id
           `.execute(transaction)
