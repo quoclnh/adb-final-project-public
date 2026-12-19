@@ -1,6 +1,17 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  FileImage,
+  MapPin,
+  Stethoscope,
+  UserRound,
+  X,
+} from "lucide-react";
 import "./visits.css";
 import { DispatchMap, type Coordinates } from "./DispatchMap";
 import { PatrolCarCoverageMap, type PatrolCarCoverageArea } from "./PatrolCarCoverageMap";
@@ -370,7 +381,7 @@ export function History({
       ) : null}
       {rows.slice(0, compact ? 3 : limit).map((r) => (
         <details
-          className="entry"
+          className="entry recordCard"
           key={r.id}
           onToggle={(e) => {
             if (e.currentTarget.open && role !== "Manager")
@@ -379,28 +390,47 @@ export function History({
               );
           }}
         >
-          <summary>
-            {r.day} · {r.patient} · {r.doctor}
-            {r.secret ? " · Restricted" : ""}
+          <summary className="recordCardSummary">
+            <span className="recordCardDate"><CalendarDays size={16} aria-hidden="true" />{r.day}</span>
+            <span className="recordCardPeople">
+              <span><UserRound size={15} aria-hidden="true" />{r.patient}</span>
+              <span><Stethoscope size={15} aria-hidden="true" />{r.doctor}</span>
+            </span>
+            {r.secret && <span className="recordRestricted">Restricted</span>}
+            <ChevronDown className="recordCardChevron" size={18} aria-hidden="true" />
           </summary>
-          <p>Symptoms · {r.symptoms}</p>
-          <p>Diagnosis · {r.diagnosis}</p>
-          <p>Treatment · {r.treatment}</p>
-          {r.agreements?.map((c) => (
-            <p key={c.kind}>
-              Consent · {c.kind} · {c.by} · {c.date}
-            </p>
-          ))}
-          {r.files?.map((f) => (
-            <p key={f.number}>
-              Evidence #{f.number} · {f.kind} · {f.size} bytes · {f.date}
-            </p>
-          ))}
-          {role === "Patient" && <RecordMedia patientId={actor} recordId={r.id} />}
+          <div className="recordCardBody">
+            <section className="recordSection">
+              <h3><ClipboardList size={16} aria-hidden="true" />Visit summary</h3>
+              <div className="recordSummaryGrid">
+                <div><span>Symptoms</span><p>{r.symptoms || "Not recorded"}</p></div>
+                <div><span>Diagnosis</span><p>{r.diagnosis || "Not recorded"}</p></div>
+                <div className="recordWide"><span>Treatment</span><p>{r.treatment || "Not recorded"}</p></div>
+              </div>
+            </section>
+            {!!r.agreements?.length && <section className="recordSection">
+              <h3>Consents</h3>
+              <div className="recordTagList">{r.agreements.map((c) => (
+                <span className="recordTag" key={c.kind}>{c.kind} · {c.by} · {c.date}</span>
+              ))}</div>
+            </section>}
+            {!!r.files?.length && <section className="recordSection">
+              <h3><FileImage size={16} aria-hidden="true" />Evidence on file</h3>
+              <div className="recordEvidenceList">{r.files.map((f) => (
+                <div className="recordEvidenceItem" key={f.number}>
+                  <strong>Evidence #{f.number} · {f.kind}</strong>
+                  <span>{f.size} bytes · {f.date}</span>
+                </div>
+              ))}</div>
+            </section>}
+            {role === "Patient" && <RecordMedia patientId={actor} recordId={r.id} />}
           {r.secret && role === "Doctor" && (
-            <>
-              <p>Private reason · {r.reason}</p>
+            <section className="recordSection recordPrivateSection">
+              <h3>Restricted information</h3>
+              <p>{r.reason || "No private reason provided."}</p>
               <button
+                type="button"
+                className="recordReleaseButton"
                 onClick={async () => {
                   if (confirm("Release this diagnosis to the patient?"))
                     try {
@@ -414,12 +444,13 @@ export function History({
               >
                 Release diagnosis
               </button>
-            </>
+            </section>
           )}
+          </div>
         </details>
       ))}
       {!compact && rows.length > limit && (
-        <button onClick={() => more(limit + 20)}>Show more records</button>
+        <button className="recordShowMore" type="button" onClick={() => more(limit + 20)}>Show more records</button>
       )}
     </div>
   );
@@ -439,6 +470,9 @@ function Actions({ visit: v, role, actor, refresh }: Props & { visit: Visit }) {
     manager ? url + "&visit=" + v.id + "&location=" + v.patientId : "",
     revision,
   );
+  const visitDate = new Date(`${v.day}T12:00:00`);
+  const visitMonth = visitDate.toLocaleDateString("en-US", { month: "short" });
+  const visitDay = visitDate.toLocaleDateString("en-US", { day: "numeric" });
   async function act(action: string, data: object = {}) {
     wait(true);
     fail("");
@@ -458,21 +492,30 @@ function Actions({ visit: v, role, actor, refresh }: Props & { visit: Visit }) {
   }
   return (
     <fieldset className="liveActions" disabled={busy}>
-      <strong>
-        #{v.id} · {v.patient} · {v.doctor}
-      </strong>
-      <p>
-        {v.day} · {v.time}–{v.ended.slice(11, 16)} · {label(v)}
-      </p>
-      {v.address && (
-        <p>
-          Pickup · {v.address} → {v.clinic}
-          {v.route ? " · Route #" + v.route : ""}
-        </p>
-      )}
+      <header className="visit visitActionHeader">
+        <div className="datebox visitActionDatebox" aria-label={`Appointment date ${v.day}`}>
+          <small>{visitMonth}</small>
+          <b>{visitDay}</b>
+        </div>
+        <div className="vinfo visitActionPerson">
+          <strong>{v.patient}</strong>
+          <small>Appointment #{v.id} · {v.mode}</small>
+          <small>{v.doctor} · {v.time}–{v.ended.slice(11, 16)} · {v.status}</small>
+        </div>
+        <span className="visitStageBadge">{label(v)}</span>
+      </header>
+      <div className="visitActionFacts">
+        <div><CalendarDays size={17} aria-hidden="true"/><span><b>{v.day}</b><small>{v.time}–{v.ended.slice(11, 16)}</small></span></div>
+        {v.address && <div><MapPin size={17} aria-hidden="true"/><span><b>Pickup</b><small>{v.address} → {v.clinic}{v.route ? ` · Route #${v.route}` : ""}</small></span></div>}
+      </div>
       {manager && (
-        <>
+        <section className="visitActionSection">
+          <div className="visitActionSectionHeading">
+            <span className="visitActionStep">1</span>
+            <div><h4>Assign transport</h4><p>Choose an eligible patrol car for this pickup.</p></div>
+          </div>
           <form
+            className="visitAssignmentForm"
             key={revision}
             onSubmit={(e) => {
               e.preventDefault();
@@ -541,31 +584,40 @@ function Actions({ visit: v, role, actor, refresh }: Props & { visit: Visit }) {
               </button>
             </div>
           </form>
-          {v.stage === "assigned" && (
-            <button className="primary" onClick={() => act("approve")}>
+          {v.stage === "assigned" && <div className="visitNextStep">
+            <div className="visitActionSectionHeading">
+              <span className="visitActionStep">2</span>
+              <div><h4>Review route</h4><p>Confirm the route before dispatch.</p></div>
+            </div>
+            <button className="primary" type="button" onClick={() => act("approve")}>
               Approve route for Car {v.car}
             </button>
-          )}
-        </>
+          </div>}
+        </section>
       )}
-      {role === "Admin" && v.stage === "approved" && (
-        <button className="primary" onClick={() => act("pickup")}>
-          Record pickup
-        </button>
-      )}
-      {role === "Admin" && v.stage === "transport" && (
-        <button className="primary" onClick={() => act("arrive")}>
-          Record clinic arrival
-        </button>
+      {role === "Admin" && (v.stage === "approved" || v.stage === "transport") && (
+        <section className="visitActionSection">
+          <div className="visitActionSectionHeading">
+            <span className="visitActionStep">Next</span>
+            <div><h4>Transport progress</h4><p>Update the visit status at the appropriate handoff.</p></div>
+          </div>
+          {v.stage === "approved" && <button className="primary" type="button" onClick={() => act("pickup")}>Record pickup</button>}
+          {v.stage === "transport" && <button className="primary" type="button" onClick={() => act("arrive")}>Record clinic arrival</button>}
+        </section>
       )}
       {doctor && <p>Consent · {v.consents?.join(", ") || "None recorded"}</p>}
       {doctor && (
         <form
+          className="visitDoctorForm"
           onSubmit={(e) => {
             e.preventDefault();
             act("finish", Object.fromEntries(new FormData(e.currentTarget)));
           }}
         >
+          <div className="visitActionSectionHeading">
+            <span className="visitActionStep">Next</span>
+            <div><h4>Consultation record</h4><p>Complete the visit notes and submit to finish this consultation.</p></div>
+          </div>
           <label>
             Symptoms
             <textarea
@@ -636,36 +688,50 @@ export function VisitBoard(props: Props & { visits: Visit[]; page: string }) {
   }, [current, selected]);
   if (!current && !q && page === "Overview") return null;
   return (
-    <section className="panel live">
-      <h2>
+    <section className="panel live visitBoardPanel">
+      <header className="visitBoardHeader">
+        <div>
+          <span className="visitBoardEyebrow">Care operations</span>
+          <h2>
         {role === "Doctor"
           ? "Consultations"
           : role === "Manager"
             ? "Assign pickup cars"
             : "Transport queue"}{" "}
-        · {queue.length}
-      </h2>
+          </h2>
+          <p>Review the queue, select a visit, and continue with the next care step.</p>
+        </div>
+        <span className="visitBoardCount">{queue.length} {queue.length === 1 ? "visit" : "visits"}</span>
+      </header>
       {!current && !q ? (
-        <p>No visits awaiting action.</p>
+        <p className="visitBoardEmpty">No visits awaiting action.</p>
       ) : (
         <>
-          <input
-            aria-label="Search appointments"
-            placeholder="Filter by patient, doctor, date or number"
-            value={q}
-            onChange={(e) => search(e.target.value)}
-          />
-          <select
-            aria-label="Choose appointment"
-            value={current?.id || ""}
-            onChange={(e) => choose(+e.target.value)}
-          >
-            {queue.map((v) => (
-              <option value={v.id} key={v.id}>
-                #{v.id} · {v.patient} · {v.day} {v.time} · {label(v)}
-              </option>
-            ))}
-          </select>
+          <div className="visitBoardControls">
+            <label>
+              <span>Find a visit</span>
+              <input
+                aria-label="Search appointments"
+                placeholder="Patient, doctor, date or number"
+                value={q}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+            <label>
+              <span>Selected appointment</span>
+              <select
+                aria-label="Choose appointment"
+                value={current?.id || ""}
+                onChange={(e) => choose(+e.target.value)}
+              >
+                {queue.map((v) => (
+                  <option value={v.id} key={v.id}>
+                    #{v.id} · {v.patient} · {v.day} {v.time} · {label(v)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           {current ? (
             <Actions
               key={current.id + ":" + current.stage + ":" + current.car}
@@ -836,11 +902,13 @@ function RecordMedia({ patientId, recordId }: { patientId: number; recordId: num
   const [media, setMedia] = useState<{ request: Media[]; doctor: Media[] } | null>(null);
   const [open, setOpen] = useState<"request" | "doctor" | null>(null);
   const [problem, setProblem] = useState("");
+  const [loading, setLoading] = useState(false);
 
   async function show(which: "request" | "doctor") {
     if (open === which) return setOpen(null);
     setProblem("");
     if (!media) {
+      setLoading(true);
       try {
         const response = await fetch(
           `/api/patients/${patientId}/medical-records/${recordId}/media`,
@@ -852,6 +920,8 @@ function RecordMedia({ patientId, recordId }: { patientId: number; recordId: num
       } catch (e) {
         setProblem((e as Error).message);
         return;
+      } finally {
+        setLoading(false);
       }
     }
     setOpen(which);
@@ -859,40 +929,52 @@ function RecordMedia({ patientId, recordId }: { patientId: number; recordId: num
 
   const items = media && open ? media[open] : [];
   return (
-    <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button type="button" aria-pressed={open === "request"} onClick={() => void show("request")}>
-          {open === "request" ? "Hide my uploads" : "My pictures and videos"}
+    <section className="recordMedia">
+      <header className="recordMediaHeader">
+        <div>
+          <h3><FileImage size={17} aria-hidden="true" />Pictures &amp; videos</h3>
+          <p>Browse files attached to this medical record.</p>
+        </div>
+        {open && <button className="recordMediaClose" type="button" onClick={() => setOpen(null)}>Close</button>}
+      </header>
+      <div className="recordMediaTabs" role="group" aria-label="Choose whose media to view">
+        <button className={`recordMediaTab ${open === "request" ? "active" : ""}`} type="button" aria-pressed={open === "request"} disabled={loading} onClick={() => void show("request")}>
+          <span>My pictures and videos</span>
+          {media && <small>{media.request.length}</small>}
         </button>
-        <button type="button" aria-pressed={open === "doctor"} onClick={() => void show("doctor")}>
-          {open === "doctor" ? "Hide doctor files" : "Doctor's pictures and videos"}
+        <button className={`recordMediaTab ${open === "doctor" ? "active" : ""}`} type="button" aria-pressed={open === "doctor"} disabled={loading} onClick={() => void show("doctor")}>
+          <span>Doctor&apos;s pictures and videos</span>
+          {media && <small>{media.doctor.length}</small>}
         </button>
       </div>
-      {problem && <p role="alert">{problem}</p>}
-      {open && !items.length && (
-        <p>
+      {problem && <p className="recordMediaError" role="alert">{problem}</p>}
+      {loading && <p className="recordMediaLoading" role="status">Loading pictures and videos…</p>}
+      {open && !loading && !items.length && (
+        <p className="recordMediaEmpty">
           {open === "request"
             ? "You did not upload a picture or video with this request."
             : "The doctor did not add pictures or videos to this record."}
         </p>
       )}
       {open && items.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 12 }}>
+        <div className="recordMediaGrid">
           {items.map((m) => (
-            <figure key={m.url} style={{ margin: 0, border: "1px solid #e2e8f0", borderRadius: 10, padding: 8, background: "#fff" }}>
-              {m.kind === "video" ? (
-                <video src={m.url} controls preload="metadata" style={{ width: "100%", maxHeight: 200, borderRadius: 6 }} />
-              ) : (
-                <a href={m.url} target="_blank" rel="noreferrer">
+            <figure className="recordMediaItem" key={m.url}>
+              <div className="recordMediaPreview">
+                {m.kind === "video" ? (
+                  <video src={m.url} controls preload="metadata" aria-label={m.label} />
+                ) : (
+                  <a href={m.url} target="_blank" rel="noreferrer" aria-label={`Open full-size image: ${m.label}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={m.url} alt={m.label} style={{ width: "100%", maxHeight: 200, objectFit: "contain", borderRadius: 6 }} />
-                </a>
-              )}
-              <figcaption style={{ fontSize: 13, marginTop: 6 }}>{m.label}</figcaption>
+                    <img src={m.url} alt={m.label} />
+                  </a>
+                )}
+              </div>
+              <figcaption><span className="recordMediaType">{m.kind}</span><span>{m.label}</span></figcaption>
             </figure>
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }
