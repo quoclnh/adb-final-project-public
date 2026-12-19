@@ -865,10 +865,18 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
           : 'No appointments are assigned to this doctor.'}</p>}
         {appointments.map(appointment => {
           const expanded = expandedAppointmentId === appointment.appointment_id
-          return <div className={`careOperationsCardShell ${selectedId === appointment.appointment_id ? 'selected' : ''}`} key={appointment.appointment_id}>
+          return <div className={`careOperationsCardShell ${selectedId === appointment.appointment_id ? 'selected' : ''}`} key={appointment.appointment_id}
+            style={{ cursor: 'pointer' }}
+            onClick={event => {
+              // a click anywhere on the card, outside its buttons and opened details, acts like the card button
+              const target = event.target as HTMLElement
+              if (target.closest('button, a, input, select, textarea, .careOperationsExpandedDetails')) return
+              event.currentTarget.querySelector<HTMLButtonElement>('.careOperationsCardMain')?.click()
+            }}>
             <button
               type="button"
               className="careOperationsCardMain"
+              style={{ width: '100%', alignSelf: 'stretch', border: 0, background: 'transparent', boxShadow: 'none' }}
               aria-expanded={expanded}
               aria-controls={`appointment-details-${appointment.appointment_id}`}
               onClick={() => {
@@ -1446,16 +1454,27 @@ function AppointmentExpandedDetails({ appointment }: { appointment: Appointment 
       <h3><Stethoscope size={16} aria-hidden="true"/> Care needs</h3>
       <dl className="careOperationsDetailGrid">
         <div className="careOperationsDetailWide"><dt>Symptoms</dt><dd>{appointment.symptoms || appointment.request_symptoms || 'Not provided'}</dd></div>
-        <div className="careOperationsDetailWide"><dt>Pickup location</dt><dd>{appointment.pickup_address || appointment.patient_address || 'Address not available'}</dd></div>
+        {appointment.appointment_type !== 'Online consultation' &&
+          <div className="careOperationsDetailWide"><dt>Pickup location</dt><dd>{appointment.pickup_address || appointment.patient_address || 'Address not available'}</dd></div>}
       </dl>
     </section>
     <section className="careOperationsDetailGroup">
-      <h3><CarFront size={16} aria-hidden="true"/> Care team &amp; transport</h3>
-      <dl className="careOperationsDetailGrid">
-        <div><dt>Doctor</dt><dd>{appointment.doctor_name || 'Awaiting assignment'}</dd></div>
-        <div><dt>Patrol car</dt><dd>{appointment.patrol_car_id ? `Car ${appointment.patrol_car_id}` : 'Awaiting assignment'}</dd></div>
-        <div className="careOperationsDetailWide"><dt>Clinic</dt><dd>{appointment.clinic_address || 'Clinic not assigned'}</dd></div>
-      </dl>
+      {appointment.appointment_type === 'Online consultation'
+        ? <>
+            <h3><Stethoscope size={16} aria-hidden="true"/> Care team</h3>
+            <dl className="careOperationsDetailGrid">
+              <div><dt>Doctor</dt><dd>{appointment.doctor_name || 'Awaiting assignment'}</dd></div>
+              <div><dt>Clinic</dt><dd>{appointment.clinic_address || 'Clinic not assigned'}</dd></div>
+            </dl>
+          </>
+        : <>
+            <h3><CarFront size={16} aria-hidden="true"/> Care team &amp; transport</h3>
+            <dl className="careOperationsDetailGrid">
+              <div><dt>Doctor</dt><dd>{appointment.doctor_name || 'Awaiting assignment'}</dd></div>
+              <div><dt>Patrol car</dt><dd>{appointment.patrol_car_id ? `Car ${appointment.patrol_car_id}` : 'Awaiting assignment'}</dd></div>
+              <div className="careOperationsDetailWide"><dt>Clinic</dt><dd>{appointment.clinic_address || 'Clinic not assigned'}</dd></div>
+            </dl>
+          </>}
     </section>
     {!!appointment.route_legs?.length && <section className="careOperationsDetailGroup careOperationsExpandedRoute">
       <h3><MapPin size={16} aria-hidden="true"/> Approved route <span>{appointment.route_legs.length} leg{appointment.route_legs.length === 1 ? '' : 's'}</span></h3>
