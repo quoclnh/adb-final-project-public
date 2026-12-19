@@ -61,7 +61,7 @@
 }
 .visitBoardControls {
   display: grid;
-  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 14px;
   border: 1px solid #e1ebe8;
@@ -74,6 +74,91 @@
   min-width: 0;
   font-size: 12px;
   font-weight: 700;
+}
+.visitBoardList {
+  display: grid;
+  min-width: 0;
+}
+.live .visitBoardRow {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  width: 100%;
+  min-width: 0;
+  padding: 13px 0;
+  border: 0;
+  border-bottom: 1px solid #e1e9e8;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background .16s ease;
+}
+.live .visitBoardRow:last-child {
+  border-bottom: 0;
+}
+.live .visitBoardRow:hover,
+.live .visitBoardRow[aria-pressed="true"] {
+  background: #f7fbfa;
+}
+.live .visitBoardDatebox {
+  display: grid;
+  flex: 0 0 64px;
+  width: 64px;
+  min-height: 66px;
+  place-content: center;
+  gap: 1px;
+  padding: 5px;
+  border-color: #d7e5e3;
+  border-radius: 11px;
+  background: #f0f6f5;
+  color: #234f4c;
+}
+.live .visitBoardDatebox small {
+  display: block;
+  color: #587672;
+  font-size: 10px;
+  line-height: 1.2;
+}
+.live .visitBoardDatebox b {
+  display: block;
+  font-size: 24px;
+  line-height: 1.1;
+}
+.visitBoardRowInfo {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.visitBoardRowInfo strong {
+  color: #172e45;
+  font-size: 15px;
+}
+.visitBoardRowInfo small {
+  color: #617875;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.visitBoardRowChevron {
+  display: grid;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid #d9e6e4;
+  border-radius: 50%;
+  background: #f5f9f8;
+  color: #496d68;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.visitBoardRow[aria-pressed="true"] .visitBoardRowChevron,
+.visitBoardRow:hover .visitBoardRowChevron {
+  border-color: #b7d2ca;
+  background: #eaf5f0;
+  color: #286651;
 }
 .liveActions,
 .live .entry {
@@ -184,17 +269,11 @@
   background: #fff;
 }
 .visitActionHeader {
+  display: flex;
   justify-content: flex-start;
   gap: 16px;
   padding-bottom: 14px;
   border-bottom: 1px solid #e7eeec;
-}
-.visitActionDatebox {
-  flex: 0 0 54px;
-  padding: 6px 4px;
-  border-color: #d3e4e2;
-  background: #edf5f2;
-  color: #286651;
 }
 .visitActionPerson {
   display: grid;
@@ -339,6 +418,9 @@
   border-color: #dce8e5;
   background: white;
   transition: border-color .16s ease, box-shadow .16s ease;
+}
+.live .entry.recordCard {
+  padding: 0;
 }
 .live .recordCard:hover {
   border-color: #a9cbc2;
@@ -849,12 +931,28 @@
   .recordMediaTabs {
     grid-template-columns: 1fr;
   }
+  .live .visitBoardRow {
+    gap: 11px;
+  }
+  .live .visitBoardDatebox {
+    flex-basis: 54px;
+    width: 54px;
+    min-height: 60px;
+  }
+  .live .visitBoardDatebox b {
+    font-size: 21px;
+  }
+  .visitBoardRowInfo small {
+    font-size: 12px;
+  }
+  .visitBoardRowChevron {
+    flex-basis: 38px;
+    width: 38px;
+    height: 38px;
+  }
   .visitActionHeader {
     align-items: flex-start;
     gap: 10px;
-  }
-  .visitActionDatebox {
-    flex-basis: 48px;
   }
   .visitActionPerson {
     flex-basis: calc(100% - 130px);

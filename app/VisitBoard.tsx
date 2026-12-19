@@ -9,7 +9,6 @@ import {
   FileImage,
   MapPin,
   Stethoscope,
-  UserRound,
   X,
 } from "lucide-react";
 import "./visits.css";
@@ -393,7 +392,6 @@ export function History({
           <summary className="recordCardSummary">
             <span className="recordCardDate"><CalendarDays size={16} aria-hidden="true" />{r.day}</span>
             <span className="recordCardPeople">
-              <span><UserRound size={15} aria-hidden="true" />{r.patient}</span>
               <span><Stethoscope size={15} aria-hidden="true" />{r.doctor}</span>
             </span>
             {r.secret && <span className="recordRestricted">Restricted</span>}
@@ -470,9 +468,6 @@ function Actions({ visit: v, role, actor, refresh }: Props & { visit: Visit }) {
     manager ? url + "&visit=" + v.id + "&location=" + v.patientId : "",
     revision,
   );
-  const visitDate = new Date(`${v.day}T12:00:00`);
-  const visitMonth = visitDate.toLocaleDateString("en-US", { month: "short" });
-  const visitDay = visitDate.toLocaleDateString("en-US", { day: "numeric" });
   async function act(action: string, data: object = {}) {
     wait(true);
     fail("");
@@ -492,20 +487,15 @@ function Actions({ visit: v, role, actor, refresh }: Props & { visit: Visit }) {
   }
   return (
     <fieldset className="liveActions" disabled={busy}>
-      <header className="visit visitActionHeader">
-        <div className="datebox visitActionDatebox" aria-label={`Appointment date ${v.day}`}>
-          <small>{visitMonth}</small>
-          <b>{visitDay}</b>
-        </div>
-        <div className="vinfo visitActionPerson">
-          <strong>{v.patient}</strong>
-          <small>Appointment #{v.id} · {v.mode}</small>
-          <small>{v.doctor} · {v.time}–{v.ended.slice(11, 16)} · {v.status}</small>
+      <header className="visitActionHeader">
+        <div className="visitActionPerson">
+          <span className="visitBoardEyebrow">Selected appointment #{v.id}</span>
+          <strong>{manager ? "Transport assignment" : doctor ? "Consultation" : "Transport update"}</strong>
+          <small>{v.patient} · {v.doctor}</small>
         </div>
         <span className="visitStageBadge">{label(v)}</span>
       </header>
       <div className="visitActionFacts">
-        <div><CalendarDays size={17} aria-hidden="true"/><span><b>{v.day}</b><small>{v.time}–{v.ended.slice(11, 16)}</small></span></div>
         {v.address && <div><MapPin size={17} aria-hidden="true"/><span><b>Pickup</b><small>{v.address} → {v.clinic}{v.route ? ` · Route #${v.route}` : ""}</small></span></div>}
       </div>
       {manager && (
@@ -717,21 +707,33 @@ export function VisitBoard(props: Props & { visits: Visit[]; page: string }) {
                 onChange={(e) => search(e.target.value)}
               />
             </label>
-            <label>
-              <span>Selected appointment</span>
-              <select
-                aria-label="Choose appointment"
-                value={current?.id || ""}
-                onChange={(e) => choose(+e.target.value)}
-              >
-                {queue.map((v) => (
-                  <option value={v.id} key={v.id}>
-                    #{v.id} · {v.patient} · {v.day} {v.time} · {label(v)}
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
+          {queue.length > 0 && <div className="visitBoardList" role="group" aria-label="Visits awaiting action">
+            {queue.map((visit) => {
+              const date = new Date(`${visit.day}T12:00:00`);
+              const month = date.toLocaleDateString("en-US", { month: "short" });
+              const day = date.toLocaleDateString("en-US", { day: "numeric" });
+              return <button
+                type="button"
+                key={visit.id}
+                className="visitBoardRow"
+                aria-pressed={current?.id === visit.id}
+                aria-label={`Select appointment ${visit.id} for ${visit.patient}`}
+                onClick={() => choose(visit.id)}
+              >
+                <span className="datebox visitBoardDatebox" aria-hidden="true">
+                  <small>{month}</small>
+                  <b>{day}</b>
+                </span>
+                <span className="vinfo visitBoardRowInfo">
+                  <strong>{visit.patient}</strong>
+                  <small>Appointment #{visit.id} · {visit.mode}</small>
+                  <small>{visit.doctor} · {visit.time} · {visit.status}</small>
+                </span>
+                <span className="visitBoardRowChevron" aria-hidden="true"><ChevronDown size={19}/></span>
+              </button>
+            })}
+          </div>}
           {current ? (
             <Actions
               key={current.id + ":" + current.stage + ":" + current.car}
