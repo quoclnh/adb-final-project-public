@@ -1,5 +1,6 @@
 import { Kysely, PostgresDialect } from 'kysely'
 import { Pool } from 'pg'
+import { publishQueryLog } from './query-monitor'
 
 interface Database {
   patient: {
@@ -23,4 +24,13 @@ export const pool = new Pool(
 
 export const db = new Kysely<Database>({
   dialect: new PostgresDialect({ pool }),
+  log(event) {
+    publishQueryLog({
+      level: event.level,
+      sql: event.query.sql,
+      parameters: event.query.parameters,
+      durationMs: event.queryDurationMillis,
+      ...(event.level === 'error' ? { error: event.error } : {}),
+    })
+  },
 })

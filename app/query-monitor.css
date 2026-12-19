@@ -1,0 +1,123 @@
+.queryMonitorStack {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 30;
+  display: grid;
+  gap: 10px;
+  width: min(520px, calc(100vw - 36px));
+  max-height: min(70vh, 720px);
+  overflow: auto;
+  pointer-events: none;
+}
+
+.queryMonitorToast {
+  pointer-events: auto;
+  padding: 13px 15px;
+  background: #fff;
+  color: #173047;
+  border: 1px solid #cfe0dc;
+  border-left: 4px solid #0f766e;
+  border-radius: 11px;
+  box-shadow: 0 8px 28px #193b4a24;
+  font-size: 13px;
+}
+
+.queryMonitorError {
+  border-left-color: #c2410c;
+}
+
+.queryMonitorHeading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #0f766e;
+}
+
+.queryMonitorError .queryMonitorHeading {
+  color: #c2410c;
+}
+
+.queryMonitorHeading strong {
+  flex: 1;
+  color: #173047;
+}
+
+.queryMonitorDuration {
+  color: #647988;
+  font-variant-numeric: tabular-nums;
+}
+
+.queryMonitorHeading button,
+.queryMonitorExpand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: #526b78;
+  padding: 3px;
+}
+
+.queryMonitorSummary {
+  margin: 7px 0;
+  color: #526b78;
+}
+
+.queryMonitorErrorText {
+  margin: 6px 0;
+  color: #b42318;
+  overflow-wrap: anywhere;
+}
+
+.queryMonitorExpand {
+  color: #0f766e;
+  font-weight: 650;
+}
+
+.queryMonitorDetails {
+  margin-top: 9px;
+  border-top: 1px solid #e3e9ed;
+  padding-top: 9px;
+  min-width: 0;
+}
+
+.queryMonitorDetails pre {
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #f4f7f8;
+  border-radius: 7px;
+  padding: 10px;
+  color: #18394c;
+  font: 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.queryMonitorDetails ol {
+  margin: 7px 0 0;
+  padding-left: 25px;
+}
+
+.queryMonitorDetails li {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+
+.queryMonitorDetails li code {
+  display: inline-block;
+  min-width: 32px;
+  color: #0f766e;
+}
+
+.queryMonitorDetails li span {
+  color: #435b6a;
+}
+
+@media (max-width: 600px) {
+  .queryMonitorStack {
+    right: 10px;
+    bottom: 10px;
+    width: calc(100vw - 20px);
+  }
+}
