@@ -1,7 +1,7 @@
 .queryMonitorLauncher {
   position: fixed;
   right: 22px;
-  bottom: 22px;
+  bottom: 64px;
   z-index: 80;
   width: 54px;
   height: 54px;
