@@ -64,13 +64,31 @@
   color: #748792;
   font-size: 11px;
 }
-.queryMonitorPanelHeader button {
+.queryMonitorPanelHeader button,
+.queryMonitorSectionLabel button {
   display: grid;
   place-items: center;
   border: 0;
   background: transparent;
   color: #647985;
   cursor: pointer;
+}
+.queryMonitorPanelHeader button:disabled,
+.queryMonitorSectionLabel button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+.queryMonitorSpinner {
+  animation: queryMonitorSpin .8s linear infinite;
+}
+.queryMonitorClearError {
+  margin: 0;
+  padding: 8px 14px;
+  color: #a12c2c;
+  font-size: 11px;
+}
+@keyframes queryMonitorSpin {
+  to { transform: rotate(360deg); }
 }
 .queryMonitorBody {
   display: grid;
@@ -89,6 +107,12 @@
   font-size: 10px;
   font-weight: 750;
   letter-spacing: .08em;
+}
+.queryMonitorSectionLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
 }
 .queryMonitorHistoryItem {
   display: flex;
@@ -191,13 +215,17 @@
   color: #82939a;
   text-align: center;
 }
-.queryMonitorSelectHint { height: 100%; align-content: center; }
+.queryMonitorSelectHint {
+  height: 100%;
+  align-content: center;
+}
 .queryMonitorPanelFooter {
   justify-content: flex-start;
   border-top: 1px solid #e7edef;
   border-bottom: 0;
   color: #84959d;
   font-size: 10px;
+  margin: 0;
 }
 @media (max-width: 650px) {
   .queryMonitorLauncher { right: 14px; bottom: 14px; }

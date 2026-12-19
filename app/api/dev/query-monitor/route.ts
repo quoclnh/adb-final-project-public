@@ -1,8 +1,14 @@
-import { getRecentQueryLogs, subscribeToQueryLogs } from '@/lib/query-monitor'
+import {
+  clearQueryLogs,
+  getRecentQueryLogs,
+  subscribeToQueryLogClears,
+  subscribeToQueryLogs,
+} from '@/lib/query-monitor'
 
 export const GET = (request: Request) => {
   const encoder = new TextEncoder()
   let unsubscribe = () => {}
+  let unsubscribeClear = () => {}
   let heartbeat: ReturnType<typeof setInterval> | undefined
 
   const stream = new ReadableStream<Uint8Array>({
@@ -16,10 +22,18 @@ export const GET = (request: Request) => {
           // The client may have disconnected.
         }
       }
+      const sendClear = () => {
+        try {
+          controller.enqueue(encoder.encode('event: clear\ndata: {}\n\n'))
+        } catch {
+          // The client may have disconnected.
+        }
+      }
 
       // Send retained history first, then stream new queries.
       for (const entry of getRecentQueryLogs()) send(entry)
       unsubscribe = subscribeToQueryLogs(send)
+      unsubscribeClear = subscribeToQueryLogClears(sendClear)
       heartbeat = setInterval(() => {
         try {
           controller.enqueue(encoder.encode(': keep-alive\n\n'))
@@ -32,6 +46,7 @@ export const GET = (request: Request) => {
         'abort',
         () => {
           unsubscribe()
+          unsubscribeClear()
           if (heartbeat) clearInterval(heartbeat)
           try {
             controller.close()
@@ -44,6 +59,7 @@ export const GET = (request: Request) => {
     },
     cancel() {
       unsubscribe()
+      unsubscribeClear()
       if (heartbeat) clearInterval(heartbeat)
     },
   })
@@ -56,4 +72,9 @@ export const GET = (request: Request) => {
       'X-Accel-Buffering': 'no',
     },
   })
+}
+
+export const DELETE = () => {
+  clearQueryLogs()
+  return new Response(null, { status: 204 })
 }
