@@ -328,13 +328,6 @@ export default function EvidenceRetention() {
                             Confirm no continuing hold applies. Deletion cannot
                             be undone.
                           </p>
-                          {!f.managed && (
-                            <p>
-                              Verify that this legacy file was removed
-                              externally or has no stored object. Only metadata
-                              will be deleted.
-                            </p>
-                          )}
                           <label>
                             Type DELETE {id}
                             <input name="confirm" autoComplete="off" required />

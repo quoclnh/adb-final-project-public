@@ -16,6 +16,7 @@ type CompletedVisit = {
   status: string
   medical_record_id: number | null
   is_diagnosis_secret: boolean
+  secret_reason?: string | null
   diagnosis_datetime: string | null
   symptoms: string | null
   diagnosis: string | null
@@ -144,12 +145,11 @@ export function DoctorVisitHistory({
         </button>
         {accessLogError?.visitId === visit.appointment_id && <p role="alert">{accessLogError.message}</p>}
         {expandedVisitId === visit.appointment_id && <div className="doctorVisitDetails" id={`visit-details-${visit.appointment_id}`}>
-          {visit.is_diagnosis_secret
-            ? <div className="doctorVisitNotice" role="status">
-                <strong>Confidential medical record</strong>
-                <p>Please meet with the doctor directly to discuss this record.</p>
-              </div>
-            : visit.medical_record_id
+          {visit.is_diagnosis_secret && <div className="doctorVisitNotice" role="status">
+                <strong>Secret record</strong>
+                <p>The patient sees only that the result is confidential. Reason: {visit.secret_reason || 'not given'}</p>
+              </div>}
+          {visit.medical_record_id
               ? <>
                   <div className="doctorVisitDetailsHeader">
                     <h3>Record #{visit.medical_record_id}</h3>

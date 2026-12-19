@@ -514,8 +514,20 @@ export async function GET(request: NextRequest) {
         `.execute(db),
         sql`SELECT * FROM public.find_nearby_available_cars_for_appointment(${appointmentId}::integer, 10::integer)`.execute(db),
         sql`SELECT * FROM public.get_appointment_assignment_history(${appointmentId}::integer)`.execute(db),
-        sql<{ route_plan_id: number }>`
-          SELECT * FROM public.get_appointment_route_plan_comparison(${appointmentId}::integer)
+        sql<{
+          route_plan_id: number
+          plan_type: string
+          plan_status: string
+          route_color: string
+          leg_order: number
+          leg_type: string
+          distance_m: number | null
+          travel_time: string | null
+          path_geojson: string
+        }>`
+          SELECT route_plan_id, plan_type, plan_status, route_color, leg_order,
+                 leg_type, distance_m, travel_time::text AS travel_time, path_geojson
+          FROM public.get_appointment_route_plan_comparison(${appointmentId}::integer)
         `.execute(db),
       ])
       const [replacementDoctors, replacementCars] = includeReplacementSuggestions
@@ -581,10 +593,36 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    const appointments = await sql<Record<string, unknown> & { scheduled_start: string | null }>`
-      SELECT * FROM public.get_manager_appointments_for_period(
+    const routeableOnly = query.get('routeable') === '1'
+    const appointments = await sql<Record<string, unknown> & {
+      scheduled_start: string | null
+      appointment_type: string | null
+    }>`
+      SELECT queue.*, a.appointment_type
+      FROM public.get_manager_appointments_for_period(
         '0001-01-01'::timestamp, '9999-12-31'::timestamp
-      )
+      ) AS queue
+      JOIN public.appointment a USING (appointment_id)
+      ${routeableOnly ? sql`
+        WHERE a.appointment_type = 'Clinic pickup'
+          AND queue.status NOT IN ('cancelled', 'completed')
+          AND queue.scheduled_start >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Taipei')
+          AND queue.doctor_id IS NOT NULL
+          AND queue.clinic_id IS NOT NULL
+          AND queue.patrol_car_id IS NOT NULL
+          AND queue.pickup_location_geojson IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM public.patrol_car pc
+            WHERE pc.patrol_car_id = queue.patrol_car_id
+              AND pc.current_location IS NOT NULL
+          )
+          AND EXISTS (
+            SELECT 1 FROM public.clinic c
+            WHERE c.clinic_id = queue.clinic_id
+              AND c.clinic_location IS NOT NULL
+          )
+      ` : sql``}
+      ORDER BY queue.scheduled_start, queue.priority DESC, queue.appointment_id
     `.execute(db)
     const traffic = await sql`
       SELECT * FROM public.get_active_traffic_conditions(LOCALTIMESTAMP)
