@@ -84,7 +84,7 @@ export function PatientMap({patientId, onGoToProfile}: Props) {
   const [location, setLocation] = useState<PatientLocation | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [selectedFunction, setSelectedFunction] = useState('')
+  const [selectedFunction, setSelectedFunction] = useState('my-locations')
   const [clinics, setClinics] = useState<NearbyClinic[]>([])
   const [bookedClinics, setBookedClinics] = useState<BookedClinic[]>([])
   const [appointmentFilter, setAppointmentFilter] = useState<AppointmentFilter>('upcoming')
@@ -95,7 +95,7 @@ export function PatientMap({patientId, onGoToProfile}: Props) {
   const [routeLoading, setRouteLoading] = useState(false)
   const [routeError, setRouteError] = useState('')
   const [emergencyLocations, setEmergencyLocations] = useState<EmergencyLocation[]>([])
-  const [myLocationsLoading, setMyLocationsLoading] = useState(false)
+  const [myLocationsLoading, setMyLocationsLoading] = useState(true)
   const [myLocationsError, setMyLocationsError] = useState('')
   const [selectedSavedLocationId, setSelectedSavedLocationId] = useState<string | null>('current')
   const clinicSearchController = useRef<AbortController | null>(null)
@@ -128,25 +128,32 @@ export function PatientMap({patientId, onGoToProfile}: Props) {
     }
   }
 
-  const loadEmergencyLocations = async () => {
-    savedLocationController.current?.abort()
+  useEffect(() => {
+    if (selectedFunction !== 'my-locations') return
+
     const controller = new AbortController()
     savedLocationController.current = controller
-    setMyLocationsLoading(true)
-    setMyLocationsError('')
-    try {
-      const response = await fetch(`/api/patients/${patientId}/emergency-locations`, {signal: controller.signal})
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.error || 'Unable to load saved locations')
-      setEmergencyLocations(result as EmergencyLocation[])
-    } catch (reason) {
-      if (reason instanceof Error && reason.name !== 'AbortError') {
-        setMyLocationsError(reason.message)
-      }
-    } finally {
-      if (!controller.signal.aborted) setMyLocationsLoading(false)
-    }
-  }
+    fetch(`/api/patients/${patientId}/emergency-locations`, {signal: controller.signal})
+      .then(async response => {
+        const result = await response.json().catch(() => null)
+        if (!response.ok) throw new Error(result?.error || 'Unable to load saved locations')
+        return result as EmergencyLocation[]
+      })
+      .then(data => {
+        setEmergencyLocations(data)
+        setMyLocationsError('')
+      })
+      .catch(reason => {
+        if (reason instanceof Error && reason.name !== 'AbortError') {
+          setMyLocationsError(reason.message)
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setMyLocationsLoading(false)
+      })
+
+    return () => controller.abort()
+  }, [patientId, selectedFunction])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -177,7 +184,8 @@ export function PatientMap({patientId, onGoToProfile}: Props) {
     }
   }, [patientId])
 
-  const handleFunctionChange = async (value: string) => {
+  const handleFunctionChange = (value: string) => {
+    if (value === selectedFunction) return
     setSelectedFunction(value)
     setClinics([])
     setBookedClinics([])
@@ -185,7 +193,6 @@ export function PatientMap({patientId, onGoToProfile}: Props) {
     setClinicsLoading(false)
     clinicSearchController.current?.abort()
     routeController.current?.abort()
-    savedLocationController.current?.abort()
     setSelectedClinicId(null)
     setSelectedSavedLocationId('current')
     setClinicRoute(null)
@@ -194,7 +201,8 @@ export function PatientMap({patientId, onGoToProfile}: Props) {
 
     if (value === 'my-locations') {
       setEmergencyLocations([])
-      void loadEmergencyLocations()
+      setMyLocationsLoading(true)
+      setMyLocationsError('')
     } else if (value === 'nearest-clinics' || value === 'booked-clinics') {
       void loadClinics(value, appointmentFilter)
     }
@@ -310,20 +318,44 @@ export function PatientMap({patientId, onGoToProfile}: Props) {
       ? <p className="mapCoordinates">
       </p>
       : <p role="status">No current location is saved for this patient.</p>}
-    <label className="patientMapFunction">
-      Search
-      <select
-        aria-label="Search"
-        value={selectedFunction}
-        onChange={event => void handleFunctionChange(event.target.value)}
-      >
-        <option value="">Select</option>
-        <option value="nearest-clinics">Nearby clinics</option>
-        <option value="booked-clinics">Booked clinics</option>
-        <option value="my-locations">My locations</option>
-      </select>
-    </label>
-    <div className={`patientMapLayout${showingClinics || showingBookedClinics || showingMyLocations ? ' withClinicPanel' : ''}`}>
+    <div className="patientMapTabs" role="tablist" aria-label="Patient map tools">
+      <button
+        id="patient-map-locations-tab"
+        type="button"
+        role="tab"
+        aria-selected={showingMyLocations}
+        aria-controls="patient-map-tool-panel"
+        className={`patientMapTab${showingMyLocations ? ' active' : ''}`}
+        onClick={() => handleFunctionChange('my-locations')}
+      >My locations</button>
+      <button
+        id="patient-map-nearby-tab"
+        type="button"
+        role="tab"
+        aria-selected={showingClinics}
+        aria-controls="patient-map-tool-panel"
+        className={`patientMapTab${showingClinics ? ' active' : ''}`}
+        onClick={() => handleFunctionChange('nearest-clinics')}
+      >Nearby clinics</button>
+      <button
+        id="patient-map-booked-tab"
+        type="button"
+        role="tab"
+        aria-selected={showingBookedClinics}
+        aria-controls="patient-map-tool-panel"
+        className={`patientMapTab${showingBookedClinics ? ' active' : ''}`}
+        onClick={() => handleFunctionChange('booked-clinics')}
+      >Booked clinics</button>
+    </div>
+    <div
+      className={`patientMapLayout${showingClinics || showingBookedClinics || showingMyLocations ? ' withClinicPanel' : ''}`}
+      id="patient-map-tool-panel"
+      role="tabpanel"
+      aria-labelledby={showingClinics
+        ? 'patient-map-nearby-tab'
+        : showingBookedClinics ? 'patient-map-booked-tab' : 'patient-map-locations-tab'}
+      tabIndex={0}
+    >
       <div className="patientMapColumn">
         <LocationMap
           key={`${patientId}-${location.latitude}-${location.longitude}`}

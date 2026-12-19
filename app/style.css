@@ -1531,22 +1531,45 @@ footer i {
   line-height: 1.45
 }
 
-.patientMapFunction {
-  display: grid;
-  gap: 6px;
-  max-width: 360px;
-  margin: 16px 0;
-  font-weight: 600
+.patientMapTabs {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 16px 0 18px;
+  overflow-x: auto;
+  padding: 4px;
+  border: 1px solid #e1e9e7;
+  border-radius: 10px;
+  background: #f0f5f3
 }
 
-.patientMapFunction select {
-  width: 100%;
-  padding: 9px 12px;
-  border: 1px solid #d5dfe6;
-  border-radius: 8px;
+.patientMapTab {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 9px 13px;
+  white-space: nowrap
+}
+
+.patientMapTab:hover {
+  color: #155e54;
+  background: #e6f0ed
+}
+
+.patientMapTab.active {
   background: white;
-  color: inherit;
-  font: inherit
+  color: #155e54;
+  box-shadow: 0 1px 3px #172e451a
+}
+
+.patientMapTab:focus-visible {
+  outline: 3px solid #5097df;
+  outline-offset: 1px
 }
 
 .nearestClinicList li span {
@@ -1584,6 +1607,18 @@ footer i {
 
   .nearestClinicPanel {
     max-height: 420px
+  }
+}
+
+@media (max-width: 500px) {
+  .patientMapTabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%
+  }
+
+  .patientMapTab {
+    padding-inline: 8px
   }
 }
 
