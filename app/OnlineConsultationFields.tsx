@@ -10,7 +10,6 @@ export type OnlineConsultationValue = {
   documentType: IdentityDocumentType
   identityDocument: File | null
   faceImage: File | null
-  syntheticConfirmed: boolean
   assessmentAgreed: boolean
   consentAnswer: '' | 'yes' | 'no'
 }
@@ -21,7 +20,6 @@ export const emptyOnlineConsultation: OnlineConsultationValue = {
   documentType: 'NHI',
   identityDocument: null,
   faceImage: null,
-  syntheticConfirmed: false,
   assessmentAgreed: false,
   consentAnswer: '',
 }

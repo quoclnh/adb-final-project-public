@@ -489,7 +489,6 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
       submissionKey: requestKey,
       ...(isOnline ? {
         identityDocumentType: onlineConsultation.documentType,
-        syntheticFilesConfirmed: onlineConsultation.syntheticConfirmed,
         telemedicineConsent: onlineConsultation.consentAnswer,
       } : {}),
     }, [], false, isOnline ? {
