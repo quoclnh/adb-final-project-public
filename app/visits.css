@@ -244,6 +244,23 @@
 .fleetCoverageBody p + p {
   margin-top: 10px;
 }
+.fleetCoverageDate {
+  display: grid;
+  grid-template-columns: auto minmax(160px, 220px);
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: #52677a;
+  font-weight: 600;
+}
+.fleetCoverageDate input {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: #334155;
+  font: inherit;
+}
 .fleetCoverageAreaOption {
   display: flex;
   align-items: flex-start;

@@ -192,6 +192,7 @@ export function Fleet({ cars }: { cars: Car[] }) {
   const [selectedCarId, setSelectedCarId] = useState<number | null>(null);
   const [coverage, setCoverage] = useState<PatrolCarCoverageArea[]>([]);
   const [visibleAreaIds, setVisibleAreaIds] = useState<number[]>([]);
+  const [coverageDay, setCoverageDay] = useState("");
   const [coverageLoading, setCoverageLoading] = useState(false);
   const [coverageError, setCoverageError] = useState("");
   const coverageController = useRef<AbortController | null>(null);
@@ -205,30 +206,29 @@ export function Fleet({ cars }: { cars: Car[] }) {
     setCoverageLoading(false);
   };
 
-  const selectCar = async (carId: number) => {
+  const loadCoverage = async (carId: number, day: string) => {
     coverageController.current?.abort();
-    if (selectedCarId === carId) {
-      closeCoverage();
-      return;
-    }
-
     const controller = new AbortController();
     coverageController.current = controller;
-    setSelectedCarId(carId);
-    setCoverage([]);
-    setVisibleAreaIds([]);
     setCoverageError("");
     setCoverageLoading(true);
     try {
-      const response = await fetch(`/api/patrol-cars/${carId}/coverage`, {
+      const params = new URLSearchParams();
+      if (day) params.set("day", day);
+      const response = await fetch(
+        `/api/patrol-cars/${carId}/coverage?${params}`,
+        {
         signal: controller.signal,
-      });
+        },
+      );
       const result = await response.json();
       if (!response.ok) {
         throw new Error(result.error || "Unable to load patrol car coverage");
       }
       if (!controller.signal.aborted) {
         setCoverage(result as PatrolCarCoverageArea[]);
+        const selectedDay = response.headers.get("X-Operation-Day");
+        if (selectedDay && !day) setCoverageDay(selectedDay);
       }
     } catch (error) {
       if (
@@ -241,6 +241,25 @@ export function Fleet({ cars }: { cars: Car[] }) {
     } finally {
       if (!controller.signal.aborted) setCoverageLoading(false);
     }
+  };
+
+  const selectCar = (carId: number) => {
+    coverageController.current?.abort();
+    if (selectedCarId === carId) {
+      closeCoverage();
+      return;
+    }
+    setSelectedCarId(carId);
+    setCoverage([]);
+    setVisibleAreaIds([]);
+    void loadCoverage(carId, coverageDay);
+  };
+
+  const selectCoverageDay = (day: string) => {
+    setCoverageDay(day);
+    setCoverage([]);
+    setVisibleAreaIds([]);
+    if (selectedCarId !== null) void loadCoverage(selectedCarId, day);
   };
 
   useEffect(() => () => coverageController.current?.abort(), []);
@@ -306,6 +325,14 @@ export function Fleet({ cars }: { cars: Car[] }) {
               </button>
             </header>
             <div className="fleetCoverageBody" aria-live="polite">
+              <label className="fleetCoverageDate">
+                Coverage date
+                <input
+                  type="date"
+                  value={coverageDay}
+                  onChange={(event) => selectCoverageDay(event.target.value)}
+                />
+              </label>
               {coverageLoading && <p role="status">Loading coverage areas…</p>}
               {coverageError && <p role="alert">{coverageError}</p>}
               {!coverageLoading && !coverageError && !coverage.length && (

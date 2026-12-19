@@ -275,10 +275,6 @@ export default function EvidenceRetention() {
                             return window.alert("Choose a future date.");
                           if (deleting && form.get("confirm") !== "DELETE " + id)
                             return window.alert("Type DELETE " + id);
-                          if (deleting && !f.managed && !form.has("external"))
-                            return window.alert(
-                              "Confirm external removal first.",
-                            );
                           if (
                             !window.confirm(
                               deleting
@@ -302,7 +298,7 @@ export default function EvidenceRetention() {
                               reason: form.get("reason"),
                               confirm: form.get("confirm"),
                               date: deleting ? null : date,
-                              externalChecked: form.has("external"),
+                              externalChecked: deleting && !f.managed,
                             },
                           );
                         }}
@@ -333,12 +329,11 @@ export default function EvidenceRetention() {
                             be undone.
                           </p>
                           {!f.managed && (
-                            <label>
-                              <input name="external" type="checkbox" /> I
-                              verified this legacy file was removed externally
-                              or has no stored object. Only metadata will be
-                              deleted.
-                            </label>
+                            <p>
+                              Verify that this legacy file was removed
+                              externally or has no stored object. Only metadata
+                              will be deleted.
+                            </p>
                           )}
                           <label>
                             Type DELETE {id}
