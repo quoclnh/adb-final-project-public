@@ -20,6 +20,10 @@
   align-items: start;
 }
 
+.careOperationsRoutePlanner {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .careOperationsStack .panel h2 {
   margin-top: 0;
 }
@@ -898,6 +902,35 @@
   border-radius: 7px;
 }
 
+.routeAppointmentSearch {
+  display: grid;
+  gap: 7px;
+  margin: 14px 0;
+  color: #526b78;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.routeAppointmentSearch > div {
+  display: flex;
+  gap: 8px;
+}
+
+.routeAppointmentSearch input {
+  min-width: 0;
+  flex: 1;
+  padding: 10px;
+  border: 1px solid #bfced6;
+  border-radius: 7px;
+  font: inherit;
+}
+
+.routeAppointmentSearch p {
+  margin: 0;
+  color: #a33434;
+  font-weight: 400;
+}
+
 .careOperationsStack button:not(.careOperationsSelect) {
   width: fit-content;
   max-width: 100%;
@@ -963,19 +996,18 @@
   gap: 7px;
 }
 
-.routeRed,
 .routeBlue {
   width: 20px;
   height: 4px;
   border-radius: 3px;
 }
 
-.routeRed {
-  background: #c74747;
-}
-
 .routeBlue {
   background: #2879c7;
+}
+
+.routeGreen {
+  background: #16a085;
 }
 
 .careOperationsRouteRows {
@@ -991,6 +1023,32 @@
   border-radius: 7px;
   font-size: 13px;
   text-transform: capitalize;
+}
+
+.routeChoiceCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid #b9d1e8;
+  border-radius: 8px;
+  background: #f3f8fd;
+  cursor: pointer;
+}
+
+.routeChoiceCard input {
+  margin-top: 3px;
+  accent-color: #2879c7;
+}
+
+.routeChoiceCard span {
+  display: grid;
+  gap: 4px;
+}
+
+.routeChoiceCard small {
+  color: #647988;
 }
 
 .careOperationsResourceSummary {

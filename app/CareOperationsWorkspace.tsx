@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { CalendarDays, CalendarX2, Camera, CarFront, Check, ChevronDown, Hospital, MapPin, Pencil, RefreshCw, Stethoscope } from 'lucide-react'
 import { LocationMap } from './LocationMap'
 import { CareRouteMap, type RouteLeg } from './CareRouteMap'
+import { RouteProposalMap, type RoutePoint, type SuggestedRouteLeg } from './RouteProposalMap'
 import {
   MAX_EVIDENCE_FILE_SIZE_BYTES,
   MAX_EVIDENCE_FILE_SIZE_MB,
@@ -102,6 +103,16 @@ type Details = {
   history: AssignmentChange[]
   routes: RouteLeg[]
   routeIncidents: TrafficIncident[]
+}
+
+type RoutePreview = {
+  points: RoutePoint[]
+  legs: SuggestedRouteLeg[]
+  route_options: Array<{
+    id: 'fastest' | 'second-best' | 'third-best' | 'avoid-disruptions'
+    label: string
+    legs: SuggestedRouteLeg[]
+  }>
 }
 
 const emptyDetails: Details = {
@@ -211,10 +222,11 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   const [doctorChoice, setDoctorChoice] = useState('')
   const [carChoice, setCarChoice] = useState('')
   const [routePlanId, setRoutePlanId] = useState<number | null>(null)
-  const [routeOrder, setRouteOrder] = useState(1)
-  const [routePath, setRoutePath] = useState('')
-  const [routeDistance, setRouteDistance] = useState('')
-  const [routeTime, setRouteTime] = useState('')
+  const [routePreview, setRoutePreview] = useState<{ appointmentId: number; data: RoutePreview } | null>(null)
+  const [routeChoiceId, setRouteChoiceId] = useState<RoutePreview['route_options'][number]['id'] | null>(null)
+  const [routeAppointmentIdSearch, setRouteAppointmentIdSearch] = useState('')
+  const [routeAppointmentSearchMessage, setRouteAppointmentSearchMessage] = useState('')
+  const [routing, setRouting] = useState(false)
   const [diagnosis, setDiagnosis] = useState('')
   const [treatment, setTreatment] = useState('')
   const [isSecret, setIsSecret] = useState(false)
@@ -225,6 +237,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   const roleUrl = useMemo(() => {
     const query = new URLSearchParams({ role })
     if (role !== 'Manager') query.set('actor', String(actor))
+    if (role === 'Manager' && page === 'Traffic and route disruption') query.set('routeable', '1')
     if (role === 'Doctor' && page === 'Consultation') {
       query.set('page', String(consultationPage))
       if (appointmentSearch.trim()) query.set('appointmentId', appointmentSearch.trim())
@@ -332,6 +345,10 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
         }
       }
       setAppointments(loadedAppointments)
+      if (role === 'Manager' && page === 'Traffic and route disruption') {
+        const current = loadedAppointments.find(appointment => appointment.appointment_id === selectedIdRef.current)
+        setSelectedId(current?.appointment_id || loadedAppointments[0]?.appointment_id || null)
+      }
       if (role === 'Doctor') {
         const current = loadedAppointments.find((appointment: Appointment) =>
           appointment.appointment_id === selectedIdRef.current && appointment.status === 'scheduled',
@@ -509,47 +526,75 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
     }
   }
 
-  async function addRouteLeg(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    let path: unknown
+  async function findOptimalRoutes() {
+    if (!selectedId) return
+    setRouting(true)
+    setError('')
+    setNotice('')
+    setRoutePreview(null)
+    setRouteChoiceId(null)
     try {
-      path = JSON.parse(routePath)
-    } catch {
-      setError('Enter valid GeoJSON for the route line.')
-      return
-    }
-    if (!routePlanId) return setError('Create a route plan first.')
-    const saved = await request('route-leg', {
-      appointmentId: selectedId,
-      routePlanId,
-      legOrder: routeOrder,
-      path,
-      distance: routeDistance || null,
-      travelTime: routeTime || null,
-    })
-    if (saved) {
-      setRoutePath('')
-      setRouteDistance('')
-      setRouteTime('')
+      const data = await requestJson(`/api/appointments/${selectedId}/map?includeOptions=1`) as RoutePreview
+      if (!Array.isArray(data.points) || !Array.isArray(data.route_options)
+        || !data.route_options.length || data.route_options.some(option => option.legs.length !== 2)) {
+        throw new Error('The routing engine could not provide both route legs for this appointment.')
+      }
+      setRoutePreview({ appointmentId: selectedId, data })
+      setRouteChoiceId(data.route_options.find(option => option.id === 'fastest')?.id || data.route_options[0].id)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to calculate the optimal routes.')
+    } finally {
+      setRouting(false)
     }
   }
 
-  async function createRoutePlan() {
+  async function saveSelectedRoute() {
+    const preview = routePreview
+    const selectedOption = preview?.data.route_options.find(option => option.id === routeChoiceId)
+    if (!preview || preview.appointmentId !== selectedId || !selectedOption || !managerDetail) return
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      const data = await requestJson('/api/care-operations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role, actor, action: 'route-plan', appointmentId: managerDetail?.appointment_id }),
-      })
-      if (data?.route_plan_id) {
-        setRoutePlanId(data.route_plan_id)
-        refresh()
+      let planId = routePlanId
+      if (!planId) {
+        const plan = await requestJson('/api/care-operations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role, actor, action: 'route-plan', appointmentId: managerDetail.appointment_id }),
+        })
+        if (!Number.isSafeInteger(plan?.route_plan_id) || plan.route_plan_id < 1) {
+          throw new Error('The route proposal could not be created.')
+        }
+        planId = plan.route_plan_id
+        setRoutePlanId(planId)
       }
+
+      for (const leg of selectedOption.legs) {
+        const legOrder = leg.from === 'car' ? 1 : 2
+        await requestJson('/api/care-operations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            role,
+            actor,
+            action: 'route-leg',
+            appointmentId: managerDetail.appointment_id,
+            routePlanId: planId,
+            legOrder,
+            path: leg.geojson,
+            distance: leg.meters,
+            travelTime: `${String(Math.floor(leg.minutes / 60)).padStart(2, '0')}:${String(leg.minutes % 60).padStart(2, '0')}:00`,
+          }),
+        })
+      }
+
+      setNotice('The selected optimized route has been saved as a proposal. Review it before approval.')
+      refresh()
+      await load()
+      notify('Route proposal saved')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to create route plan.')
+      setError(reason instanceof Error ? reason.message : 'Unable to save the selected route proposal.')
     } finally {
       setBusy(false)
     }
@@ -1039,6 +1084,31 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   }
 
   const managerList = appointments.filter(item => item.status !== 'cancelled')
+  const routeableManagerList = managerList.filter(item =>
+    item.appointment_type === 'Clinic pickup'
+    && item.status !== 'completed'
+    && item.doctor_id != null
+    && item.patrol_car_id != null
+    && item.clinic_id != null
+    && Boolean(item.pickup_location_geojson),
+  )
+  function selectRouteAppointmentById(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const appointmentId = Number(routeAppointmentIdSearch.trim())
+    if (!Number.isSafeInteger(appointmentId) || appointmentId < 1) {
+      setRouteAppointmentSearchMessage('Enter a valid appointment ID.')
+      return
+    }
+    const appointment = routeableManagerList.find(item => item.appointment_id === appointmentId)
+    if (!appointment) {
+      setRouteAppointmentSearchMessage(`Appointment #${appointmentId} is not available for route planning from now onward.`)
+      return
+    }
+    setSelectedId(appointment.appointment_id)
+    setRoutePreview(null)
+    setRouteChoiceId(null)
+    setRouteAppointmentSearchMessage('')
+  }
   if (page === 'Overview' || page === 'Appointments') {
     return <div className="careOperationsStack">
       <div className="careOperationsColumns">
@@ -1188,53 +1258,91 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
 
   if (page === 'Traffic and route disruption') {
     return <div className="careOperationsStack">
-      <div className="careOperationsColumns">
+      <div className="careOperationsColumns careOperationsRoutePlanner">
         <section className="panel">
           <h2>Traffic and route disruption</h2>
-          <label className="careOperationsLabel">Appointment<select value={selectedId || ''} onChange={event => setSelectedId(Number(event.target.value))}>
-            {managerList.map(appointment => <option key={appointment.appointment_id} value={appointment.appointment_id}>#{appointment.appointment_id} · {appointment.patient_name} · {appointment.status}</option>)}
+          <form className="routeAppointmentSearch" onSubmit={selectRouteAppointmentById}>
+            <label htmlFor="routeAppointmentId">Select quickly by appointment ID</label>
+            <div>
+              <input
+                id="routeAppointmentId"
+                type="number"
+                min="1"
+                step="1"
+                value={routeAppointmentIdSearch}
+                onChange={event => {
+                  setRouteAppointmentIdSearch(event.target.value)
+                  setRouteAppointmentSearchMessage('')
+                }}
+                placeholder="Enter appointment ID"
+              />
+              <button type="submit" disabled={!routeableManagerList.length}>Find</button>
+            </div>
+            {routeAppointmentSearchMessage && <p role="alert">{routeAppointmentSearchMessage}</p>}
+          </form>
+          <label className="careOperationsLabel">Appointment<select value={selectedId || ''} onChange={event => {
+            const appointmentId = Number(event.target.value)
+            setSelectedId(Number.isSafeInteger(appointmentId) && appointmentId > 0 ? appointmentId : null)
+            setRoutePreview(null)
+            setRouteChoiceId(null)
+            setRouteAppointmentSearchMessage('')
+          }} disabled={!routeableManagerList.length}>
+            {routeableManagerList.length
+              ? routeableManagerList.map(appointment => <option key={appointment.appointment_id} value={appointment.appointment_id}>#{appointment.appointment_id} · {appointment.patient_name} · {appointment.status}</option>)
+              : <option value="">No appointments available for route planning</option>}
           </select></label>
+          {!routeableManagerList.length && <p>No active clinic pickups currently have all locations and assignments needed for route planning.</p>}
           {managerDetail && <>
             <p>Car {managerDetail.patrol_car_id || 'unassigned'} → {managerDetail.patient_address || 'pickup point unavailable'} → {managerDetail.clinic_address || 'clinic not assigned'}</p>
             <p>Appointment time: {formattedSlot(slotStart(managerDetail), slotEnd(managerDetail))}</p>
-            <button disabled={busy || !managerDetail.patrol_car_id || !managerDetail.doctor_id} onClick={() => void createRoutePlan()}>Create route proposal</button>
+            <button disabled={routing || busy || !managerDetail.patrol_car_id || !managerDetail.doctor_id} onClick={() => void findOptimalRoutes()}>
+              {routing ? 'Calculating optimal routes…' : 'Find optimal routes'}
+            </button>
             {!managerDetail.patrol_car_id || !managerDetail.doctor_id ? <p>Confirm a doctor and patrol car before planning a route.</p> : null}
-            <form className="form routeLegForm" onSubmit={addRouteLeg}>
-              <label>Route leg<select value={routeOrder} onChange={event => setRouteOrder(Number(event.target.value))}>
-                <option value={1}>1 · Patrol car to pickup</option>
-                <option value={2}>2 · Pickup to clinic</option>
-              </select></label>
-              <label>Routing engine GeoJSON LineString<textarea required value={routePath} onChange={event => setRoutePath(event.target.value)} placeholder='{"type":"LineString","coordinates":[[120.97,24.80],[120.98,24.81]]}'/></label>
-              <div className="careOperationsInline">
-                <label>Distance (m)<input type="number" min="0" step="0.1" value={routeDistance} onChange={event => setRouteDistance(event.target.value)}/></label>
-                <label>Travel time (e.g. 00:20:00)<input value={routeTime} onChange={event => setRouteTime(event.target.value)}/></label>
+            {routePreview?.appointmentId === managerDetail.appointment_id && <>
+              <h3>Optimized route preview</h3>
+              <p>Compare the route options below on the map, then save your selected option as a proposal.</p>
+              <RouteProposalMap
+                points={routePreview.data.points}
+                legs={routePreview.data.route_options.find(option => option.id === routeChoiceId)?.legs
+                  || routePreview.data.route_options[0].legs}
+              />
+              <div className="careOperationsLegend">
+                <span><i className="routeBlue"/>Patrol car to pickup</span>
+                <span><i className="routeGreen"/>Pickup to clinic</span>
               </div>
-              <button disabled={busy || !routePlanId}>Save route leg</button>
-            </form>
-            {routePlanId && <button className="primary" disabled={busy} onClick={() => void request('route-approve', {
+              <div className="routeOptionList">
+                {routePreview.data.route_options.map(option => {
+                  const totalMeters = option.legs.reduce((total, leg) => total + leg.meters, 0)
+                  const totalMinutes = option.legs.reduce((total, leg) => total + leg.minutes, 0)
+                  return <label className="routeChoiceCard" key={option.id}>
+                    <input
+                      type="radio"
+                      name="routeChoice"
+                      checked={routeChoiceId === option.id}
+                      onChange={() => setRouteChoiceId(option.id)}
+                    />
+                    <span>
+                      <b>{option.label}</b>
+                      <small>{(totalMeters / 1000).toFixed(1)} km · about {totalMinutes} min</small>
+                      {!option.legs.every(leg => leg.road) && <small>Includes a straight-line estimate where no road route was available.</small>}
+                      {option.legs.map((leg, index) => <small key={`${option.id}-${leg.from}`}>
+                        {index + 1}. {leg.from === 'car' ? 'Patrol car to pickup' : 'Pickup to clinic'}: {(leg.meters / 1000).toFixed(1)} km · {leg.minutes} min
+                      </small>)}
+                    </span>
+                  </label>
+                })}
+              </div>
+              <button className="primary" disabled={busy || !routeChoiceId} onClick={() => void saveSelectedRoute()}>Create proposal from selected route</button>
+            </>}
+            {routePlanId && details.routes.some(route => route.route_plan_id === routePlanId && route.plan_status === 'proposed')
+              && <button className="primary" disabled={busy} onClick={() => void request('route-approve', {
               appointmentId: managerDetail.appointment_id,
               routePlanId,
             })}>Approve this route plan</button>}
-            <div className="careOperationsLegend"><span><i className="routeRed"/>Original route</span><span><i className="routeBlue"/>Suggested/replacement route</span></div>
-            {!!details.routes.length && <CareRouteMap legs={details.routes}/>}
+            {!!details.routes.length && !routePreview && <CareRouteMap legs={details.routes}/>}
             {!!details.routes.length && <div className="careOperationsRouteRows">{details.routes.map(route => <div key={`${route.route_plan_id}-${route.leg_order}`}><b>{route.route_color === 'red' ? 'Original' : 'Suggested'} · {route.leg_type.replaceAll('_', ' ')}</b><span>{route.plan_status} · {route.distance_m == null ? 'Distance unavailable' : `${Math.round(Number(route.distance_m))} m`} · {route.travel_time || 'Travel time unavailable'}</span></div>)}</div>}
           </>}
-        </section>
-        <section className="panel">
-          <h2>Traffic impact and alternatives</h2>
-          {!managerDetail && <p>Select an appointment to inspect its plan.</p>}
-          {managerDetail && !details.routes.length && <p>No route proposal has been saved yet. The routing engine must provide both route legs before a Manager can approve the plan.</p>}
-          {details.routeIncidents.map((incident, index) => <div className="careOperationsAppointment" key={`${incident.condition_id}-${incident.leg_order}-${index}`}>
-            <strong>{incident.condition_type} · {incident.is_closed ? 'Road closed' : 'Traffic delay'}</strong>
-            <span>Route leg {incident.leg_order} · {Math.round(incident.distance_to_route_m)} m from route · {incident.start_time}</span>
-          </div>)}
-          {details.routes.length > 0 && !details.routeIncidents.length && <p>No active traffic conditions intersect the saved route legs at the appointment time.</p>}
-          <div className="careOperationsLegend"><span><i className="routeRed"/>Original route</span><span><i className="routeBlue"/>Alternative route</span></div>
-          {managerDetail && <div className="careOperationsResourceSummary">
-            <p>Pickup: {managerDetail.patient_address || 'Address unavailable'}</p>
-            <p>Assigned clinic: {managerDetail.clinic_address || 'Clinic not assigned'}</p>
-            <p>Nearest eligible car: {details.cars[0] ? `Car ${details.cars[0].patrol_car_id}, ${Math.round(details.cars[0].distance_to_patient_m)} m from pickup` : 'None currently eligible'}</p>
-          </div>}
         </section>
       </div>
       <CareOperationsFeedback error={error} notice={notice}/>
