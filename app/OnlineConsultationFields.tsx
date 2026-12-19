@@ -11,6 +11,7 @@ export type OnlineConsultationValue = {
   identityDocument: File | null
   faceImage: File | null
   assessmentAgreed: boolean
+  consentRead: boolean
   consentAnswer: '' | 'yes' | 'no'
 }
 
@@ -21,6 +22,7 @@ export const emptyOnlineConsultation: OnlineConsultationValue = {
   identityDocument: null,
   faceImage: null,
   assessmentAgreed: false,
+  consentRead: false,
   consentAnswer: '',
 }
 
@@ -29,7 +31,8 @@ export function onlineConsultationProblems(value: OnlineConsultationValue) {
   const problems: string[] = []
   if (!value.identityDocument) problems.push('Document image (identity verification)')
   if (!value.faceImage) problems.push('Face image (identity verification)')
-  if (!value.assessmentAgreed) problems.push('Read the informed consent and agree to remote assessment and identity checks')
+  if (!value.consentRead) problems.push('Open and read the informed consent (click "this consent")')
+  if (!value.assessmentAgreed) problems.push('Tick: I agree to remote assessment and identity checks')
   const total = [value.symptomPicture, value.symptomVideo, value.identityDocument, value.faceImage]
     .reduce((sum, file) => sum + (file?.size ?? 0), 0)
   if (total > MAX_EVIDENCE_TOTAL_SIZE_MB * 1024 * 1024) problems.push(`All files together must be ${MAX_EVIDENCE_TOTAL_SIZE_MB} MB or less`)
@@ -106,7 +109,7 @@ export function OnlineConsultationFields({ value, onChange }: {
           checked={value.assessmentAgreed}
           onChange={event => set({
             assessmentAgreed: event.target.checked,
-            consentAnswer: event.target.checked ? 'yes' : '',
+            consentAnswer: event.target.checked && value.consentRead ? 'yes' : '',
           })}
         />
         <label htmlFor="online-assessment-agreement">
@@ -118,9 +121,12 @@ export function OnlineConsultationFields({ value, onChange }: {
               event.preventDefault()
               event.stopPropagation()
               setConsentOpen(true)
+              // reading the consent counts once it has been opened
+              set({ consentRead: true, consentAnswer: value.assessmentAgreed ? 'yes' : '' })
             }}
             style={{ border: 0, padding: 0, background: 'none', color: '#2563eb', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}
           >this consent</button>.
+          {!value.consentRead && <span style={{ color: '#b45309' }}> Open the consent before you submit.</span>}
         </label>
       </div>
 
