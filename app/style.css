@@ -1727,6 +1727,158 @@ footer i {
   color: #a33b32
 }
 
+.myLocationsPanel {
+  max-height: min(680px, 75vh)
+}
+
+.myLocationsProfileButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: #155e54;
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 12px
+}
+
+.myLocationsProfileButton:hover {
+  background: #104d45
+}
+
+.savedLocationList {
+  display: grid;
+  gap: 8px
+}
+
+.savedLocationChoice {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #e2e9e7;
+  border-radius: 9px;
+  background: white;
+  color: #172e45;
+  text-align: left
+}
+
+.savedLocationChoice:hover, .savedLocationChoice.selected {
+  border-color: #83b9aa;
+  background: #f0f8f5
+}
+
+.savedLocationChoice.emergency:hover, .savedLocationChoice.emergency.selected {
+  border-color: #b7a0e2;
+  background: #f7f3ff
+}
+
+.savedLocationMarker {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e8f5f2;
+  color: #0f766e
+}
+
+.savedLocationChoice.emergency .savedLocationMarker {
+  background: #f0eafe;
+  color: #7c3aed
+}
+
+.savedLocationChoiceContent {
+  display: grid;
+  min-width: 0;
+  gap: 4px
+}
+
+.savedLocationChoiceContent strong {
+  font-size: 13px
+}
+
+.savedLocationChoiceContent small {
+  overflow: hidden;
+  color: #64748b;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap
+}
+
+.savedLocationPrimary {
+  justify-self: start;
+  border-radius: 20px;
+  background: #e8f5f2;
+  color: #155e54;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 7px;
+  text-transform: uppercase;
+  letter-spacing: .3px
+}
+
+.savedLocationDetails {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #dce8e4
+}
+
+.savedLocationDetailsHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px
+}
+
+.savedLocationDetailsHeading h4 {
+  margin: 0;
+  color: #172e45;
+  font-size: 14px
+}
+
+.savedLocationDetails dl {
+  display: grid;
+  gap: 8px;
+  margin: 0
+}
+
+.savedLocationDetails dl > div {
+  display: grid;
+  grid-template-columns: 95px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.45
+}
+
+.savedLocationDetails dt {
+  color: #64748b;
+  font-weight: 600
+}
+
+.savedLocationDetails dd {
+  margin: 0;
+  color: #294654;
+  overflow-wrap: anywhere
+}
+
+.savedLocationNoCoordinates {
+  margin: 0;
+  border-radius: 7px;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 8px
+}
+
 .profileMapMarker {
   background: #d44f48;
   border: 3px solid #fff;
@@ -1743,6 +1895,35 @@ footer i {
 .pickupMapMarker.nearest span {
   background: #d93025;
   box-shadow: 0 1px 5px #172e4580
+}
+
+.pickupMapMarker span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #d93025;
+  box-shadow: 0 1px 5px #172e4580
+}
+
+.pickupMapMarker.current, .pickupMapMarker.emergency {
+  border: 0;
+  background: transparent;
+  box-shadow: none
+}
+
+.pickupMapMarker.current span {
+  background: #0f766e
+}
+
+.pickupMapMarker.emergency span {
+  background: #7c3aed
+}
+
+.pickupMapMarker.selected span {
+  transform: scale(1.22);
+  border-color: #172e45
 }
 
 .profileMapMarker span {

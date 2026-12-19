@@ -1081,7 +1081,11 @@ export default function App() {
                 patient.patient_id === pi ? {...patient, full_name: n} : patient))
               Z('Profile saved')
             }}/>}
-        {page === 'Patient map' && role === 'Patient' && <PatientMap key={pi} patientId={String(pi)}/>}
+        {page === 'Patient map' && role === 'Patient' && <PatientMap
+          key={pi}
+          patientId={String(pi)}
+          onGoToProfile={() => go('My profile')}
+        />}
         {showCareOperationsWorkspace && <CareOperationsWorkspace
           key={`${role}-${actor}`}
           role={role as 'Patient' | 'Doctor' | 'Manager'}

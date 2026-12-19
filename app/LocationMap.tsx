@@ -7,15 +7,35 @@ type Props = {
   longitude: number | null
   onChange?: (latitude: number, longitude: number) => void
   interactive?: boolean
-  locations?: Array<{id: string; label: string; latitude: number; longitude: number; highlight?: boolean}>
+  locations?: Array<{
+    id: string
+    label: string
+    latitude: number
+    longitude: number
+    highlight?: boolean
+    markerType?: 'current' | 'emergency'
+  }>
   selectedLocationId?: string | null
   onSelectLocation?: (id: string) => void
+  fitAllLocations?: boolean
+  showPatientMarker?: boolean
   route?: GeoJSON.LineString | null
 }
 
 const defaultCenter: [number, number] = [24.804, 120.971]
 
-export function LocationMap({latitude, longitude, onChange, interactive = true, locations, selectedLocationId, onSelectLocation, route}: Props) {
+export function LocationMap({
+  latitude,
+  longitude,
+  onChange,
+  interactive = true,
+  locations,
+  selectedLocationId,
+  onSelectLocation,
+  fitAllLocations = false,
+  showPatientMarker = true,
+  route,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<LeafletMap | null>(null)
   const markerRef = useRef<LeafletMarker | null>(null)
@@ -25,8 +45,13 @@ export function LocationMap({latitude, longitude, onChange, interactive = true, 
   const onSelectRef = useRef(onSelectLocation)
   const initialLocationRef = useRef({latitude, longitude})
   const initialLocationsRef = useRef(locations || [])
+  const showPatientMarkerRef = useRef(showPatientMarker)
   const [mapError, setMapError] = useState('')
   const [mapReady, setMapReady] = useState(false)
+
+  useEffect(() => {
+    showPatientMarkerRef.current = showPatientMarker
+  }, [showPatientMarker])
 
   useEffect(() => {
     onChangeRef.current = onChange || (() => {})
@@ -44,7 +69,7 @@ export function LocationMap({latitude, longitude, onChange, interactive = true, 
 
       const {latitude: initialLatitude, longitude: initialLongitude} = initialLocationRef.current
       const firstOption = initialLocationsRef.current[0]
-      const hasLocation = initialLatitude !== null && initialLongitude !== null
+      const hasLocation = showPatientMarkerRef.current && initialLatitude !== null && initialLongitude !== null
       const center: [number, number] = firstOption
         ? [firstOption.latitude, firstOption.longitude]
         : hasLocation ? [initialLatitude, initialLongitude]
@@ -116,6 +141,25 @@ export function LocationMap({latitude, longitude, onChange, interactive = true, 
     if (!map || !mapReady) return
 
     if (locations !== undefined) {
+      if (!showPatientMarker && markerRef.current) {
+        map.removeLayer(markerRef.current)
+        markerRef.current = null
+      } else if (showPatientMarker && latitude !== null && longitude !== null && !markerRef.current) {
+        import('leaflet').then(L => {
+          if (!mapRef.current || !containerRef.current || markerRef.current || !showPatientMarkerRef.current) return
+          const icon = L.divIcon({
+            className: 'profileMapMarker',
+            html: '<span></span>',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12],
+          })
+          markerRef.current = L.marker([latitude, longitude], {icon, draggable: interactive}).addTo(mapRef.current)
+        }).catch(error => {
+          console.error('Failed to show the patient location marker', error)
+          setMapError('The patient location could not be shown on the map.')
+        })
+      }
+
       import('leaflet').then(L => {
         if (routeLayerRef.current) {
           map.removeLayer(routeLayerRef.current)
@@ -131,7 +175,7 @@ export function LocationMap({latitude, longitude, onChange, interactive = true, 
         for (const location of locations) {
           const selected = location.id === selectedLocationId
           const icon = L.divIcon({
-            className: `pickupMapMarker${location.highlight ? ' nearest' : ''}${selected ? ' selected' : ''}`,
+            className: `pickupMapMarker${location.highlight ? ' nearest' : ''}${location.markerType ? ` ${location.markerType}` : ''}${selected ? ' selected' : ''}`,
             html: '<span></span>',
             iconSize: [28, 28],
             iconAnchor: [14, 14],
@@ -153,6 +197,15 @@ export function LocationMap({latitude, longitude, onChange, interactive = true, 
             style: {color: '#2563eb', weight: 5, opacity: 0.85},
           }).addTo(map)
           map.fitBounds(routeLayerRef.current.getBounds(), {padding: [32, 32], maxZoom: 15})
+        } else if (fitAllLocations && locations.length > 1) {
+          map.fitBounds(L.latLngBounds(locations.map(location => [location.latitude, location.longitude] as [number, number])), {
+            padding: [28, 28],
+            maxZoom: 15,
+          })
+        } else if (fitAllLocations && locations.length === 1) {
+          map.setView([locations[0].latitude, locations[0].longitude], 15)
+        } else if (fitAllLocations) {
+          map.setView(defaultCenter, 12)
         } else if (selected) map.setView([selected.latitude, selected.longitude], Math.max(map.getZoom(), 14))
         else if (locations.length > 1) map.fitBounds(L.latLngBounds(locations.map(location => [location.latitude, location.longitude] as [number, number])), {padding: [24, 24]})
         else if (locations.length === 1) map.setView([locations[0].latitude, locations[0].longitude], 15)
@@ -203,7 +256,7 @@ export function LocationMap({latitude, longitude, onChange, interactive = true, 
       console.error('Failed to update the location marker', error)
       setMapError('The selected point could not be shown on the map.')
     })
-  }, [latitude, longitude, interactive, locations, selectedLocationId, route, mapReady])
+  }, [latitude, longitude, interactive, locations, selectedLocationId, fitAllLocations, showPatientMarker, route, mapReady])
 
   return <>
     <div className="profileMap" ref={containerRef} aria-label={locations !== undefined ? 'Map of saved pickup locations' : 'OpenStreetMap location picker'}/>
