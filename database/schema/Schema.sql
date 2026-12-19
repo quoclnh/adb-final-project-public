@@ -214,6 +214,7 @@ CREATE TABLE emergency_location (
     patient_id  INTEGER NOT NULL REFERENCES patient(patient_id) ON DELETE CASCADE,
     location_no INTEGER NOT NULL,
     location    geometry(Point, 4326) NOT NULL,
+    emergency_address TEXT,
     PRIMARY KEY (patient_id, location_no)
 );
 

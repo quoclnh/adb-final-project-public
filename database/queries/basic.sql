@@ -524,7 +524,7 @@ BEGIN
         el.location,
         ST_X(el.location) AS longitude,
         ST_Y(el.location) AS latitude,
-        el.emergency_address
+        el.emergency_address::VARCHAR AS emergency_address
     FROM public.emergency_location el
     WHERE el.patient_id = p_id
     ORDER BY el.location_no;
@@ -538,7 +538,8 @@ SELECT * FROM get_emergency_locations(1);
 CREATE OR REPLACE FUNCTION save_emergency_location(
     p_id INT,
     p_location_no INT,
-    p_location GEOMETRY(Point, 4326)
+    p_location GEOMETRY(Point, 4326),
+    p_emergency_address TEXT
 )
 RETURNS BOOLEAN AS $$
 BEGIN
@@ -553,16 +554,19 @@ BEGIN
     INSERT INTO public.emergency_location (
         patient_id,
         location_no,
-        location
+        location,
+        emergency_address
     )
     VALUES (
         p_id,
         p_location_no,
-        p_location
+        p_location,
+        p_emergency_address
     )
     ON CONFLICT (patient_id, location_no)
     DO UPDATE SET
-        location = EXCLUDED.location;
+        location = EXCLUDED.location,
+        emergency_address = EXCLUDED.emergency_address;
 
     RETURN TRUE;
 END;
@@ -571,7 +575,8 @@ $$ LANGUAGE plpgsql;
 SELECT save_emergency_location(
     1,
     1,
-    ST_SetSRID(ST_MakePoint(120.9647, 24.8039), 4326)
+    ST_SetSRID(ST_MakePoint(120.9647, 24.8039), 4326),
+    'No. 1, Example Road'
 );
 */
 

@@ -1243,6 +1243,178 @@ footer i {
   grid-column: 1 / -1
 }
 
+.emergencyLocations {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid #dce8e4;
+  border-radius: 12px;
+  background: #fbfdfc
+}
+
+.profileSectionHeader, .emergencyLocationEditorHeading, .profileEditorActions, .profileSaveRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px
+}
+
+.profileSectionTitle, .emergencyLocationEditorHeading h4 {
+  margin: 0;
+  color: #172e45;
+  font-size: 17px
+}
+
+.profileSectionDescription, .emergencyLocationEditorHeading p {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.5
+}
+
+.profileAddButton, .profileActionButton, .profileCloseButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 0 0 auto
+}
+
+.profileAddButton {
+  padding: 9px 13px
+}
+
+.emergencyLocationList {
+  display: grid;
+  gap: 10px
+}
+
+.emergencyLocationCard {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 13px;
+  padding: 13px;
+  border: 1px solid #e2e9e7;
+  border-radius: 10px;
+  background: white
+}
+
+.emergencyLocationIcon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 10px;
+  background: #e8f5f2;
+  color: #155e54
+}
+
+.emergencyLocationDetails {
+  min-width: 0
+}
+
+.emergencyLocationDetails h4 {
+  margin: 0;
+  font-size: 14px
+}
+
+.emergencyLocationAddress {
+  margin: 4px 0;
+  color: #294654;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere
+}
+
+.emergencyLocationCoordinates {
+  margin: 0;
+  color: #718096;
+  font-size: 12px
+}
+
+.emergencyLocationActions {
+  display: flex;
+  gap: 7px
+}
+
+.profileActionButton, .profileCloseButton {
+  border: 1px solid #d5e0de;
+  border-radius: 8px;
+  background: white;
+  color: #245c50;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 10px
+}
+
+.profileActionButton.danger {
+  color: #9f3a38
+}
+
+.profileActionButton:hover {
+  background: #f3f8f6
+}
+
+.profileActionButton.danger:hover {
+  background: #fff5f4
+}
+
+.profileCloseButton {
+  width: 36px;
+  height: 36px;
+  padding: 0
+}
+
+.emergencyLocationEmpty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px dashed #cbd9d5;
+  border-radius: 10px;
+  background: white
+}
+
+.emergencyLocationEmpty strong {
+  font-size: 14px
+}
+
+.emergencyLocationEmpty p, .profileLoading {
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 13px
+}
+
+.emergencyLocationEditor {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #cddfd9;
+  border-radius: 10px;
+  background: white
+}
+
+.emergencyLocationEditor .profileMap {
+  height: 280px
+}
+
+.profileEditorActions {
+  justify-content: flex-end
+}
+
+.profileSaveRow {
+  justify-content: flex-end;
+  padding-top: 14px;
+  border-top: 1px solid #e3e9ed
+}
+
+.profileError {
+  margin: 0;
+  color: #b42318;
+  font-size: 13px
+}
+
 .profileMap {
   height: 360px;
   width: 100%;
@@ -1382,6 +1554,24 @@ footer i {
 @media (max-width: 650px) {
   .profileGrid, .modelControls {
     grid-template-columns:1fr
+  }
+
+  .profileSectionHeader {
+    align-items: stretch;
+    flex-direction: column
+  }
+
+  .profileAddButton {
+    align-self: flex-start
+  }
+
+  .emergencyLocationCard {
+    grid-template-columns: 40px minmax(0, 1fr)
+  }
+
+  .emergencyLocationActions {
+    grid-column: 2;
+    flex-wrap: wrap
   }
 }
 

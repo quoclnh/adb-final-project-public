@@ -1,5 +1,6 @@
 'use client'
 import { FormEvent, useEffect, useState } from 'react'
+import { Check, MapPin, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { LocationMap } from './LocationMap'
 
 type PatientProfile = {
@@ -22,6 +23,20 @@ type ProfileForm = {
   latitude: string
 }
 
+type EmergencyLocation = {
+  patient_id: number
+  location_no: number
+  longitude: number | string
+  latitude: number | string
+  emergency_address: string | null
+}
+
+type LocationForm = {
+  address: string
+  longitude: string
+  latitude: string
+}
+
 type Props = {
   patientId: string
   onSave: (name: string, address: string) => void
@@ -38,9 +53,15 @@ const emptyForm: ProfileForm = {
 export function Profile({patientId, onSave}: Props) {
   const [profile, setProfile] = useState<PatientProfile | null>(null)
   const [form, setForm] = useState<ProfileForm>(emptyForm)
+  const [emergencyLocations, setEmergencyLocations] = useState<EmergencyLocation[]>([])
+  const [editingLocationNo, setEditingLocationNo] = useState<number | null>(null)
+  const [locationForm, setLocationForm] = useState<LocationForm>({address: '', longitude: '', latitude: ''})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [locationsLoading, setLocationsLoading] = useState(true)
+  const [locationsSaving, setLocationsSaving] = useState(false)
+  const [locationsError, setLocationsError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -76,8 +97,116 @@ export function Profile({patientId, onSave}: Props) {
     return () => controller.abort()
   }, [patientId])
 
+  useEffect(() => {
+    const controller = new AbortController()
+
+    fetch(`/api/patients/${patientId}/emergency-locations`, {signal: controller.signal})
+      .then(async response => {
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || 'Unable to load emergency locations')
+        return result as EmergencyLocation[]
+      })
+      .then(data => setEmergencyLocations(data))
+      .catch(reason => {
+        if (reason instanceof Error && reason.name !== 'AbortError') {
+          setLocationsError(reason.message)
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLocationsLoading(false)
+      })
+
+    return () => controller.abort()
+  }, [patientId])
+
   const update = (key: keyof ProfileForm, value: string) => {
     setForm(current => ({...current, [key]: value}))
+  }
+
+  const beginAddLocation = () => {
+    const nextLocationNo = Math.max(0, ...emergencyLocations.map(location => location.location_no)) + 1
+    setEditingLocationNo(nextLocationNo)
+    setLocationForm({address: '', longitude: '', latitude: ''})
+    setLocationsError('')
+  }
+
+  const beginEditLocation = (location: EmergencyLocation) => {
+    setEditingLocationNo(location.location_no)
+    setLocationForm({
+      address: location.emergency_address || '',
+      longitude: String(location.longitude),
+      latitude: String(location.latitude),
+    })
+    setLocationsError('')
+  }
+
+  const saveEmergencyLocation = async () => {
+    const locationNo = editingLocationNo
+    if (locationNo === null) {
+      setLocationsError('Select an emergency location to save.')
+      return
+    }
+
+    const address = locationForm.address.trim()
+    const longitude = locationForm.longitude.trim() === '' ? NaN : Number(locationForm.longitude)
+    const latitude = locationForm.latitude.trim() === '' ? NaN : Number(locationForm.latitude)
+    if (!address || address.length > 500) {
+      setLocationsError('Enter an address up to 500 characters.')
+      return
+    }
+    if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180
+      || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+      setLocationsError('Enter valid longitude and latitude coordinates.')
+      return
+    }
+
+    setLocationsSaving(true)
+    setLocationsError('')
+    try {
+      const response = await fetch(`/api/patients/${patientId}/emergency-locations`, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({locationNo, emergency_address: address, longitude, latitude}),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.error || 'Unable to save emergency location')
+
+      setEmergencyLocations(current => {
+        const updated = current.filter(location => location.location_no !== locationNo)
+        updated.push({
+          patient_id: Number(patientId),
+          location_no: locationNo,
+          emergency_address: address,
+          longitude,
+          latitude,
+        })
+        return updated.sort((first, second) => first.location_no - second.location_no)
+      })
+      setEditingLocationNo(null)
+    } catch (reason) {
+      setLocationsError(reason instanceof Error ? reason.message : 'Unable to save emergency location')
+    } finally {
+      setLocationsSaving(false)
+    }
+  }
+
+  const deleteEmergencyLocation = async (locationNo: number) => {
+    setLocationsSaving(true)
+    setLocationsError('')
+    try {
+      const response = await fetch(`/api/patients/${patientId}/emergency-locations/${locationNo}`, {
+        method: 'DELETE',
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(result?.error || 'Unable to delete emergency location')
+
+      setEmergencyLocations(current => current.filter(location => location.location_no !== locationNo))
+      if (editingLocationNo === locationNo) setEditingLocationNo(null)
+    } catch (reason) {
+      setLocationsError(reason instanceof Error ? reason.message : 'Unable to delete emergency location')
+    } finally {
+      setLocationsSaving(false)
+    }
   }
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
@@ -147,7 +276,92 @@ export function Profile({patientId, onSave}: Props) {
       <label>Latitude<input type="number" step="any" min={-90} max={90} value={form.latitude}
                             onChange={event => update('latitude', event.target.value)}/></label>
     </div>
+    <section className="emergencyLocations">
+      <div className="profileSectionHeader">
+        <div>
+          <h3 className="profileSectionTitle">Emergency locations</h3>
+          <p className="profileSectionDescription">Save addresses and map points that may be useful during an emergency.</p>
+        </div>
+        {editingLocationNo === null && <button type="button" className="primary profileAddButton"
+                                               disabled={locationsSaving || locationsLoading} onClick={beginAddLocation}>
+          <Plus size={17} aria-hidden="true"/> Add location
+        </button>}
+      </div>
+      {locationsLoading ? <p className="profileLoading" role="status">Loading saved locations…</p> : <>
+        {emergencyLocations.length
+          ? <div className="emergencyLocationList">
+            {emergencyLocations.map(location => <article className="emergencyLocationCard" key={location.location_no}>
+              <span className="emergencyLocationIcon"><MapPin size={20} aria-hidden="true"/></span>
+              <div className="emergencyLocationDetails">
+                <h4>Emergency location {location.location_no}</h4>
+                <p className="emergencyLocationAddress">{location.emergency_address?.trim() || 'Address not provided'}</p>
+                <p className="emergencyLocationCoordinates">
+                  {Number(location.latitude).toFixed(6)}, {Number(location.longitude).toFixed(6)}
+                </p>
+              </div>
+              <div className="emergencyLocationActions">
+                <button type="button" className="profileActionButton" disabled={locationsSaving}
+                        onClick={() => beginEditLocation(location)} aria-label={`Edit emergency location ${location.location_no}`}>
+                  <Pencil size={15} aria-hidden="true"/> Edit
+                </button>
+                <button type="button" className="profileActionButton danger" disabled={locationsSaving}
+                        onClick={() => deleteEmergencyLocation(location.location_no)}
+                        aria-label={`Delete emergency location ${location.location_no}`}>
+                  <Trash2 size={15} aria-hidden="true"/> Delete
+                </button>
+              </div>
+            </article>)}
+          </div>
+          : <div className="emergencyLocationEmpty">
+            <span className="emergencyLocationIcon"><MapPin size={20} aria-hidden="true"/></span>
+            <div><strong>No emergency locations yet</strong><p>Add an address and map point to make pickup easier.</p></div>
+          </div>}
+        {editingLocationNo !== null && <section className="emergencyLocationEditor">
+          <div className="emergencyLocationEditorHeading">
+            <div>
+              <h4>{emergencyLocations.some(location => location.location_no === editingLocationNo) ? 'Edit location' : 'Add a location'}</h4>
+              <p>Enter the street address, then choose its point on the map.</p>
+            </div>
+            <button type="button" className="profileCloseButton" disabled={locationsSaving}
+                    onClick={() => setEditingLocationNo(null)} aria-label="Cancel editing">
+              <X size={18} aria-hidden="true"/>
+            </button>
+          </div>
+          <label>Address
+            <input type="text" maxLength={500} required value={locationForm.address}
+                   placeholder="Street, building, apartment or other directions"
+                   onChange={event => setLocationForm(current => ({...current, address: event.target.value}))}/>
+          </label>
+          <LocationMap
+            latitude={locationForm.latitude.trim() === '' ? null : Number(locationForm.latitude)}
+            longitude={locationForm.longitude.trim() === '' ? null : Number(locationForm.longitude)}
+            onChange={(latitude, longitude) => setLocationForm(current => ({
+              ...current,
+              latitude: latitude.toFixed(6),
+              longitude: longitude.toFixed(6),
+            }))}
+          />
+          <div className="profileGrid">
+            <label>Longitude<input type="number" step="any" min={-180} max={180} value={locationForm.longitude}
+                                   onChange={event => setLocationForm(current => ({...current, longitude: event.target.value}))}/></label>
+            <label>Latitude<input type="number" step="any" min={-90} max={90} value={locationForm.latitude}
+                                  onChange={event => setLocationForm(current => ({...current, latitude: event.target.value}))}/></label>
+          </div>
+          <div className="profileEditorActions">
+            <button type="button" className="profileActionButton" disabled={locationsSaving}
+                    onClick={() => setEditingLocationNo(null)}>Cancel</button>
+            <button type="button" className="primary" disabled={locationsSaving} onClick={saveEmergencyLocation}>
+              <Check size={17} aria-hidden="true"/>
+              {locationsSaving ? 'Saving…' : 'Save location'}
+            </button>
+          </div>
+        </section>}
+      </>}
+      {locationsError && <p role="alert" className="profileError">{locationsError}</p>}
+    </section>
     {error && <p role="alert">{error}</p>}
-    <button className="primary" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
+    <div className="profileSaveRow">
+      <button className="primary" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
+    </div>
   </form>
 }
