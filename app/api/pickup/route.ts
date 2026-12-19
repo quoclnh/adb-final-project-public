@@ -17,6 +17,31 @@ async function handle(req: NextRequest) {
     if (req.method === "GET") {
       if (q.has("logs") && ["Manager", "Admin"].includes(role!))
         return json((await sql`select * from cw_log_list()`.execute(db)).rows);
+      if (q.has("records") && role === "Patient")
+        // the patient also sees secret records, but not their diagnosis, treatment or doctor files
+        return json(
+          (
+            await sql`
+              SELECT h.medical_record_id AS id, p.full_name::text AS patient, d.full_name::text AS doctor,
+                     to_char(h.diagnosis_datetime, 'YYYY-MM-DD HH24:MI') AS day,
+                     h.symptoms,
+                     CASE WHEN h.is_diagnosis_secret THEN NULL ELSE h.diagnosis END AS diagnosis,
+                     CASE WHEN h.is_diagnosis_secret THEN NULL ELSE h.treatment_provided END AS treatment,
+                     h.is_diagnosis_secret AS secret, NULL::text AS reason,
+                     (SELECT jsonb_agg(jsonb_build_object('kind', c.consent_type, 'by', c.agreed_by, 'date', c.agreed_at))
+                        FROM consent c WHERE c.medical_record_id = h.medical_record_id) AS agreements,
+                     CASE WHEN h.is_diagnosis_secret THEN NULL ELSE
+                       (SELECT jsonb_agg(jsonb_build_object('number', e.evidence_no, 'kind', e.evidence_type,
+                                                            'size', e.file_size, 'date', e.recorded_at))
+                          FROM evidence e WHERE e.medical_record_id = h.medical_record_id) END AS files
+              FROM medical_record h
+              JOIN patient p USING (patient_id)
+              JOIN doctor d USING (doctor_id)
+              WHERE h.patient_id = ${actor}::int
+              ORDER BY h.diagnosis_datetime DESC, h.medical_record_id DESC
+            `.execute(db)
+          ).rows,
+        );
       if (q.has("records"))
         return json(
           (

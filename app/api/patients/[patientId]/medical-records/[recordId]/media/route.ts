@@ -16,16 +16,16 @@ export async function GET(
     return NextResponse.json({ error: 'Invalid patient or medical record ID' }, { status: 400 })
   }
   try {
-    const record = await sql<{ appointment_id: number | null }>`
-      SELECT appointment_id FROM public.medical_record
+    const record = await sql<{ appointment_id: number | null; is_diagnosis_secret: boolean }>`
+      SELECT appointment_id, is_diagnosis_secret FROM public.medical_record
       WHERE medical_record_id = ${recordId}::integer
         AND patient_id = ${patientId}::integer
-        AND NOT is_diagnosis_secret
     `.execute(db)
     if (!record.rows.length) {
       return NextResponse.json({ error: 'Medical record not found for this patient.' }, { status: 404 })
     }
     const appointmentId = record.rows[0].appointment_id
+    const secret = record.rows[0].is_diagnosis_secret
 
     const requestFiles = appointmentId == null ? { rows: [] } : await sql<{
       file_no: number; file_kind: string; content_type: string
@@ -37,7 +37,8 @@ export async function GET(
       ORDER BY file_no
     `.execute(db)
 
-    const doctorFiles = await sql<{ evidence_no: number; evidence_type: string; file_path: string }>`
+    // a secret record keeps the doctor's files away from the patient
+    const doctorFiles = secret ? { rows: [] } : await sql<{ evidence_no: number; evidence_type: string; file_path: string }>`
       SELECT evidence_no, evidence_type, file_path
       FROM public.evidence
       WHERE medical_record_id = ${recordId}::integer
@@ -45,6 +46,7 @@ export async function GET(
     `.execute(db)
 
     return NextResponse.json({
+      doctorSecret: secret,
       request: requestFiles.rows.map(file => ({
         kind: file.file_kind === 'symptom_video' ? 'video' : 'image',
         label: file.file_kind === 'symptom_video' ? 'Symptom video' : 'Symptom picture',
