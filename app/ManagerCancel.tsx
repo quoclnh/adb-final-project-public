@@ -1,4 +1,5 @@
 'use client'
+import { CalendarX2 } from 'lucide-react'
 import { useState } from 'react'
 
 // Cancel button for the manager. A reason is required and is shown to the patient.
@@ -12,8 +13,14 @@ export function ManagerCancelButton({ appointmentId, onCancelled }: {
   const [error, setError] = useState('')
 
   if (!open) {
-    return <button type="button" className="managerEditButton" style={{ color: '#b42318' }}
-      onClick={() => { setOpen(true); setReason(''); setError('') }}>Cancel</button>
+    return <button
+      type="button"
+      className="managerEditButton managerActionIconButton"
+      style={{ color: '#b42318' }}
+      aria-label="Cancel appointment"
+      title="Cancel appointment"
+      onClick={() => { setOpen(true); setReason(''); setError('') }}
+    ><CalendarX2 size={17} aria-hidden="true"/></button>
   }
 
   return <form style={{ gridColumn: '1 / -1', display: 'grid', gap: 8, border: '1px solid #fecaca', background: '#fef2f2', borderRadius: 10, padding: 12 }}

@@ -10,7 +10,6 @@ CREATE TABLE IF NOT EXISTS public.appointment_request_identity (
                               REFERENCES public.appointment(appointment_id) ON DELETE CASCADE,
     document_type             VARCHAR(20) NOT NULL
                               CHECK (document_type IN ('NHI', 'Identity Card', 'ARC')),
-    synthetic_files_confirmed BOOLEAN NOT NULL CHECK (synthetic_files_confirmed),
     consent_version           VARCHAR(40) NOT NULL,
     consent_accepted_at       TIMESTAMP NOT NULL
 );

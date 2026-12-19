@@ -622,9 +622,6 @@ export async function POST(request: NextRequest) {
         if (!requestFiles.identityDocument || !requestFiles.faceImage) {
           throw new TypeError('A document image and a face image are required for an online consultation.')
         }
-        if (body.syntheticFilesConfirmed !== 'true') {
-          throw new TypeError('Confirm that the files are synthetic.')
-        }
         if (body.telemedicineConsent !== 'yes') {
           throw new TypeError('Read the informed consent and accept it with Yes.')
         }
