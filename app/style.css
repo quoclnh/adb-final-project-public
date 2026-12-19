@@ -58,7 +58,8 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   --role-button: #B45309
 }
 
-aside {
+/* only the Careway sidebar: the Live map page has its own <aside> */
+:where(.shell) > aside {
   position: fixed;
   inset: 0 auto 0 0;
   width: 224px;
@@ -133,7 +134,7 @@ nav button, .mobileBtn, .panelTitle button, .close, .record, .heroLink, .actions
   border: 0
 }
 
-nav button {
+nav button, nav .navLink {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -143,6 +144,15 @@ nav button {
   border-radius: 7px;
   text-align: left;
   font-size: 15px
+}
+
+nav .navLink {
+  color: inherit;
+  text-decoration: none
+}
+
+nav .navLink:hover {
+  background: var(--role-light)
 }
 
 .active {
@@ -828,7 +838,7 @@ footer i {
 }
 
 @media (max-width: 1000px) {
-  aside {
+  :where(.shell) > aside {
     width: 190px
   }
 
@@ -867,7 +877,7 @@ footer i {
     width: 100%
   }
 
-  aside {
+  :where(.shell) > aside {
     transform: translateX(-100%);
     width: 230px
   }

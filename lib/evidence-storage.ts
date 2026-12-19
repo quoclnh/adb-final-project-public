@@ -1,4 +1,4 @@
-import { objectStorageClient } from '@/lib/oci'
+import { getObjectStorageClient } from '@/lib/oci'
 
 const STORAGE_ERROR_CODE = 'EVIDENCE_STORAGE_UNAVAILABLE'
 const OBJECT_PREFIX = 'evidence/'
@@ -41,7 +41,7 @@ function objectName(filename: string) {
 
 export async function storeEvidence(filename: string, bytes: Buffer, contentType: string) {
   try {
-    await objectStorageClient.putObject({
+    await getObjectStorageClient().putObject({
       ...storageConfig(),
       objectName: objectName(filename),
       putObjectBody: bytes,
@@ -56,7 +56,7 @@ export async function storeEvidence(filename: string, bytes: Buffer, contentType
 
 export async function removeEvidence(filename: string) {
   try {
-    await objectStorageClient.deleteObject({
+    await getObjectStorageClient().deleteObject({
       ...storageConfig(),
       objectName: objectName(filename),
     })
@@ -70,7 +70,7 @@ export async function removeEvidence(filename: string) {
 export async function readEvidence(filename: string): Promise<Blob | null> {
   let response
   try {
-    response = await objectStorageClient.getObject({
+    response = await getObjectStorageClient().getObject({
       ...storageConfig(),
       objectName: objectName(filename),
     })

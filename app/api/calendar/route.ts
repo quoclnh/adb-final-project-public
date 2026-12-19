@@ -166,12 +166,12 @@ export async function GET(req: NextRequest) {
               SELECT json_agg(
                 row_to_json(page_rows)
                 ORDER BY page_rows.scheduled_start ASC,
-                         page_rows.priority ASC,
+                         page_rows.priority DESC,
                          page_rows.appointment_id ASC
               )
               FROM (
                 SELECT * FROM filtered
-                ORDER BY scheduled_start ASC,priority ASC,appointment_id ASC
+                ORDER BY scheduled_start ASC,priority DESC,appointment_id ASC
                 LIMIT ${pageSize} OFFSET ${offset}
               ) page_rows
             ),
