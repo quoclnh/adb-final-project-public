@@ -162,6 +162,7 @@ type Car = {
 };
 type RecordRow = {
   id: number;
+  appointment_id?: number | null;
   patient: string;
   doctor: string;
   day: string;
@@ -385,13 +386,21 @@ export function Fleet({ cars }: { cars: Car[] }) {
 function endpoint(role: string, actor: number) {
   return "/api/pickup?role=" + role + "&id=" + actor;
 }
+// search by appointment ID; "#9010", "9010" and "90" all match appointment 9010
+function matchesAppointment(r: RecordRow, search: string) {
+  const wanted = search.replace(/^#/, "").trim();
+  if (!wanted) return true;
+  return r.appointment_id != null && String(r.appointment_id).includes(wanted);
+}
+
 export function History({
   role,
   actor,
   revision,
   refresh,
   compact = false,
-}: Props & { compact?: boolean }) {
+  search = "",
+}: Props & { compact?: boolean; search?: string }) {
   const url = endpoint(role, actor);
   const { rows, loading, error } = useRows<RecordRow>(
     role === "Admin" || (role === "Doctor" && !actor) ? "" : url + "&records=1",
@@ -409,7 +418,10 @@ export function History({
       ) : !rows.length ? (
         "No medical records yet."
       ) : null}
-      {rows.slice(0, compact ? 3 : limit).map((r) => (
+      {search.trim() && !rows.some((r) => matchesAppointment(r, search)) && !loading && (
+        <p>No record matches appointment #{search.replace(/^#/, "").trim()}.</p>
+      )}
+      {rows.filter((r) => matchesAppointment(r, search)).slice(0, compact ? 3 : limit).map((r) => (
         <details
           className="entry recordCard"
           key={r.id}
@@ -421,6 +433,7 @@ export function History({
           }}
         >
           <summary className="recordCardSummary">
+            {r.appointment_id != null && <span className="recordCardAppointment">#{r.appointment_id}</span>}
             <span className="recordCardDate"><CalendarDays size={16} aria-hidden="true" />{r.day}</span>
             <span className="recordCardPeople">
               <span><Stethoscope size={15} aria-hidden="true" />{r.doctor}</span>

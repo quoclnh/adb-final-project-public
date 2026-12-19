@@ -22,7 +22,7 @@ async function handle(req: NextRequest) {
         return json(
           (
             await sql`
-              SELECT h.medical_record_id AS id, p.full_name::text AS patient, d.full_name::text AS doctor,
+              SELECT h.medical_record_id AS id, h.appointment_id, p.full_name::text AS patient, d.full_name::text AS doctor,
                      to_char(h.diagnosis_datetime, 'YYYY-MM-DD HH24:MI') AS day,
                      h.symptoms,
                      CASE WHEN h.is_diagnosis_secret THEN NULL ELSE h.diagnosis END AS diagnosis,
