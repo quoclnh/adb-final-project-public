@@ -9,7 +9,22 @@ export async function GET(
   const id = Number((await context.params).patrolCarId)
   if (!Number.isInteger(id) || id < 1) return NextResponse.json({ error: 'Invalid patrol car ID' }, { status: 400 })
   const day = new URL(request.url).searchParams.get('day') || null
+  const parsedDay = day && /^\d{4}-\d{2}-\d{2}$/.test(day)
+    ? new Date(`${day}T00:00:00Z`)
+    : null
+  if (day && (
+    !parsedDay ||
+    !Number.isFinite(parsedDay.getTime()) ||
+    parsedDay.toISOString().slice(0, 10) !== day
+  )) {
+    return NextResponse.json({ error: 'Invalid coverage date' }, { status: 400 })
+  }
   try {
+    const defaultDay = day
+      ? day
+      : (await sql<{ day: string }>`
+          SELECT to_char(demo.now()::date, 'YYYY-MM-DD') AS day
+        `.execute(db)).rows[0].day
     const result = await sql<{
       patrol_car_id: number
       operation_day: string
@@ -20,9 +35,6 @@ export async function GET(
       car_latitude: number | null
       car_longitude: number | null
     }>`
-      WITH demo_clock AS (
-        SELECT demo.now() AS demo_timestamp
-      )
       SELECT
         coverage.patrol_car_id,
         to_char(coverage.operation_day, 'YYYY-MM-DD') AS operation_day,
@@ -34,16 +46,19 @@ export async function GET(
         ST_X(car.current_location)::float8 AS car_longitude
       FROM get_patrol_car_coverage(
         ${id},
-        COALESCE(${day}::DATE, (SELECT demo_timestamp::date FROM demo_clock))
+        ${defaultDay}::DATE
       ) AS coverage
       JOIN public.area AS area USING (area_id)
       JOIN public.patrol_car AS car USING (patrol_car_id)
       ORDER BY coverage.start_hour, coverage.area_id
     `.execute(db)
-    return NextResponse.json(result.rows.map(row => ({
-      ...row,
-      area_geojson: JSON.parse(row.area_geojson),
-    })))
+    return NextResponse.json(
+      result.rows.map(row => ({
+        ...row,
+        area_geojson: JSON.parse(row.area_geojson),
+      })),
+      { headers: { 'X-Operation-Day': defaultDay } },
+    )
   } catch (error) {
     console.error('Failed to load patrol car coverage', error)
     return NextResponse.json({ error: 'Unable to load patrol car coverage' }, { status: 500 })

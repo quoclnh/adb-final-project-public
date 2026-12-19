@@ -645,7 +645,7 @@ export default function App() {
   const menus =
     role === 'Manager' ? ['Appointments', 'Pickup dispatch', 'Resource availability', 'Traffic and route disruption', 'Evidence retention'] :
     role === 'Patient' ? ['Request appointment', 'My appointments', 'Medical records', 'My profile', 'Patient map'] :
-    role === 'Doctor' ? ['Consultation', 'Medical records', 'Clinical workspace']
+    role === 'Doctor' ? ['Consultation', 'Medical records']
         : ['Access log', 'Database']
   const showCareOperationsWorkspace =
     (role === 'Patient' && ['Request appointment', 'My appointments'].includes(page)) ||
@@ -662,7 +662,6 @@ export default function App() {
     'Pickup dispatch': Route,
     'Resource availability': UserRound,
     'Traffic and route disruption': Route,
-    'Clinical workspace': ClipboardList,
     'Database': LayoutDashboard,
     'Evidence retention': ShieldCheck,
     'Access log': ShieldCheck,
@@ -736,7 +735,7 @@ export default function App() {
           </div>
         </div>
         {loadError && <p role="alert">{loadError}</p>}
-        {role !== 'Patient' && !(role === 'Manager' && page === 'Appointments') && ['Appointments', 'Clinical workspace'].includes(page) &&
+        {role !== 'Patient' && !(role === 'Manager' && page === 'Appointments') && page === 'Appointments' &&
             <VisitBoard key={role + actor} {...live} visits={ownVisits as unknown as BoardVisit[]} page={page}/>
         }
         {fleet.error && <p role="alert">{fleet.error}</p>}
