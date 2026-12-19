@@ -504,7 +504,6 @@ export async function GET(request: NextRequest) {
       ? positiveId(query.get('appointmentId'))
       : null
     if (appointmentId !== null) {
-      const includeReplacementSuggestions = query.get('purpose') === 'replacements'
       const [appointment, doctors, cars, history, routes] = await Promise.all([
         sql<{ scheduled_start: string | null; clinic_id: number | null }>`
           SELECT * FROM public.get_appointment_overview(${appointmentId}::integer)
@@ -530,45 +529,6 @@ export async function GET(request: NextRequest) {
           FROM public.get_appointment_route_plan_comparison(${appointmentId}::integer)
         `.execute(db),
       ])
-      const [replacementDoctors, replacementCars] = includeReplacementSuggestions
-        ? await Promise.all([
-            sql<{
-              doctor_id: number
-              doctor_name: string
-              clinic_id: number
-              clinic_address: string
-              area_id: number
-            }>`
-              SELECT candidate.candidate_doctor_id AS doctor_id,
-                     candidate.candidate_doctor_name AS doctor_name,
-                     candidate.clinic_id,
-                     clinic.clinic_address,
-                     candidate.area_id
-              FROM public.find_alternative_doctors(${appointmentId}::integer) candidate
-              JOIN public.clinic clinic ON clinic.clinic_id = candidate.clinic_id
-              ORDER BY candidate.candidate_doctor_id
-            `.execute(db),
-            sql<{
-              patrol_car_id: number
-              crew_member_id: number
-              crew_member_name: string
-              area_id: number
-              distance_to_patient_m: number
-              car_location_geojson: string
-            }>`
-              SELECT candidate.alternative_car_id AS patrol_car_id,
-                     candidate.crew_member_id,
-                     candidate.crew_member_name,
-                     candidate.area_id,
-                     candidate.distance_to_patient_m,
-                     ST_AsGeoJSON(car.current_location) AS car_location_geojson
-              FROM public.find_alternative_patrol_cars(${appointmentId}::integer) candidate
-              JOIN public.patrol_car car
-                ON car.patrol_car_id = candidate.alternative_car_id
-              ORDER BY candidate.distance_to_patient_m, candidate.alternative_car_id
-            `.execute(db),
-          ])
-        : [{ rows: [] }, { rows: [] }]
       const start = appointment.rows[0]?.scheduled_start
       const routePlanIds = [...new Set(routes.rows.map(row => row.route_plan_id))]
       const routeIncidents = start
@@ -585,8 +545,6 @@ export async function GET(request: NextRequest) {
           ? doctors.rows
           : doctors.rows.filter(doctor => doctor.clinic_id === assignedClinicId),
         cars: cars.rows,
-        replacementDoctors: replacementDoctors.rows,
-        replacementCars: replacementCars.rows,
         history: history.rows,
         routes: routes.rows,
         routeIncidents: routeIncidents.flatMap(result => result.rows),
@@ -961,50 +919,6 @@ export async function POST(request: NextRequest) {
             AND (appointment_type <> 'Clinic pickup' OR patrol_car_id IS NOT NULL)
         `.execute(transaction)
       })
-      return NextResponse.json({ ok: true })
-    }
-
-    if (action === 'doctor-unavailable') {
-      const doctorId = positiveId(body.doctorId)
-      const result = await sql<{ remove_doctor_availability_slot: boolean }>`
-        SELECT public.remove_doctor_availability_slot(
-          a.doctor_id, a.scheduled_start::date, a.scheduled_start::time
-        )
-        FROM public.appointment a
-        WHERE a.appointment_id = ${appointmentId}::integer
-          AND a.doctor_id = ${doctorId}::integer
-          AND a.status NOT IN ('cancelled', 'completed')
-          AND a.scheduled_start::date = ${String(body.day)}::date
-          AND a.scheduled_start::time = ${String(body.startTime)}::time
-      `.execute(db)
-      if (!result.rows[0]?.remove_doctor_availability_slot) {
-        return NextResponse.json({ error: 'No matching doctor availability session was found.' }, { status: 409 })
-      }
-      return NextResponse.json({ ok: true })
-    }
-
-    if (action === 'car-unavailable') {
-      const carId = positiveId(body.patrolCarId)
-      const result = await sql<{ remove_car_area_coverage: boolean }>`
-        SELECT public.remove_car_area_coverage(
-          ${carId}::integer, a.scheduled_start::date, ar.area_id
-        )
-        FROM public.appointment a
-        JOIN public.patient p ON p.patient_id = a.patient_id
-        JOIN public.area ar
-          ON ST_Covers(
-            ar.geographical_area, COALESCE(a.pickup_location, p.current_location)
-          )
-        WHERE a.appointment_id = ${appointmentId}::integer
-          AND a.patrol_car_id = ${carId}::integer
-          AND a.status NOT IN ('cancelled', 'completed')
-          AND a.scheduled_start::date = ${String(body.day)}::date
-        ORDER BY ar.area_id
-        LIMIT 1
-      `.execute(db)
-      if (!result.rows[0]?.remove_car_area_coverage) {
-        return NextResponse.json({ error: 'No matching patrol-car coverage was found.' }, { status: 409 })
-      }
       return NextResponse.json({ ok: true })
     }
 

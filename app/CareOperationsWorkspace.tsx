@@ -100,8 +100,6 @@ type Details = {
   appointment: Appointment | null
   doctors: CandidateDoctor[]
   cars: CandidateCar[]
-  replacementDoctors: CandidateDoctor[]
-  replacementCars: CandidateCar[]
   history: AssignmentChange[]
   routes: RouteLeg[]
   routeIncidents: TrafficIncident[]
@@ -121,8 +119,6 @@ const emptyDetails: Details = {
   appointment: null,
   doctors: [],
   cars: [],
-  replacementDoctors: [],
-  replacementCars: [],
   history: [],
   routes: [],
   routeIncidents: [],
@@ -385,26 +381,15 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   useEffect(() => {
     if (role !== 'Manager' || !selectedId || page === 'Pickup dispatch') return
     const controller = new AbortController()
-    const purpose = page === 'Resource availability' ? '&purpose=replacements' : ''
-    requestJson(`/api/care-operations?role=Manager&appointmentId=${selectedId}${purpose}`, { signal: controller.signal })
+    requestJson(`/api/care-operations?role=Manager&appointmentId=${selectedId}`, { signal: controller.signal })
       .then(data => {
         if (controller.signal.aborted) return
         setError('')
         setDetails(data)
         const appointment = data.appointment as Appointment | null
         setPriority(appointment?.priority || 3)
-        const replacementDoctor = data.doctors.find((doctor: CandidateDoctor) => doctor.doctor_id !== appointment?.doctor_id)
-        const replacementCar = data.cars.find((car: CandidateCar) => car.patrol_car_id !== appointment?.patrol_car_id)
-        setDoctorChoice(String(
-          page === 'Resource availability'
-            ? replacementDoctor?.doctor_id || appointment?.doctor_id || data.doctors[0]?.doctor_id || ''
-            : appointment?.doctor_id || data.doctors[0]?.doctor_id || '',
-        ))
-        setCarChoice(String(
-          page === 'Resource availability'
-            ? replacementCar?.patrol_car_id || appointment?.patrol_car_id || data.cars[0]?.patrol_car_id || ''
-            : appointment?.patrol_car_id || data.cars[0]?.patrol_car_id || '',
-        ))
+        setDoctorChoice(String(appointment?.doctor_id || data.doctors[0]?.doctor_id || ''))
+        setCarChoice(String(appointment?.patrol_car_id || data.cars[0]?.patrol_car_id || ''))
         const editablePlan = (data.routes as RouteLeg[]).find(route => route.plan_status === 'proposed')
         setRoutePlanId(editablePlan?.route_plan_id || null)
       })
@@ -421,7 +406,6 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
   const managerDetail = selectedId && details.appointment?.appointment_id === selectedId
     ? details.appointment
     : null
-  const assignedCarCandidate = details.cars.find(car => car.patrol_car_id === managerDetail?.patrol_car_id)
   const request = useCallback(async (
     action: string,
     values: Record<string, unknown>,
@@ -1216,65 +1200,6 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
             {!!details.history.length && <div><h3>Assignment history</h3>{details.history.map(change => <p key={change.assignment_change_id}>{change.previous_doctor_name || 'Unassigned'} → {change.new_doctor_name || 'Unassigned'} · Car {change.previous_patrol_car_id ?? '—'} → {change.new_patrol_car_id ?? '—'}</p>)}</div>}
           </>}
         </section>}
-      </div>
-      <CareOperationsFeedback error={error} notice={notice}/>
-    </div>
-  }
-
-  if (page === 'Resource availability') {
-    return <div className="careOperationsStack">
-      <div className="careOperationsColumns">
-        <section className="panel">
-          <h2>Resolve an unavailable resource</h2>
-          <label className="careOperationsLabel">Appointment<select value={selectedId || ''} onChange={event => setSelectedId(Number(event.target.value))}>
-            {managerList.map(appointment => <option key={appointment.appointment_id} value={appointment.appointment_id}>#{appointment.appointment_id} · {appointment.patient_name} · {appointment.status}</option>)}
-          </select></label>
-          {managerDetail && <>
-            <p>{formattedSlot(slotStart(managerDetail), slotEnd(managerDetail))} · {managerDetail.patient_address}</p>
-            {managerDetail.doctor_id && <button disabled={busy} onClick={() => void request('doctor-unavailable', {
-              appointmentId: managerDetail.appointment_id,
-              doctorId: managerDetail.doctor_id,
-              day: slotStart(managerDetail).slice(0, 10),
-              startTime: slotStart(managerDetail).slice(11, 19) || slotStart(managerDetail).slice(11, 16),
-            })}>Mark Dr. {managerDetail.doctor_name} unavailable for this session</button>}
-            {managerDetail.patrol_car_id && <button disabled={busy || !assignedCarCandidate} onClick={() => void request('car-unavailable', {
-              appointmentId: managerDetail.appointment_id,
-              patrolCarId: managerDetail.patrol_car_id,
-              areaId: assignedCarCandidate?.area_id,
-              day: slotStart(managerDetail).slice(0, 10),
-            })}>Mark Car {managerDetail.patrol_car_id} unavailable in this area</button>}
-          </>}
-        </section>
-        <section className="panel form careOperationsForm">
-          <h2>Replacement suggestions</h2>
-          {!managerDetail && <p>Select an affected appointment.</p>}
-          {managerDetail && <>
-            <p>Appointment slot remains {formattedSlot(slotStart(managerDetail), slotEnd(managerDetail))}.</p>
-            <label>Replacement doctor
-              <select value={doctorChoice} onChange={event => setDoctorChoice(event.target.value)}>
-                {details.replacementDoctors.map(doctor => <option key={doctor.doctor_id} value={doctor.doctor_id}>{doctor.doctor_name} · {doctor.clinic_address}</option>)}
-              </select>
-            </label>
-            <button disabled={busy || !doctorChoice || !managerDetail.patrol_car_id} onClick={() => void request('assign', {
-              appointmentId: managerDetail.appointment_id,
-              doctorId: doctorChoice,
-              patrolCarId: managerDetail.patrol_car_id,
-            })}>Approve replacement doctor</button>
-            <label>Replacement patrol car
-              <select value={carChoice} onChange={event => setCarChoice(event.target.value)}>
-                {details.replacementCars.map(car => <option key={car.patrol_car_id} value={car.patrol_car_id}>Car {car.patrol_car_id} · {car.crew_member_name} · {Math.round(car.distance_to_patient_m)} m</option>)}
-              </select>
-            </label>
-            <button disabled={busy || !carChoice || !managerDetail.doctor_id} onClick={() => void request('assign', {
-              appointmentId: managerDetail.appointment_id,
-              doctorId: managerDetail.doctor_id,
-              patrolCarId: carChoice,
-            })}>Approve replacement car</button>
-            <h3>Previous and current assignments</h3>
-            <p>Doctor: {managerDetail.doctor_name || 'Unassigned'} · Car {managerDetail.patrol_car_id || 'unassigned'}</p>
-            {!!details.history.length && details.history.map(change => <p key={change.assignment_change_id}>{change.previous_doctor_name} → {change.new_doctor_name}; Car {change.previous_patrol_car_id} → {change.new_patrol_car_id}</p>)}
-          </>}
-        </section>
       </div>
       <CareOperationsFeedback error={error} notice={notice}/>
     </div>
