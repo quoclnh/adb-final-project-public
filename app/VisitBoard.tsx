@@ -433,8 +433,15 @@ export function History({
               <h3><ClipboardList size={16} aria-hidden="true" />Visit summary</h3>
               <div className="recordSummaryGrid">
                 <div><span>Symptoms</span><p>{r.symptoms || "Not recorded"}</p></div>
-                <div><span>Diagnosis</span><p>{r.diagnosis || "Not recorded"}</p></div>
-                <div className="recordWide"><span>Treatment</span><p>{r.treatment || "Not recorded"}</p></div>
+                {r.secret && role === "Patient" ? (
+                  <div className="recordWide"><span>Diagnosis and treatment</span>
+                    <p role="status">This result is confidential. Please meet your doctor in person to receive it.</p></div>
+                ) : (
+                  <>
+                    <div><span>Diagnosis</span><p>{r.diagnosis || "Not recorded"}</p></div>
+                    <div className="recordWide"><span>Treatment</span><p>{r.treatment || "Not recorded"}</p></div>
+                  </>
+                )}
               </div>
             </section>
             {!!r.agreements?.length && <section className="recordSection">
@@ -932,7 +939,7 @@ type Media = { kind: "image" | "video"; label: string; url: string };
 
 // Two buttons on a patient medical record: the patient's own uploads and the doctor's files
 function RecordMedia({ patientId, recordId }: { patientId: number; recordId: number }) {
-  const [media, setMedia] = useState<{ request: Media[]; doctor: Media[] } | null>(null);
+  const [media, setMedia] = useState<{ request: Media[]; doctor: Media[]; doctorSecret?: boolean } | null>(null);
   const [open, setOpen] = useState<"request" | "doctor" | null>(null);
   const [problem, setProblem] = useState("");
   const [loading, setLoading] = useState(false);
@@ -982,7 +989,12 @@ function RecordMedia({ patientId, recordId }: { patientId: number; recordId: num
       </div>
       {problem && <p className="recordMediaError" role="alert">{problem}</p>}
       {loading && <p className="recordMediaLoading" role="status">Loading pictures and videos…</p>}
-      {open && !loading && !items.length && (
+      {open === "doctor" && !loading && media?.doctorSecret && (
+        <p className="recordMediaEmpty" role="status">
+          This result is confidential. Please meet your doctor in person to see the doctor&apos;s pictures and videos.
+        </p>
+      )}
+      {open && !loading && !items.length && !(open === "doctor" && media?.doctorSecret) && (
         <p className="recordMediaEmpty">
           {open === "request"
             ? "You did not upload a picture or video with this request."

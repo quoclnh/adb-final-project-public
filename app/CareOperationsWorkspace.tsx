@@ -869,8 +869,12 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
             <button
               type="button"
               className="careOperationsCardMain"
+              aria-expanded={expanded}
+              aria-controls={`appointment-details-${appointment.appointment_id}`}
               onClick={() => {
+                // one click opens the details here and the consultation form below
                 setSelectedId(appointment.appointment_id)
+                setExpandedAppointmentId(expanded ? null : appointment.appointment_id)
                 setSymptoms(appointment.symptoms || appointment.request_symptoms || '')
                 setEvidenceFiles([])
                 setRecordingConsentConfirmed(false)
@@ -890,7 +894,15 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
               aria-expanded={expanded}
               aria-controls={`appointment-details-${appointment.appointment_id}`}
               title={expanded ? 'Show less' : 'Show more'}
-              onClick={() => setExpandedAppointmentId(expanded ? null : appointment.appointment_id)}
+              onClick={() => {
+                if (selectedId !== appointment.appointment_id) {
+                  setSelectedId(appointment.appointment_id)
+                  setEvidenceFiles([])
+                  setRecordingConsentConfirmed(false)
+                  setDocumentsVerified(false)
+                }
+                setExpandedAppointmentId(expanded ? null : appointment.appointment_id)
+              }}
             >
               <ChevronDown size={19} aria-hidden="true"/>
             </button>
@@ -995,6 +1007,18 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
             }}
           />
         </label>
+        {evidenceFiles.length > 0 && <>
+          <p>{evidenceFiles.length} file(s) selected. Maximum {MAX_EVIDENCE_FILES} files, {MAX_EVIDENCE_FILE_SIZE_MB} MB each and {MAX_EVIDENCE_TOTAL_SIZE_MB} MB total. Choose again to add more files.</p>
+          <ul style={{ margin: 0, paddingLeft: 20 }}>
+            {evidenceFiles.map(file => <li key={`${file.name}:${file.size}:${file.lastModified}`}>
+              {file.name} · {(file.size / 1024).toFixed(0)} KB{' '}
+              <button type="button" style={{ color: '#b42318' }} onClick={() => {
+                setEvidenceFiles(current => current.filter(item => item !== file))
+                setRecordingConsentConfirmed(false)
+              }}>Remove</button>
+            </li>)}
+          </ul>
+        </>}
         <label className="secretCheckbox">
           <input
             type="checkbox"
@@ -1008,16 +1032,6 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
         </label>
         {isSecret && <label>Secret reason<textarea required maxLength={4000} value={secretReason} onChange={event => setSecretReason(event.target.value)}/></label>}
         {evidenceFiles.length > 0 && <>
-          <p>{evidenceFiles.length} file(s) selected. Maximum {MAX_EVIDENCE_FILES} files, {MAX_EVIDENCE_FILE_SIZE_MB} MB each and {MAX_EVIDENCE_TOTAL_SIZE_MB} MB total. Choose again to add more files.</p>
-          <ul style={{ margin: 0, paddingLeft: 20 }}>
-            {evidenceFiles.map(file => <li key={`${file.name}:${file.size}:${file.lastModified}`}>
-              {file.name} · {(file.size / 1024).toFixed(0)} KB{' '}
-              <button type="button" style={{ color: '#b42318' }} onClick={() => {
-                setEvidenceFiles(current => current.filter(item => item !== file))
-                setRecordingConsentConfirmed(false)
-              }}>Remove</button>
-            </li>)}
-          </ul>
           <label className="recordingConsent">
             <input
               type="checkbox"
