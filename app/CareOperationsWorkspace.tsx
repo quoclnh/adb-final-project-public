@@ -775,6 +775,7 @@ export function CareOperationsWorkspace({ role, page, actor, revision, refresh, 
                 </button>
               </div>
             </div>
+            <p className="careOperationsBasicInfo">Appointment type: {appointment.appointment_type || 'Not set'}</p>
             <p className="careOperationsBasicInfo">{formattedSlot(slotStart(appointment), slotEnd(appointment))}</p>
             {expanded && <div className="careOperationsExpandedDetails" id={`appointment-details-${appointment.appointment_id}`}>
               <AppointmentExpandedDetails appointment={appointment}/>

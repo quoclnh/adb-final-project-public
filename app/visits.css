@@ -994,3 +994,38 @@
     padding: 12px;
   }
 }
+
+/* search by appointment ID, on the right of the Visit history title */
+.recordSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 0 12px;
+  min-width: 220px;
+  border: 1px solid #cbd9df;
+  border-radius: 9px;
+  background: #fff;
+  color: #617772;
+}
+.recordSearch input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  padding: 9px 0;
+  background: transparent;
+  font: inherit;
+  color: #17313a;
+}
+.recordSearch input::placeholder {
+  color: #9aaeb3;
+}
+.recordSearch:focus-within {
+  border-color: #3d8b7d;
+  box-shadow: 0 0 0 3px #3d8b7d22;
+}
+.recordCardAppointment {
+  font-weight: 700;
+  color: #17313a;
+}
