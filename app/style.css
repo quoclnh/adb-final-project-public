@@ -1123,6 +1123,19 @@ footer i {
   font-weight: 600
 }
 
+.managerEditButton.managerActionIconButton {
+  display: inline-grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  flex: 0 0 auto
+}
+
+.managerActionIconButton svg {
+  display: block
+}
+
 .managerAppointmentEditor {
   display: grid;
   width: min(250px, 35vw);

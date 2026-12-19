@@ -31,15 +31,18 @@ import {
   CalendarDays,
   Camera,
   Check,
+  EyeOff,
   ChevronRight,
   ClipboardList,
   FolderOpen,
   LayoutDashboard,
   MapPinned,
   Menu,
+  Pencil,
   Route,
   ShieldCheck,
   UserRound,
+  X,
 } from 'lucide-react'
 
 const localDay = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
@@ -947,27 +950,43 @@ export default function App() {
                       <button type="submit" disabled={managerEditSaving}>
                         {managerEditSaving ? 'Saving…' : 'Save'}
                       </button>
-                      <button type="button" disabled={managerEditSaving} onClick={() => {
-                        setEditingManagerAppointmentId(null)
-                        setManagerEditError('')
-                      }}>Cancel</button>
+                      <button
+                        type="button"
+                        className="managerEditButton managerActionIconButton"
+                        aria-label="Cancel editing"
+                        title="Cancel editing"
+                        disabled={managerEditSaving}
+                        onClick={() => {
+                          setEditingManagerAppointmentId(null)
+                          setManagerEditError('')
+                        }}
+                      ><X size={17} aria-hidden="true"/></button>
                     </div>
                     {managerEditError && <p role="alert">{managerEditError}</p>}
                   </form>
                 : <div style={{ display: 'flex', gap: 8 }}>
                     {v.mode === 'Clinic pickup' && v.car != null &&
-                      <button type="button" className="managerEditButton"
+                      <button type="button" className="managerEditButton managerActionIconButton"
                         aria-expanded={routeMapAppointmentId === v.id}
+                        aria-label={routeMapAppointmentId === v.id ? 'Hide route map' : 'Show route map'}
+                        title={routeMapAppointmentId === v.id ? 'Hide map' : 'Route map'}
                         onClick={() => setRouteMapAppointmentId(routeMapAppointmentId === v.id ? null : v.id)}>
-                        {routeMapAppointmentId === v.id ? 'Hide map' : 'Route map'}
+                        {routeMapAppointmentId === v.id
+                          ? <EyeOff size={17} aria-hidden="true"/>
+                          : <Route size={17} aria-hidden="true"/>}
                       </button>}
-                    <button type="button" className="managerEditButton" onClick={() => {
+                    <button
+                      type="button"
+                      className="managerEditButton managerActionIconButton"
+                      aria-label="Edit appointment"
+                      title="Edit appointment"
+                      onClick={() => {
                       setEditingManagerAppointmentId(v.id)
                       setManagerEditDate(v.day)
                       setManagerEditTime(v.time)
                       setManagerEditDoctorId(v.doctorId ?? null)
                       setManagerEditError('')
-                    }}>Edit</button>
+                    }}><Pencil size={17} aria-hidden="true"/></button>
                     <ManagerCancelButton appointmentId={v.id} onCancelled={() => { setUnassignedLoading(true); setManagerAppointmentsLoading(true); reloadCalendar(current => current + 1) }}/>
                   </div>}
               {routeMapAppointmentId === v.id && <AppointmentRouteMap appointmentId={v.id}/>}
