@@ -42,7 +42,7 @@ function displayValue(value: unknown) {
 export function DatabaseConsole({ role }: { role: string }) {
   const [functions, setFunctions] = useState<Routine[]>([])
   const [loading, setLoading] = useState(true)
-  const [mode, setMode] = useState<'sql' | 'function'>('sql')
+  const [mode, setMode] = useState<'sql' | 'function'>('function')
   const [query, setQuery] = useState('')
   const [functionId, setFunctionId] = useState('')
   const [values, setValues] = useState<string[]>([])
@@ -129,19 +129,6 @@ export function DatabaseConsole({ role }: { role: string }) {
         <button
           type="button"
           role="tab"
-          aria-selected={mode === 'sql'}
-          className={mode === 'sql' ? 'selected' : ''}
-          onClick={() => {
-            setMode('sql')
-            setError('')
-            setResult(null)
-          }}
-        >
-          Raw SQL
-        </button>
-        <button
-          type="button"
-          role="tab"
           aria-selected={mode === 'function'}
           className={mode === 'function' ? 'selected' : ''}
           onClick={() => {
@@ -151,6 +138,19 @@ export function DatabaseConsole({ role }: { role: string }) {
           }}
         >
           Database function
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'sql'}
+          className={mode === 'sql' ? 'selected' : ''}
+          onClick={() => {
+            setMode('sql')
+            setError('')
+            setResult(null)
+          }}
+        >
+          Raw SQL
         </button>
       </div>
 
