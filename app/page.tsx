@@ -832,7 +832,6 @@ export default function App() {
               <label className="assignmentPriority">
                 Priority
                 <span className={`priorityControl priority-${appointment.priority ?? 1}`}>
-                  <b>Priority {appointment.priority ?? 1}</b>
                   <select
                     aria-label={`Priority for appointment ${appointment.id}`}
                     value={appointment.priority ?? 1}
@@ -906,7 +905,7 @@ export default function App() {
                 <strong>Patient: {patientName(v)} (ID: {v.patientId}) · Doctor: {v.doctor} (ID: {v.doctorId})</strong>
                 <span>Booking ID: {v.id}{v.car != null && <> · Patrol car ID: {v.car}</>} · {v.day} · {v.time} · {v.mode} · {phase(v)} ·{' '}
                   <span className={`priorityControl priority-${v.priority ?? 1}`}>
-                    <b>Priority {v.priority ?? 1}</b>
+                    <b>Priority</b>
                     <select
                       aria-label={`Priority for appointment ${v.id}`}
                       value={v.priority ?? 1}
