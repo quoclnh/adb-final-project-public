@@ -1,0 +1,135 @@
+.authPage {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+  background: linear-gradient(160deg, #e8f5f2 0%, #f7f9fb 55%, #eaf1f8 100%)
+}
+
+.authCard {
+  width: min(460px, 100%);
+  padding: 32px;
+  border: 1px solid #dce3e9;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 12px 32px rgba(23, 46, 69, .08)
+}
+
+.authBrand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
+  font-weight: 700;
+  color: #0f766e
+}
+
+.authBrand span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #e8f5f2
+}
+
+.authTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 24px 0 18px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #f0f4f7
+}
+
+.authTabs button {
+  padding: 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-weight: 600;
+  color: #5b6b7b
+}
+
+.authTabs button[aria-selected="true"] {
+  background: white;
+  color: #172e45;
+  box-shadow: 0 1px 4px rgba(23, 46, 69, .12)
+}
+
+.authCard h1 {
+  margin: 0 0 6px;
+  font-size: 24px
+}
+
+.authLead {
+  margin: 0 0 20px;
+  color: #5b6b7b;
+  font-size: 14px
+}
+
+.authForm {
+  display: grid;
+  gap: 14px
+}
+
+.authForm label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600
+}
+
+.authForm input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #c9d4de;
+  border-radius: 8px;
+  font-weight: 400
+}
+
+.authRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px
+}
+
+.authError {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fdecec;
+  color: #a12626;
+  font-size: 14px
+}
+
+.authSubmit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  border: 0;
+  border-radius: 9px;
+  background: #0f766e;
+  color: white;
+  font-weight: 700
+}
+
+.authSubmit:disabled {
+  opacity: .6;
+  cursor: wait
+}
+
+.authBack {
+  display: block;
+  margin-top: 18px;
+  text-align: center;
+  font-size: 13px;
+  color: #2a6fb0
+}
+
+@media (max-width: 520px) {
+  .authCard { padding: 24px 18px }
+  .authRow { grid-template-columns: 1fr }
+}

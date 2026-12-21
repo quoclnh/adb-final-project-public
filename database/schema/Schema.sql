@@ -118,7 +118,7 @@ CREATE TABLE app_user (
     user_id       SERIAL PRIMARY KEY,
     username      VARCHAR(255) NOT NULL UNIQUE,          -- login name, an email address
     password_hash TEXT NOT NULL,                         -- a slow salted hash, never the password itself
-    user_role     VARCHAR(10) NOT NULL CHECK (user_role IN ('patient', 'doctor', 'admin')),
+    user_role     VARCHAR(10) NOT NULL CHECK (user_role IN ('patient', 'doctor', 'manager', 'admin')),
     is_active     BOOLEAN NOT NULL DEFAULT TRUE,         -- false when the account is closed
     patient_id    INTEGER UNIQUE REFERENCES patient(patient_id),
     doctor_id     INTEGER UNIQUE REFERENCES doctor(doctor_id),

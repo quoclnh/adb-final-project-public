@@ -2184,3 +2184,39 @@ select:disabled {
   cursor: not-allowed;
   opacity: 1
 }
+
+.signInLink, .accountChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--role-button);
+  border-radius: 7px;
+  background: white;
+  color: var(--role-button);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none
+}
+
+.shell header .accountChip {
+  color: var(--role-button)
+}
+
+.accountChip button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--role-button);
+  color: white;
+  font-size: 12px;
+  font-weight: 600
+}
+
+@media (max-width: 760px) {
+  .accountChip { max-width: 150px; overflow: hidden; text-overflow: ellipsis }
+}
