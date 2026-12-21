@@ -45,6 +45,8 @@ import {
   Route,
   ShieldCheck,
   Search,
+  LogIn,
+  LogOut,
   UserRound,
   X,
 } from 'lucide-react'
@@ -52,8 +54,22 @@ import {
 const localDay = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 const fmt = (s: string, opt: Intl.DateTimeFormatOptions) => new Date(s + 'T12:00:00').toLocaleDateString('en-US', opt)
 
+type SessionAccount = {
+  user_id: number
+  username: string
+  role: 'patient' | 'doctor' | 'manager' | 'admin'
+  patient_id: number | null
+  doctor_id: number | null
+  name: string
+}
+
+const roleLabel = {patient: 'Patient', doctor: 'Doctor', manager: 'Manager', admin: 'Admin'} as const
+const homePage = (role: string) =>
+  role === 'Patient' ? 'Request appointment' : role === 'Doctor' ? 'Consultation' : role === 'Admin' ? 'Access log' : 'Appointments'
+
 export default function App() {
   const [role, R] = useState('Patient');
+  const [account, setAccount] = useState<SessionAccount | null>(null)
   const [page, P] = useState('Request appointment');
   const [mobile, S] = useState(false);
   const [ready, Q] = useState(false);
@@ -113,6 +129,34 @@ export default function App() {
   const [doctor, chooseDoctor] = useState('')
   const patients = patientRecords.map(patient => patient.full_name)
   const activePatient = patientRecords.find(patient => patient.patient_id === pi)?.full_name || patients[0] || name
+  // A signed in account opens the workspace of its own role, patient or doctor.
+  useEffect(() => {
+    let alive = true
+    fetch('/api/auth/me', {cache: 'no-store'})
+      .then(response => response.ok ? response.json() : {user: null})
+      .then(({user}: {user: SessionAccount | null}) => {
+        if (!alive || !user) return
+        const nextRole = roleLabel[user.role]
+        setAccount(user)
+        R(nextRole)
+        P(homePage(nextRole))
+        if (nextRole === 'Manager') {
+          setManagerAppointmentsLoading(true)
+          setUnassignedLoading(true)
+        }
+        if (user.patient_id) PI(user.patient_id)
+        if (user.doctor_id) {
+          setDoctorId(user.doctor_id)
+          chooseDoctor(user.name)
+        }
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+  const signOut = async () => {
+    await fetch('/api/auth/sign-out', {method: 'POST'}).catch(() => {})
+    setAccount(null)
+  }
   useEffect(() => {
     const controller = new AbortController()
 
@@ -697,7 +741,7 @@ export default function App() {
       })}{role === 'Manager' && <Link className="navLink" href="/demo"><MapIcon size={18}/>Live dispatch map</Link>}</nav>
       <div className="sideBottom">
         <div className="account"><span
-          className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : role === 'Admin' ? 'Guan-Li Yuan' : 'Jing-Li Chen'}</strong><small>{role} account</small></span>
+          className="avatar">{role === 'Patient' ? activePatient.split(' ').map(x => x[0]).join('').slice(0, 2) : role[0]}</span><span><strong>{role === 'Patient' ? activePatient : role === 'Doctor' ? doctor : account && roleLabel[account.role] === role ? account.name : role === 'Admin' ? 'Guan-Li Yuan' : 'Jing-Li Chen'}</strong><small>{role} account</small></span>
         </div>
       </div>
     </aside>
@@ -713,7 +757,7 @@ export default function App() {
                   onChange={e => {
                     const selectedRole = e.target.value
                     R(selectedRole);
-                    go(selectedRole === 'Patient' ? 'Request appointment' : selectedRole === 'Doctor' ? 'Consultation' : selectedRole === 'Admin' ? 'Access log' : 'Appointments', selectedRole)
+                    go(homePage(selectedRole), selectedRole)
                   }}>{['Patient', 'Doctor', 'Manager', 'Admin'].map(r =>
             <option key={r}>{r}</option>)}</select>{role === 'Patient' &&
             <select aria-label="Demo patient" value={pi}
@@ -733,6 +777,12 @@ export default function App() {
               setAppointmentPage(1)
             }}>{doctorRecords.map(row => <option key={row.doctor_id}
                                                  value={row.doctor_id}>{row.doctor_id} - {row.full_name}</option>)}</select>}
+          {account
+            ? <span className="accountChip" title={account.username}>
+                <UserRound size={15}/>{account.name}
+                <button type="button" onClick={signOut}><LogOut size={15}/>Sign out</button>
+              </span>
+            : <Link className="signInLink" href="/sign-in"><LogIn size={15}/>Sign in</Link>}
         </div>
       </header>
       <div className="content">
